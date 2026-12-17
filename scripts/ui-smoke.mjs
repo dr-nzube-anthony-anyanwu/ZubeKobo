@@ -1,7 +1,7 @@
 // Optional Node 22+ integration test. It exercises real fetch against Java with a tiny simulated DOM.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const root = 'services/core/src/main/resources/lab/';
+const root = 'examples/java-lab/src/main/resources/lab/';
 const ids = [...readFileSync(root+'index.html','utf8').matchAll(/id="(.*?)"/g)].map(m=>m[1]);
 const element=()=>({children:[],showModal(){this.open=true},close(){this.open=false},focus(){},scrollIntoView(){}, append(...items){this.children.push(...items)},replaceChildren(){this.children=[]}});
 const page=Object.fromEntries(ids.map(id=>[id,element()]));

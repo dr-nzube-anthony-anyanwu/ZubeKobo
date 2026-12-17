@@ -6,7 +6,7 @@ These phases map directly to docs/10-Roadmap.md. Work in small changes. For each
 |---|---|---|
 | M0 • Foundation | Local Git, Guard and Gitleaks verified | Check tools and paths, ignore secrets, review threat record, run Guard, initialize local Git and add a full secret scanner before sharing |
 | M1 • Pure Java | Local regression suite passed | Run both test groups, complete the browser checklist and explain duplicate handling. Explain the exact-balance regression |
-| M2 • Spring Boot and SQL | Next build | Preserve the lab in examples. Generate Maven project, run PostgreSQL locally, add Flyway, sessions, transfers, read-only history and reconciliation. Pass T01–T04 and internal T09 on PostgreSQL |
+| M2 • Spring Boot and SQL | M2A readiness verified locally, M2B pending | Run PostgreSQL locally, add Flyway, sessions, transfers, read-only history and reconciliation. Pass T01–T04 and internal T09 on PostgreSQL |
 | M3 • Go | Planned | Add deterministic provider, bounded workers, signed calls, holds, outbox, recovery and repeat confirmation tests. Pass T05 and reservation race |
 | M4 • Python and AI | Planned | Introduce FastAPI, synthetic scoring, review decisions, offline templates and gated OpenRouter. T06–T07 must pass without model credits |
 | M5 • Next.js | Planned | Build the customer, Command and Lab views with typed API calls, accessible controls and resettable scenarios. Pass T08 and T11 |
@@ -22,13 +22,19 @@ Windows 10.0.19045 on Transcend D, Temurin 21.0.13.1, Node 24.18.0, Chrome 158.0
 - T11 local subset. Chrome at 360, 768, 1024 and 1440 px passed keyboard flows, repeated Enter protection, layout checks and print CSS. Native print preview, physical projector, screen reader and user sessions remain unverified.
 - T01 / FR01 / N02. An HTTP test clock verified access at 29:59, denial at 30:00, no late posting, cleanup on next session creation and continued access for a younger session.
 - T12. Gitleaks 8.30.1 blocked a synthetic credential in an isolated Git index. The downloaded scanner README produced two findings, duplicated inside its ZIP. Both files stay outside the source checkpoint. The 12 untracked Word snapshots were scanned separately as XML and text.
-- Repeat the staged and history scans before sharing. PostgreSQL and release acceptance tests remain future work. M2 has not started.
+- Repeat the staged and history scans before sharing. PostgreSQL and release acceptance tests remain future work.
+
+### M2A · 18 December 2026
+
+- Preserved the Java lab from checkpoint 1d7111f in examples/java-lab. Its two Java test groups, Node smoke and Chrome regressions passed after relocation. Root launch commands remain unchanged.
+- JDK 21, Spring Boot 4.1.3 and Maven 3.10.2. The first HTTP tests observed 401 for readiness and denied paths before the custom policy. Maven verify passed all three tests for readiness, refusal and access control (N02 / T12 local subset). Packaged core bound to 127.0.0.1:8080. No lab classes or UI files were packaged.
+- Next M2B slice is local PostgreSQL, a health check and an empty-database Flyway test with migration recovery instructions. Database-backed T01–T04 and T09 remain pending.
 
 ## Planned file locations
 
 Do not create empty services simply to fill this list. Create files as their tests need them.
 
-- **examples/java-lab/** preserves this entire local exercise before introducing Spring Boot. Update its paths and CI after moving it.
+- **examples/java-lab/** holds the standalone wallet and tests. Run scripts/Build.java from the repository root.
 - **services/core/pom.xml**, Maven wrapper and **src/main/java/ng/zubekobo/core/** for controllers, application services, domain and persistence. Put migration scripts under **src/main/resources/db/migration/**.
 - **infra/compose.yaml** for local Postgres. Use a named volume and bind only to loopback. Keep backups separate from the SSD.
 - **contracts/openapi.yaml** for public request and response schemas. Version internal contracts and event envelopes separately.

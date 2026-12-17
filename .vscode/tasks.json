@@ -2,6 +2,15 @@
   "version":"2.0.0",
   "tasks":[
     {"label":"ZubeKobo - Test","type":"process","command":"java","args":["scripts/Build.java","test"],"group":{"kind":"test","isDefault":true},"problemMatcher":[]},
-    {"label":"ZubeKobo - Run","type":"process","command":"java","args":["scripts/Build.java","run"],"problemMatcher":[]}
+    {"label":"ZubeKobo - Run","type":"process","command":"java","args":["scripts/Build.java","run"],"problemMatcher":[]},
+    {
+      "label":"ZubeKobo - Verify core",
+      "type":"shell",
+      "command":"./mvnw",
+      "windows":{"command":".\\mvnw.cmd"},
+      "options":{"cwd":"${workspaceFolder}/services/core"},
+      "args":["verify"],
+      "problemMatcher":[]
+    }
   ]
 }

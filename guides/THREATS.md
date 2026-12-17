@@ -11,6 +11,10 @@ Owner: Dr. Tony. Trust boundary: browser tab → loopback Java process. Only see
 | Resource exhaustion | 64 sessions, 100 commands each, 32-byte send body | Not a rate limiter. Add shared quotas before deployment |
 | Key accidentally committed | No runtime keys, ignored env files and limited local scan | Run [the staged and history scans](CHECKS.md) before sharing |
 
+## M2A · local readiness (N02 / T12 subset)
+
+Owner Dr. Tony. The core accepts requests on 127.0.0.1:8080. Only GET /health/ready is allowed. ReadinessTests checks generic responses, no login challenge and rejection of other paths. The core has no user accounts, financial routes or database. Keep the demo server and its tab credentials separate.
+
 ## Safety decision
 
 Do not use a public tunnel. No public release of this server. A production-like sandbox requires the authorization, isolation, monitoring, data deletion and security gates in design documents 04 and 09. If unexpected balances appear, stop the process, keep a sanitized reproduction and write a failing test before changing logic.

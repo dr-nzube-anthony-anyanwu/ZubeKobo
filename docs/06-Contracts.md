@@ -2,6 +2,10 @@
 
 **06 / 12 · Design v1.0 · 17 December 2026 · Simulation only**
 
+## M2A local readiness
+
+On 127.0.0.1:8080 only GET /health/ready is permitted. This unversioned probe returns HTTP 200 with `{"status":"UP"}` when Spring accepts traffic or HTTP 503 with `{"status":"DOWN"}` when it refuses traffic while reachable. Responses are uncached and carry no session or component details. Other application routes are denied. The independent M1 example on port 8068 retains its teaching routes.
+
 ## Browser to banking core
 
 All paths below use /api/v1. Accept JSON, UUID identifiers, UTC ISO 8601 timestamps and integer kobo up to 100,000,000 per transfer. Reject unknown fields. Return Cache-Control no-store, a trace ID and no stack traces. Except session creation, require the scoped cookie. Authenticate writes with CSRF and origin checks.

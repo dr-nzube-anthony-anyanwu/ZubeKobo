@@ -75,7 +75,7 @@ public final class Lab {
             if ("GET".equals(x.getRequestMethod()) && Set.of("/","/app.js","/style.css").contains(path)) {
                 String file = path.equals("/") ? "index.html" : path.substring(1);
                 String type = path.equals("/") ? "text/html" : path.endsWith("js") ? "text/javascript":"text/css";
-                send(x,200,type,Files.readString(Path.of("services/core/src/main/resources/lab",file)));
+                send(x,200,type,Files.readString(Path.of("examples/java-lab/src/main/resources/lab",file)));
                 return;
             }
             // The tab keeps its random capability in memory. No ambient cookie or CORS.

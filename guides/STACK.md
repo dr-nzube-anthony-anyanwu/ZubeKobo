@@ -10,11 +10,17 @@ A visitor types an amount in the frontend. The frontend is the part a person see
 
 ## Follow one transfer
 
-- The frontend lives in services/core/src/main/resources/lab. index.html defines what is on screen, style.css defines its appearance and app.js handles review, confirmation, sending, receipts and reset. Edit a label in HTML, save and refresh. A refresh also starts a new wallet.
-- The backend lives in services/core/src/main/java/ng/zubekobo/lab. Lab.java handles POST /start and POST /send. Money.java validates naira and converts it to kobo. Ledger.java records paired changes and rejects overspending. Stop, retest and restart after changing Java.
+- The frontend lives in examples/java-lab/src/main/resources/lab. index.html defines what is on screen, style.css defines its appearance and app.js handles review, confirmation, sending, receipts and reset. Edit a label in HTML, save and refresh. A refresh also starts a new wallet.
+- The backend lives in examples/java-lab/src/main/java/ng/zubekobo/lab. Lab.java handles POST /start and POST /send. Money.java validates naira and converts it to kobo. Ledger.java records paired changes and rejects overspending. Stop, retest and restart after changing Java.
 - The current data lives in memory. There is no PostgreSQL setup yet. The ledger is authoritative even if a visitor changes a displayed number. Simulated and local only.
 
-## Later • one repository, separate tools
+## M2A • separate local Spring Boot process
+
+The JDK-only wallet stays on 8068 and uses its own temporary ledger. The core in services/core listens on 127.0.0.1:8080. Its only allowed operation is GET /health/ready. It has no wallet or ledger routes. The readiness controller receives Spring's ApplicationAvailability through its constructor and checks whether the application accepts traffic. The access rules live in WebSecurity.java. See [startup commands](../README.md).
+
+The default Maven build runs HTTP tests without Docker. The optional postgres Maven profile groups JPA, Flyway, the PostgreSQL driver and Testcontainers for M2B. Leave it inactive until a disposable database is configured.
+
+## Runtime locations
 
 | Location in the target project | Runtime | Dependency management |
 |---|---|---|

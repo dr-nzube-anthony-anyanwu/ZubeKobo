@@ -75,7 +75,7 @@ Review the staged file list within VS Code Source Control. Never stage a real .e
 - **Address already in use.** Stop a previous lab with Ctrl+C or use `java scripts/Build.java run 8078` and browse to `http://127.0.0.1:8078`.
 - **Browser cannot connect.** Confirm the run terminal is still running. Use http, 127.0.0.1 and the printed port. No firewall opening, router forwarding, public tunnels or administrator terminal is needed.
 - **Session expired or limit reached.** Press Reset demo after 30 minutes. Restart the lab if all slots are occupied. Only lab data disappears.
-- **Class errors after edits.** Stop Java, inspect the first error, fix it, then retest. Never erase the project folder. Generated classes live in build/classes.
+- **Class errors after edits.** Stop Java, inspect the first error, fix it, then retest. Never erase the project folder. Generated classes live in build/lab-classes.
 - **SSD disconnects.** Reconnect, verify the drive letter and reopen VS Code. Do not continue writing to an unexpected drive.
 
 For assistant help copy [the initial prompt](../prompts/FIRST.md). Share the failing command and first error with secrets removed.
