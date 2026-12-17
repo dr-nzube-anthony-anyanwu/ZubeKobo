@@ -1,0 +1,16 @@
+# M0 threat record • local lab
+
+Owner: Dr. Tony. Trust boundary: browser tab → loopback Java process. Only seeded fictional people. Never collect user identities.
+
+| Risk | Current control | Evidence and remaining work |
+|---|---|---|
+| Two withdrawals spend the same funds | One synchronized ledger per session | LedgerTest races. Replace with SQL concurrency tests before multiple instances |
+| Retry after lost reply | Stable command key and replay button | Duplicate, changed-body and lost-response checks. Only a retry of an unresolved payment reopens its receipt automatically. Refresh loses state |
+| Foreign page sends a form | Exact Host and Origin, custom header, no CORS | HttpTest wrong origin. Local software can still access loopback |
+| Another tab guesses a session | Random 32-byte bearer held in tab memory | HttpTest checks revocation again before posting, including a handler that already obtained the old session. No public identity, TLS or hardened session store yet |
+| Resource exhaustion | 64 sessions, 100 commands each, 32-byte send body | Not a rate limiter. Add shared quotas before deployment |
+| Key accidentally committed | No runtime keys, ignored env files and limited local scan | Run [the staged and history scans](CHECKS.md) before sharing |
+
+## Safety decision
+
+Do not use a public tunnel. No public release of this server. A production-like sandbox requires the authorization, isolation, monitoring, data deletion and security gates in design documents 04 and 09. If unexpected balances appear, stop the process, keep a sanitized reproduction and write a failing test before changing logic.

@@ -1,0 +1,46 @@
+# ZubeKobo build sequence
+
+These phases map directly to docs/10-Roadmap.md. Work in small changes. For each change identify the relevant test from docs/09-Testing.md, write a failing case, implement, verify and record the outcome. Keep the laptop on a light profile. A phase is complete only when its exit checks pass on your machine.
+
+| Phase | Current state | Deliverable and exit check |
+|---|---|---|
+| M0 • Foundation | Local Git, Guard and Gitleaks verified | Check tools and paths, ignore secrets, review threat record, run Guard, initialize local Git and add a full secret scanner before sharing |
+| M1 • Pure Java | Local regression suite passed | Run both test groups, complete the browser checklist and explain duplicate handling. Explain the exact-balance regression |
+| M2 • Spring Boot and SQL | Next build | Preserve the lab in examples. Generate Maven project, run PostgreSQL locally, add Flyway, sessions, transfers, read-only history and reconciliation. Pass T01–T04 and internal T09 on PostgreSQL |
+| M3 • Go | Planned | Add deterministic provider, bounded workers, signed calls, holds, outbox, recovery and repeat confirmation tests. Pass T05 and reservation race |
+| M4 • Python and AI | Planned | Introduce FastAPI, synthetic scoring, review decisions, offline templates and gated OpenRouter. T06–T07 must pass without model credits |
+| M5 • Next.js | Planned | Build the customer, Command and Lab views with typed API calls, accessible controls and resettable scenarios. Pass T08 and T11 |
+| M6 • Release | Planned | Verify all tests, resource limits, security and rollback. Only then consider Vercel, Render and Neon. Measure T10 and T12. No automatic deployment |
+| M7 • Optional depth | Planned | Add Kafka for a second consumer, tracing and local Kind independently. Demonstrate one recovery test per addition |
+
+### Local verification · 18 December 2026
+
+Windows 10.0.19045 on Transcend D, Temurin 21.0.13.1, Node 24.18.0, Chrome 158.0.8127.109 with playwright-core 1.58.2. Local main initialized. Guard, Build test, ui-smoke and browser-check passed on the synthetic Ada and Emeka fixture. See [commands and limitations](guides/CHECKS.md).
+
+- T01/T12 local subset. A paused send that completed after reset returned 200 before the fix and 401 after it. Noncanonical UUIDs now return 422. A simulated 401 clears stale activity.
+- T02/T03/T09 local subset. Exact balance plus one kobo, conflicts, 100 single-process races, ten concurrent retries and lost-response recovery passed. One ₦20,000 payment left ₦80,000 and ₦50,000 with one receipt.
+- T11 local subset. Chrome at 360, 768, 1024 and 1440 px passed keyboard flows, repeated Enter protection, layout checks and print CSS. Native print preview, physical projector, screen reader and user sessions remain unverified.
+- T01 / FR01 / N02. An HTTP test clock verified access at 29:59, denial at 30:00, no late posting, cleanup on next session creation and continued access for a younger session.
+- T12. Gitleaks 8.30.1 blocked a synthetic credential in an isolated Git index. The downloaded scanner README produced two findings, duplicated inside its ZIP. Both files stay outside the source checkpoint. The 12 untracked Word snapshots were scanned separately as XML and text.
+- Repeat the staged and history scans before sharing. PostgreSQL and release acceptance tests remain future work. M2 has not started.
+
+## Planned file locations
+
+Do not create empty services simply to fill this list. Create files as their tests need them.
+
+- **examples/java-lab/** preserves this entire local exercise before introducing Spring Boot. Update its paths and CI after moving it.
+- **services/core/pom.xml**, Maven wrapper and **src/main/java/ng/zubekobo/core/** for controllers, application services, domain and persistence. Put migration scripts under **src/main/resources/db/migration/**.
+- **infra/compose.yaml** for local Postgres. Use a named volume and bind only to loopback. Keep backups separate from the SSD.
+- **contracts/openapi.yaml** for public request and response schemas. Version internal contracts and event envelopes separately.
+- **services/pay/go.mod**, **cmd/pay/main.go**, **internal/provider/** and **internal/worker/** for Go.
+- **services/intelligence/pyproject.toml**, **app/** and **tests/** for Python. Keep datasets and model credentials out of Git.
+- **web/package.json**, **app/** and **tests/** for Next.js. Commit the selected package lockfile.
+- **evidence/** for sanitized benchmark and release records. Never attach tokens or personal records.
+
+## Handoff
+
+Use [the first prompt](prompts/FIRST.md) first. Then use one [phase prompt](prompts/NEXT.md) at a time. Update this file after each verified milestone. Record pending work separately from completed tests.
+
+## Presentation build 0.2
+
+M1 now includes a public-facing wallet design running on localhost, review and confirmation, reprintable receipts, Activity and a separate How it works section. Read [product goals](guides/PRODUCT.md) before any UI change. Check [the demo script](guides/PRESENT.md) before M2 and preserve it through M5. Cloud publication is still future work.

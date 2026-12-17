@@ -1,0 +1,34 @@
+# ZubeKobo • Every kobo accounted for
+
+**Dr. Anthony Nzubechukwu Anyanwu · ZubeVision Technologies Ltd · Presentation build 0.2**
+
+Read [the frontend and backend guide](guides/STACK.md), [product direction](guides/PRODUCT.md), [presentation script](guides/PRESENT.md) and [updated assistant prompt](prompts/PRODUCT.md).
+
+Start with [the Windows guide](guides/START-HERE.md). Do not expose this lab to the internet. Fictional funds only. No passwords, cloud account, payment service or API key is needed.
+
+## First five minutes
+
+Open the folder containing this file in VS Code. In Terminal → New Terminal, run one line at a time with JDK 21 installed.
+
+```powershell
+java -version
+java scripts/Guard.java
+java scripts/Build.java test
+java scripts/Build.java run
+```
+
+Visit [the local lab](http://127.0.0.1:8068). Review 20000, confirm, close the receipt, open How it works, replay and reset. Stop with Ctrl+C. The test runner also prints a temporary port which closes when tests finish. Only the run command keeps the app open.
+
+## Read in this order
+
+1. [Windows and SSD setup](guides/START-HERE.md) and [manual browser checks](guides/CHECKS.md).
+2. [File-by-file lesson](guides/LEARN.md) and [current threat record](guides/THREATS.md).
+3. [Phases and remaining work](PHASES.md) and [account setup by phase](guides/ACCOUNTS.md).
+4. [First Codex or Claude Code prompt](prompts/FIRST.md) and [implementation prompts](prompts/NEXT.md).
+5. [Original design index and repository instructions](AGENTS.md). The 12 Markdown documents include revised audience guidance. Word copies are the earlier design snapshot. [Review copies](reference/Word) are optional.
+
+## What actually runs
+
+A Java 21 in-memory ledger and a local HTML/CSS/JavaScript teaching screen. Ada sends NGN to Emeka. It is intentionally limited to one direction and a fixed beneficiary. Each page load gets a new temporary session. The server caps active sessions at 64 and commands per session at 100. Restarting discards everything.
+
+The original design documents describe the target. References there to an empty planning pack describe its previous state. Section M0 of AGENTS.md is the first review gate. Verify the existing files before changing them. The Maven wrapper, Spring Boot, SQL persistence, Go, Python, Next.js, AI and public hosting are future phases. Never present this lab as deployed banking software.

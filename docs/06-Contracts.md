@@ -1,0 +1,61 @@
+# ZubeKobo | API and service contracts
+
+**06 / 12 · Design v1.0 · 17 December 2026 · Simulation only**
+
+## Browser to banking core
+
+All paths below use /api/v1. Accept JSON, UUID identifiers, UTC ISO 8601 timestamps and integer kobo up to 100,000,000 per transfer. Reject unknown fields. Return Cache-Control no-store, a trace ID and no stack traces. Except session creation, require the scoped cookie. Authenticate writes with CSRF and origin checks.
+
+### Routes
+
+- POST /sessions → 201 with expiresAt, csrfToken, account IDs and cookie. POST /sessions/reset → 201 with a new session and credentials. GET /accounts → 200 with postedKobo and availableKobo.
+- POST /transfers → 201 for a new posted internal transfer, 202 for pending provider work, 422 for business decline. Require Idempotency-Key UUID. Hash validated canonical fields. Retry returns the same ID and current state with 200. A changed body returns 409.
+- GET /transfers/{id} → 200 with state, amountKobo, reasons and optional receipt. GET /transfers/{id}/ledger → 200 with scoped lines. GET /accounts/{id}/history?limit=20 uses opaque nextCursor ordered by createdAt and ID.
+- POST /lab/runs accepts scenario from REPLAY, RACE, DELAY or RISK. Return 201 with runId and isolated fixture references. GET /lab/runs/{id} returns expected and observed outcomes. POST /lab/runs/{id}/reviewer issues a case-only grant for RISK.
+- POST /reviews/{id}/reject requires a matching reviewer grant. POST /transfers/{id}/explanation returns text, evidenceIds and mode MODEL or TEMPLATE. Require command keys on lab runs, reviews and explanations too.
+
+### Internal transfer body
+
+~~~json
+{
+  "sourceId": "00000000-0000-4000-8000-000000000001",
+  "targetId": "00000000-0000-4000-8000-000000000002",
+  "amountKobo": 2000000,
+  "currency": "NGN",
+  "kind": "INTERNAL"
+}
+~~~
+
+Substitute IDs returned by session creation. For PROVIDER, targetId must identify the session’s simulated clearing destination.
+
+## Service calls and failure semantics
+
+### Internal HTTP v1
+
+Only Java may call the following authenticated service routes. Propagate trace ID and deadline. Reject invalid signatures before business work. The browser cannot provide scenario overrides. Only Lab provisioning assigns a scenario.
+
+- **Python POST /internal/v1/score** takes paymentId, amountKobo, medianKobo, newDevice, newPayee and count10m. Returns score in [0,1], modelVersion and reasons. Allow two seconds. Route missing or invalid evidence to REVIEW.
+- **Go PUT /internal/v1/payments/{providerRef}** takes paymentId, amountKobo, currency and signed scenario. Same reference and payload returns the same result. Changed fields return 409. GET on the same path returns status SUCCESS, FAILED or PENDING. A lookup miss does not prove failure.
+- **Python POST /internal/v1/explain** takes evidenceIds, reasonCodes, permitted facts and model budget. Return mode, text and cited evidence IDs. Enforce eight seconds total. No command execution.
+- **Events** carry eventId, type, schemaVersion, occurredAt, sessionId, paymentId and traceId. Publish payment.reserved, payment.posted and payment.declined after commit via outbox. Consumers persist eventId with their effect. Add fields compatibly and version breaking changes.
+
+### Response examples
+
+~~~json
+{
+  "id": "00000000-0000-4000-8000-000000000003",
+  "state": "POSTED",
+  "amountKobo": 2000000,
+  "currency": "NGN"
+}
+~~~
+
+~~~json
+{"code":"KEY_CONFLICT","retryable":false,"traceId":"demo-42"}
+~~~
+
+400 malformed input, 401 expired session, 403 invalid grant or CSRF, 404 missing or foreign object, 409 conflicting key, 422 invalid amount or funds, 429 budget exceeded and 503 unavailable dependency. For lost replies reuse the original key. For UNKNOWN poll status. Never create a fresh payment automatically.
+
+Maintain a versioned OpenAPI spec and producer/consumer fixtures alongside implementation. Reject changes that invalidate the above cases without a version change.
+
+[Project index and coding instructions](../AGENTS.md)

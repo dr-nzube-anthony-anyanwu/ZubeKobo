@@ -1,0 +1,5 @@
+{
+ "java.project.sourcePaths":["services/core/src/main/java","services/core/src/test/java"],
+ "java.project.outputPath":"build/vscode",
+ "files.encoding":"utf8"
+}

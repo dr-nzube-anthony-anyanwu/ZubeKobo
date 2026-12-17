@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en-NG"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZubeKobo · Personal banking demo</title>
+<link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body>
+<header><nav aria-label="Main">
+<strong class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#0a4c42"/><path d="M9 11H30L11 29H31M10 20H30" fill="none" stroke="#d3ff88" stroke-width="4" stroke-linejoin="round"/></svg>ZubeKobo</strong>
+<div class="links"><a href="#home">Overview</a><a href="#history">Activity</a><button id="tech">How it works</button></div>
+<div class="identity"><span>Simulation only</span><i>A</i></div>
+</nav></header>
+<main id="home">
+<div class="line welcome"><div><h1>Welcome, Ada</h1><p>Here’s your wallet at a glance.</p></div><button id="reset">Reset demo</button></div>
+<div class="columns"><div>
+<section class="wallet">
+<svg aria-hidden="true" viewBox="0 0 300 300"><defs><pattern id="stripe" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V12" stroke="#c5ff9a" stroke-width="3"/></pattern></defs><circle cx="215" cy="156" r="143" fill="url(#stripe)"/><circle cx="208" cy="155" r="105" fill="#0b5147"/><circle cx="215" cy="156" r="87" fill="url(#stripe)"/><circle cx="141" cy="205" r="85" fill="none" stroke="#d2ff92" stroke-width="2"/></svg>
+<div class="line"><span>Available balance</span><b>NGN</b></div>
+<h2 id="ada">—</h2><div class="line bottom"><span>Personal wallet</span><span>•••• 1042</span></div>
+</section>
+<section class="panel history" id="history"><div class="line"><h3>Recent activity</h3><small id="count">0 transfers</small></div>
+<div id="entries"></div>
+<div class="row initial"><i>↙</i><div><strong>Opening balance</strong><small>Demo funds</small></div><strong>+₦100,000.00</strong></div>
+</section></div>
+<div class="side">
+<section class="panel transfer"><h3>Send money</h3>
+<div class="person"><i>E</i><div><strong>Emeka</strong><small>Saved beneficiary · ZubeKobo</small></div></div>
+<form><label for="amount">Amount in naira</label>
+<div class="field">₦ <input id="amount" inputmode="decimal" value="20000" maxlength="10" required autocomplete="off"></div>
+<div class="quick"><button type="button" id="q1">₦5,000</button><button type="button" id="q2">₦10,000</button><button type="button" id="q3">₦20,000</button></div>
+<div class="line fee">Transfer fee <strong>₦0.00</strong></div>
+<button class="primary" id="send" disabled>Review transfer →</button>
+</form>
+<p role="status" id="status">Opening your demo account…</p>
+<button id="retry" hidden>Retry safely</button>
+</section>
+<p class="notice">Simulation only · No real money moves. Refreshing starts a new wallet.</p></div></div>
+<section class="panel" id="behind" hidden>
+<div class="line"><h3>Behind the transfer</h3><button id="closeTech">Close</button></div>
+<p>Java pairs each debit with an equal credit. Replay sends the last request with its original key, so the same transfer can’t debit Ada twice.</p>
+<div class="line proof"><span>Emeka’s balance <strong id="emeka">—</strong></span><span>Combined funds <strong id="total">—</strong></span></div>
+<button id="replay" disabled>Replay last request</button><p id="proofStatus" role="status"></p><div id="journal"></div></section>
+<footer>ZubeKobo &nbsp; / &nbsp; Every kobo accounted for.</footer>
+</main>
+<dialog id="review" aria-labelledby="reviewTitle"><h3 id="reviewTitle" tabindex="-1" autofocus>Review transfer</h3><p>You’re sending Emeka</p><h2 id="preview"></h2>
+<p>From Ada’s wallet · No fee</p><p>Simulation only · No real money moves.</p><button class="primary" id="confirm">Confirm transfer</button><button id="edit">Edit amount</button></dialog>
+<dialog id="receipt" aria-labelledby="receiptTitle"><i>✓</i><h3 id="receiptTitle">Transfer successful</h3>
+<h2 id="paid"></h2><p>Ada → Emeka · No fee</p><small>Transaction reference</small><code id="reference"></code><p>Simulated receipt · No real money moved</p>
+<button class="primary" id="done">Done</button><button id="print">Print receipt</button></dialog>
+<dialog id="restart" aria-labelledby="resetTitle"><h3 id="resetTitle" tabindex="-1" autofocus>Start over?</h3><p>This clears the current demo activity and restores Ada’s ₦100,000 balance.</p><button id="yes" class="primary">Reset wallet</button><button id="no">Cancel</button></dialog>
+</body></html>
