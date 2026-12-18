@@ -15,6 +15,12 @@ Begin at examples/java-lab/src. The package folders main/java/ng/zubekobo/lab ho
 
 Open LedgerTest.java. Find the fresh Ledger named exact. Check why its second transfer of one kobo must decline and leave the first snapshot unchanged. Run `java scripts/Build.java test`. In your own words explain why an exact balance payment is accepted.
 
+## Persistent sessions in the Spring core
+
+Open services/core/src/postgres/java/ng/zubekobo/core. SessionApi handles the cookie, request origin and HTTP results. SessionStore receives a JdbcTemplate through its constructor. This Spring helper binds values to SQL parameters. PostgreSQL decides the current time and stores the digest, never the original session credential.
+
+Read reset from top to bottom. A transaction groups the revocation and new wallet setup into one database commit. If setup fails, revocation rolls back too. Two resets can reach the same row. The second update waits, rechecks its active-session condition and finds no eligible row after the first commits. See onlyOneConcurrentResetCommits in SessionTests.
+
 ## Migration lesson
 
 In M2 preserve these examples as regression fixtures. Replace the map with PostgreSQL constraints, ordered account locks, durable command records and balanced journal entries. Use Spring transactions. The local lesson is now separate from the Spring build. Never reuse its in-memory session scheme as public authentication.

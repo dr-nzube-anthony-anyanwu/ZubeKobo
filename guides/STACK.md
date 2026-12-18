@@ -16,9 +16,9 @@ A visitor types an amount in the frontend. The frontend is the part a person see
 
 ## M2A • separate local Spring Boot process
 
-The JDK-only wallet stays on 8068 and uses its own temporary ledger. The core in services/core listens on 127.0.0.1:8080. Its only allowed operation is GET /health/ready. It has no wallet or ledger routes. The readiness controller receives Spring's ApplicationAvailability through its constructor and checks whether the application accepts traffic. The access rules live in WebSecurity.java. See [startup commands](../README.md).
+The JDK-only wallet stays on 8068 and uses its own temporary ledger. The core in services/core listens on 127.0.0.1:8080. The default build permits only GET /health/ready. The readiness controller receives Spring's ApplicationAvailability through its constructor and checks whether the application accepts traffic. The access rules live in WebSecurity.java. See [startup commands](../README.md).
 
-The default Maven build runs HTTP tests without Docker. The [postgres Maven profile](POSTGRES.md) adds JPA, Flyway, the PostgreSQL driver and a disposable Testcontainers test. Pair its packaged JAR with the local Spring profile to migrate the Compose database.
+The default Maven build runs HTTP tests without Docker. The postgres profile also compiles src/postgres/java, which contains the session HTTP adapter and transactional store. Those routes are enabled only when configured, as in application-local.properties. A session cookie is shared across tabs, unlike the independent 8068 lab sessions. The [postgres Maven profile](POSTGRES.md) adds JPA, Flyway, the PostgreSQL driver and a disposable Testcontainers test. Pair its packaged JAR with the local Spring profile to migrate the Compose database.
 
 ## Runtime locations
 

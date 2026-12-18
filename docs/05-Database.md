@@ -6,9 +6,9 @@
 
 Use a local PostgreSQL instance and a separate Neon database for the public demo. Java owns Flyway migrations. Use UUID primary keys, timestamptz in UTC, NGN currency and signed BIGINT kobo. Each child carries session_id and composite foreign keys to prevent cross-session references.
 
-### Implemented in M2B.1
+### Implemented through M2B.2
 
-[V1](../services/core/src/main/resources/db/migration/V1__demo_session.sql) establishes demo_session with a UUID key, a unique 32-byte digest, a fixed 30-minute lifetime and an index for expiry cleanup. Only the migration role owns this table. The application has no session endpoints yet. See [local recovery](../guides/POSTGRES.md) before changing the schema.
+[V1](../services/core/src/main/resources/db/migration/V1__demo_session.sql) establishes demo_session with a UUID key, a unique 32-byte digest, a fixed 30-minute lifetime and an index for expiry cleanup. [V2](../services/core/src/main/resources/db/migration/V2__session_accounts.sql) adds accounts and opening journals. Composite keys bind both ends of each entry to one session. A deferred constraint verifies two distinct lines with net zero at commit. Runtime journal and entry privileges are limited to INSERT and SELECT. Reset marks a session revoked. Scheduled cleanup can remove only expired sessions and cascades to their accounts and journals. Payment journals, holds and clearing accounts remain future work. See [local recovery](../guides/POSTGRES.md) before changing the schema.
 
 ### Entity relationships
 

@@ -4,7 +4,20 @@
 
 ## M2A local readiness
 
-On 127.0.0.1:8080 only GET /health/ready is permitted. This unversioned probe returns HTTP 200 with `{"status":"UP"}` when Spring accepts traffic or HTTP 503 with `{"status":"DOWN"}` when it refuses traffic while reachable. Responses are uncached and carry no session or component details. Other application routes are denied. The independent M1 example on port 8068 retains its teaching routes.
+In the default build on 127.0.0.1:8080 only GET /health/ready is permitted. This unversioned probe returns HTTP 200 with `{"status":"UP"}` when Spring accepts traffic or HTTP 503 with `{"status":"DOWN"}` when it refuses traffic while reachable. Responses are uncached and carry no session or component details. Other application routes are denied. The independent M1 example on port 8068 retains its teaching routes.
+
+## M2B.2 · PostgreSQL session API
+
+The postgres Maven build with the local Spring profile adds four operations on 127.0.0.1:8080. All use no-store and a server-generated X-Trace-Id. No request bodies or query strings are accepted. Both POST operations require the exact local Origin header. Session creation is the bootstrap operation, so it has no prior CSRF token.
+
+| Operation | Result |
+|---|---|
+| POST /api/v1/sessions | 201 with expiresAt, csrfToken and accounts, plus an opaque HttpOnly host-only SameSite=Lax cookie scoped to /api/v1 |
+| GET /api/v1/accounts | 200 with the two customer accounts, each with id, owner, currency, postedKobo and availableKobo |
+| GET /api/v1/accounts/{id} | 200 for a customer account in this session, generic 404 otherwise |
+| POST /api/v1/sessions/reset | Requires the cookie and matching X-CSRF-Token. Returns a fresh 201 result and revokes the prior session atomically |
+
+Use separate browser contexts for independent sessions. Tabs in a single context share the cookie. A new POST /sessions creates a separate simulation. Only reset revokes the prior session. Invalid or expired cookies return 401 on reads. Invalid origins or reset proofs return 403. Local HTTP cookies lack Secure. Deployment requires HTTPS and Secure cookies. Keep credentials in memory and out of logs. The remaining routes below are design targets.
 
 ## Browser to banking core
 

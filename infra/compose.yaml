@@ -1,7 +1,7 @@
 name: zubekobo
 services:
   db:
-    # PostgreSQL 17 Alpine. Keep the digest aligned with MigrationTests.
+    # PostgreSQL 17 Alpine. Keep the digest aligned with TestDatabase.
     image: postgres:17-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
     environment:
       POSTGRES_DB: zubekobo

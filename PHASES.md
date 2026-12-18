@@ -6,7 +6,7 @@ These phases map directly to docs/10-Roadmap.md. Work in small changes. For each
 |---|---|---|
 | M0 • Foundation | Local Git, Guard and Gitleaks verified | Check tools and paths, ignore secrets, review threat record, run Guard, initialize local Git and add a full secret scanner before sharing |
 | M1 • Pure Java | Local regression suite passed | Run both test groups, complete the browser checklist and explain duplicate handling. Explain the exact-balance regression |
-| M2 • Spring Boot and SQL | M2B.1 database bootstrap verified locally | Run PostgreSQL locally, add Flyway, sessions, transfers, read-only history and reconciliation. Pass T01–T04 and internal T09 on PostgreSQL |
+| M2 • Spring Boot and SQL | M2B.2 sessions and account reads verified locally | Run PostgreSQL locally, add Flyway, sessions, transfers, read-only history and reconciliation. Pass T01–T04 and internal T09 on PostgreSQL |
 | M3 • Go | Planned | Add deterministic provider, bounded workers, signed calls, holds, outbox, recovery and repeat confirmation tests. Pass T05 and reservation race |
 | M4 • Python and AI | Planned | Introduce FastAPI, synthetic scoring, review decisions, offline templates and gated OpenRouter. T06–T07 must pass without model credits |
 | M5 • Next.js | Planned | Build the customer, Command and Lab views with typed API calls, accessible controls and resettable scenarios. Pass T08 and T11 |
@@ -33,7 +33,11 @@ Windows 10.0.19045 on Transcend D, Temurin 21.0.13.1, Node 24.18.0, Chrome 158.0
 - Docker 29.8.2, Compose 5.6.0 and PostgreSQL 17.11 on Windows. The [bootstrap and recovery guide](guides/POSTGRES.md) covers local startup, credential handling and rollback.
 - The first Testcontainers run found zero migrations. After V1, the offline postgres profile passed four tests. The temporary V9999 failure verified transactional rollback and preservation of the original row. Only V1 ships.
 - The packaged local core returned UP on loopback after migrating. The named volume retained one successful V1 after a database restart. No session rows were created there. The runtime has no schema creation or session table privileges.
-- FR01 / N02 / T12 groundwork only. Next add scoped session creation, expiry, reset and object isolation. Database T01–T04 and T09 remain pending.
+### M2B.2 · 18 December 2026
+
+- FR01 / N02 and local subsets of T01 and T12. The pre-implementation test returned 403 instead of 201. Offline Maven verification passed nine postgres profile tests and three default tests. See [API](docs/06-Contracts.md), [setup and recovery](guides/POSTGRES.md) and [remaining limits](guides/THREATS.md).
+- V2 applied on top of V1. Two independent sessions on port 8080 retained access across a Spring process restart. A foreign account returned 404. Reset invalidated the prior cookie and preserved access for the second session. Testcontainers covered expiry and cascading purge, concurrent resets, CSRF, role restrictions and cross-session entries.
+- Next implement FR02–FR04 with idempotency, ordered locks, transactional payments and reconciliation. Complete T01 as more protected resources exist. Transfers and receipts still run only in the independent 8068 lab.
 
 ## Planned file locations
 

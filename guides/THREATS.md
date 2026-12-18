@@ -13,11 +13,20 @@ Owner: Dr. Tony. Trust boundary: browser tab → loopback Java process. Only see
 
 ## M2A · local readiness (N02 / T12 subset)
 
-Owner Dr. Tony. The core accepts requests on 127.0.0.1:8080. Only GET /health/ready is allowed. ReadinessTests checks generic responses, no login challenge and rejection of other paths. The core has no user accounts, financial routes or database. Keep the demo server and its tab credentials separate.
+Owner Dr. Tony. The core accepts requests on 127.0.0.1:8080. Only GET /health/ready is allowed. ReadinessTests checks generic responses, no login challenge and rejection of other paths. This default build has no user accounts, financial routes or database. Keep the demo server and its tab credentials separate.
 
 ## M2B.1 · database bootstrap (FR01, N02 and T12 subset)
 
-Owner Dr. Tony. PostgreSQL binds to 127.0.0.1:5432 on the Docker host. The administrator initializes separate non-superuser Flyway and runtime roles. The runtime cannot create objects in public or access demo_session. Keep the Docker socket and SSD private. Compose file secrets are unencrypted on disk. A privileged local user can access them. Never publish this setup. MigrationTests checks digest and expiry constraints and rollback on a disposable database. See [recovery](POSTGRES.md).
+Owner Dr. Tony. PostgreSQL binds to 127.0.0.1:5432 on the Docker host. The administrator initializes separate non-superuser Flyway and runtime roles. At V1 the runtime could not create objects in public or access demo_session. Keep the Docker socket and SSD private. Compose file secrets are unencrypted on disk. A privileged local user can access them. Never publish this setup. MigrationTests checks digest and expiry constraints and rollback on a disposable database. See [recovery](POSTGRES.md).
+
+## M2B.2 · persistent demo sessions
+
+Owner Dr. Tony. The local Spring profile adds the session and account [routes](../docs/06-Contracts.md). Only the random capability digest is stored. Never log cookies or reset proofs. The cookie is host-only, HttpOnly and SameSite=Lax with a path of /api/v1. Cookies are shared across ports on the same host. Keep other loopback services trusted. Use HTTPS and Secure cookies before any hosted deployment.
+
+- A missing or expired cookie cannot list accounts. Query results are restricted by session before customer account IDs are matched. Reset requires the exact Origin and a proof derived from the cookie. The core always issues fresh credentials.
+- PostgreSQL locks the session during reads. Reset updates only an active session and recreates the opening journals in the same transaction. Composite keys reject foreign accounts. The runtime can read and insert ledger rows but cannot change or delete them.
+- Cleanup runs on startup and every 15 minutes while running. The database cleanup function can only purge expired sessions. Downtime may delay physical deletion beyond 24 hours. Expired credentials are refused regardless of cleanup.
+- SessionTests covers account isolation, revocation, expiry, concurrency, denial of invalid writes and journal integrity. Shared rate limiting, broader T01 resource coverage and release hardening remain pending.
 
 ## Safety decision
 

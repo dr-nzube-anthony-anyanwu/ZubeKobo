@@ -1,18 +1,12 @@
 package ng.zubekobo.core;
 
-import com.github.dockerjava.api.model.ExposedPort;
-import com.github.dockerjava.api.model.PortBinding;
-import com.github.dockerjava.api.model.Ports;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
-import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.utility.DockerImageName;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -20,12 +14,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class MigrationTests {
     @Test
     void migratesEmptyDatabaseOnceAndProtectsSessionHashes(@TempDir Path changes) throws Exception {
-        var image = DockerImageName.parse("postgres@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24");
-        try (var db = new PostgreSQLContainer(image)) {
-            db.withPassword(UUID.randomUUID().toString());
-            db.withCreateContainerCmdModifier(cmd -> cmd.getHostConfig().withPortBindings(
-                    new PortBinding(Ports.Binding.bindIp("127.0.0.1"), ExposedPort.tcp(5432))));
+        try (var db = TestDatabase.create()) {
             db.start();
+            TestDatabase.provisionRuntime(db);
+            var v1 = Flyway.configure().dataSource(db.getJdbcUrl(), db.getUsername(), db.getPassword())
+                    .target("1").cleanDisabled(true).load();
+            assertThat(v1.migrate().migrationsExecuted).isEqualTo(1);
             var flyway = Flyway.configure().dataSource(db.getJdbcUrl(), db.getUsername(), db.getPassword())
                     .cleanDisabled(true).load();
             assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
