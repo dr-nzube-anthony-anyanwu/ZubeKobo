@@ -82,11 +82,15 @@ class SessionStore {
                 """, session, journal, opening, Math.negateExact(kobo), session, journal, customer, kobo);
     }
 
-    @Transactional
-    public Issued reset(String capability, String proof) {
+    static void verifyProof(String capability, String proof) {
         if (proof == null || !MessageDigest.isEqual(csrf(capability).getBytes(US_ASCII), proof.getBytes(US_ASCII))) {
             throw new Forbidden();
         }
+    }
+
+    @Transactional
+    public Issued reset(String capability, String proof) {
+        verifyProof(capability, proof);
         // PostgreSQL rechecks the predicate after waiting on a concurrent reset.
         int revoked = sql.update("""
                 UPDATE demo_session SET revoked_at = clock_timestamp()
@@ -98,12 +102,16 @@ class SessionStore {
 
     @Transactional
     public List<Account> accounts(String capability) {
+        return balances(activeSession(capability));
+    }
+
+    UUID activeSession(String capability) {
         var ids = sql.query("""
                 SELECT id FROM demo_session WHERE token_hash = ?
                 AND revoked_at IS NULL AND expires_at > clock_timestamp() FOR SHARE
                 """, (rs, row) -> rs.getObject(1, UUID.class), digest(capability));
         if (ids.isEmpty()) throw new Expired();
-        return balances(ids.getFirst());
+        return ids.getFirst();
     }
 
     private List<Account> balances(UUID session) {

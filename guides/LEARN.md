@@ -21,6 +21,12 @@ Open services/core/src/postgres/java/ng/zubekobo/core. SessionApi handles the co
 
 Read reset from top to bottom. A transaction groups the revocation and new wallet setup into one database commit. If setup fails, revocation rolls back too. Two resets can reach the same row. The second update waits, rechecks its active-session condition and finds no eligible row after the first commits. See onlyOneConcurrentResetCommits in SessionTests.
 
+## Follow a persistent transfer
+
+Start at SessionApi.transfer, then read TransferInput and TransferStore.post under services/core/src/postgres/java/ng/zubekobo/core. A TransactionTemplate runs the entire payment decision inside a single database transaction. A unique insert gives exactly one worker the right to process a request key. A concurrent retry waits for that decision and loads its saved result.
+
+Two different keys can still spend the same balance. PostgreSQL locks the affected accounts in the same order for every worker. Under READ COMMITTED the separate balance query sees payments that finished while this worker waited. Predict the second result when two transfers of ₦70,000 race for ₦100,000. Check TransferTests for the two-connection experiment.
+
 ## Migration lesson
 
 In M2 preserve these examples as regression fixtures. Replace the map with PostgreSQL constraints, ordered account locks, durable command records and balanced journal entries. Use Spring transactions. The local lesson is now separate from the Spring build. Never reuse its in-memory session scheme as public authentication.

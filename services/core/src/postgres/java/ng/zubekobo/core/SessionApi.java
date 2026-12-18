@@ -2,6 +2,9 @@ package ng.zubekobo.core;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import org.springframework.dao.DataAccessException;
+import org.springframework.transaction.TransactionException;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -23,21 +26,27 @@ class SessionApi {
     private static final String CREATE = "/api/v1/sessions";
     private static final String RESET = CREATE + "/reset";
     private static final String ACCOUNTS = "/api/v1/accounts";
+    private static final String TRANSFERS = "/api/v1/transfers";
     private static final String COOKIE = "zk_session";
     private final SessionStore sessions;
 
-    SessionApi(SessionStore sessions) { this.sessions = sessions; }
+    private final TransferStore transfers;
+
+    SessionApi(SessionStore sessions, TransferStore transfers) {
+        this.sessions = sessions;
+        this.transfers = transfers;
+    }
 
     @Bean
     @Order(1)
     static SecurityFilterChain sessionRoutes(HttpSecurity http) {
-        return http.securityMatcher(CREATE, RESET, ACCOUNTS, ACCOUNTS + "/*")
+        return http.securityMatcher(CREATE, RESET, ACCOUNTS, ACCOUNTS + "/*", TRANSFERS)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .logout(l -> l.disable())
-                // No servlet session. Both writes check Origin, reset also verifies a session-bound proof.
-                .csrf(c -> c.ignoringRequestMatchers(CREATE, RESET))
+                // Origin on every write, plus a session-bound proof for reset and transfers.
+                .csrf(c -> c.ignoringRequestMatchers(CREATE, RESET, TRANSFERS))
                 .authorizeHttpRequests(r -> r
-                        .requestMatchers(HttpMethod.POST, CREATE, RESET).permitAll()
+                        .requestMatchers(HttpMethod.POST, CREATE, RESET, TRANSFERS).permitAll()
                         .requestMatchers(HttpMethod.GET, ACCOUNTS, ACCOUNTS + "/*").permitAll()
                         .anyRequest().denyAll())
                 .build();
@@ -53,8 +62,9 @@ class SessionApi {
             var origins = Collections.list(request.getHeaders("Origin"));
             if (!origins.equals(List.of("http://" + host))) throw new SessionStore.Forbidden();
         }
-        if (request.getQueryString() != null || request.getContentLengthLong() > 0
-                || request.getHeader("Transfer-Encoding") != null) throw new InvalidInput();
+        if (request.getQueryString() != null) throw new InvalidInput();
+        if (!TRANSFERS.equals(request.getRequestURI()) && (request.getContentLengthLong() > 0
+                || request.getHeader("Transfer-Encoding") != null)) throw new InvalidInput();
     }
 
     private String capability(HttpServletRequest request) {
@@ -99,6 +109,32 @@ class SessionApi {
     }
 
     private static class InvalidInput extends RuntimeException {}
+
+    @PostMapping(TRANSFERS)
+    ResponseEntity<TransferStore.Receipt> transfer(HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        String session = capability(request);
+        var input = TransferInput.read(request);
+        var result = transfers.send(session, request.getHeader("X-CSRF-Token"), input.key(), input.command(),
+                UUID.fromString(response.getHeader("X-Trace-Id")));
+        int status = result.replay() ? 200 : result.payment().state().equals("POSTED") ? 201 : 422;
+        return ResponseEntity.status(status).body(result.payment());
+    }
+
+    @ExceptionHandler({TransferInput.Malformed.class, TransferInput.TooLarge.class, TransferStore.Invalid.class,
+            TransferStore.Conflict.class, DataAccessException.class, TransactionException.class})
+    ResponseEntity<Map<String, Object>> commandError(RuntimeException e, HttpServletResponse response) {
+        HttpStatus status = switch (e) {
+            case TransferInput.Malformed x -> HttpStatus.BAD_REQUEST;
+            case TransferInput.TooLarge x -> HttpStatus.valueOf(413);
+            case TransferStore.Invalid x -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case TransferStore.Conflict x -> HttpStatus.CONFLICT;
+            default -> HttpStatus.SERVICE_UNAVAILABLE;
+        };
+        return ResponseEntity.status(status).body(Map.of(
+                "code", status == HttpStatus.CONFLICT ? "KEY_CONFLICT" : status.name(),
+                "retryable", status == HttpStatus.SERVICE_UNAVAILABLE, "traceId", response.getHeader("X-Trace-Id")));
+    }
 
     @ExceptionHandler({InvalidInput.class, SessionStore.Expired.class, SessionStore.Forbidden.class,
             SessionStore.Missing.class})

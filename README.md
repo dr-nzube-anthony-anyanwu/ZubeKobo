@@ -31,9 +31,9 @@ Set-Location .\services\core
 
 Visit [readiness](http://127.0.0.1:8080/health/ready) or run `Invoke-RestMethod http://127.0.0.1:8080/health/ready` in another terminal. Expect UP after startup. The root path returns 403 by design. Stop with Ctrl+C. No database, Docker or credentials are needed. See [the runtime guide](guides/STACK.md) for the boundary.
 
-## Optional local database · M2B.2
+## Optional local database · M2B.3
 
-Follow [PostgreSQL startup and recovery](guides/POSTGRES.md) to run the separate database-enabled core. Verify with `.\mvnw.cmd -Ppostgres verify` in services/core with Docker running. Tests use a disposable database. The core now supports [isolated sessions and account reads](docs/06-Contracts.md) with balanced fictional opening entries. Transfers still run only in the lab. The Java wallet still runs independently.
+Follow [PostgreSQL startup and recovery](guides/POSTGRES.md) to run the separate database-enabled core. Verify with `.\mvnw.cmd -Ppostgres verify` in services/core with Docker running. Tests use a disposable database. The core now supports [isolated sessions and account reads](docs/06-Contracts.md) with balanced fictional opening entries. The core also supports [internal transfer submission](docs/06-Contracts.md). The 8068 interface remains independent and uses the in-memory ledger. The Java wallet still runs independently.
 
 ## Read in this order
 

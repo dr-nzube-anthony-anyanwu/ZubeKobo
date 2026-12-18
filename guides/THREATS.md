@@ -28,6 +28,12 @@ Owner Dr. Tony. The local Spring profile adds the session and account [routes](.
 - Cleanup runs on startup and every 15 minutes while running. The database cleanup function can only purge expired sessions. Downtime may delay physical deletion beyond 24 hours. Expired credentials are refused regardless of cleanup.
 - SessionTests covers account isolation, revocation, expiry, concurrency, denial of invalid writes and journal integrity. Shared rate limiting, broader T01 resource coverage and release hardening remain pending.
 
+## M2B.3 · internal transfers (FR02–FR04, N01)
+
+Owner Dr. Tony. SessionApi restricts transfer submission to the local origin, the session cookie and its CSRF proof. TransferInput bounds JSON to 16 KiB and rejects duplicate fields. TransferStore limits retries to two additional lock attempts and preserves the key. SQL parameters bind customer data. The lock function runs under the migration owner with a fixed search path. The runtime has no UPDATE or DELETE on payment evidence. Reconciliation remains operator-only.
+
+TransferTests exercises replay, owner validation, rollback between debit and credit, foreign references, expired-session deletion and concurrent spending. The API still needs shared rate limits and deployment controls. No outbox dispatch or external payments are enabled.
+
 ## Safety decision
 
 Do not use a public tunnel. No public release of this server. A production-like sandbox requires the authorization, isolation, monitoring, data deletion and security gates in design documents 04 and 09. If unexpected balances appear, stop the process, keep a sanitized reproduction and write a failing test before changing logic.

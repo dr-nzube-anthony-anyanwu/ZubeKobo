@@ -20,6 +20,9 @@ class MigrationTests {
             var v1 = Flyway.configure().dataSource(db.getJdbcUrl(), db.getUsername(), db.getPassword())
                     .target("1").cleanDisabled(true).load();
             assertThat(v1.migrate().migrationsExecuted).isEqualTo(1);
+            var v2 = Flyway.configure().dataSource(db.getJdbcUrl(), db.getUsername(), db.getPassword())
+                    .target("2").cleanDisabled(true).load();
+            assertThat(v2.migrate().migrationsExecuted).isEqualTo(1);
             var flyway = Flyway.configure().dataSource(db.getJdbcUrl(), db.getUsername(), db.getPassword())
                     .cleanDisabled(true).load();
             assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);

@@ -17,7 +17,15 @@ The postgres Maven build with the local Spring profile adds four operations on 1
 | GET /api/v1/accounts/{id} | 200 for a customer account in this session, generic 404 otherwise |
 | POST /api/v1/sessions/reset | Requires the cookie and matching X-CSRF-Token. Returns a fresh 201 result and revokes the prior session atomically |
 
-Use separate browser contexts for independent sessions. Tabs in a single context share the cookie. A new POST /sessions creates a separate simulation. Only reset revokes the prior session. Invalid or expired cookies return 401 on reads. Invalid origins or reset proofs return 403. Local HTTP cookies lack Secure. Deployment requires HTTPS and Secure cookies. Keep credentials in memory and out of logs. The remaining routes below are design targets.
+Use separate browser contexts for independent sessions. Tabs in a single context share the cookie. A new POST /sessions creates a separate simulation. Only reset revokes the prior session. Invalid or expired cookies return 401 on reads. Invalid origins or reset proofs return 403. Local HTTP cookies lack Secure. Deployment requires HTTPS and Secure cookies. Keep credentials in memory and out of logs. The session and account routes still reject request bodies. See the separate write contract below.
+
+## M2B.3 · internal transfer submission
+
+POST /api/v1/transfers accepts only the internal body below, at most 16 KiB of application/json. Supply the session cookie, exact local Origin, X-CSRF-Token and one Idempotency-Key UUID. The customer is Ada. Both IDs must belong to this simulation. Self-transfers, unknown or repeated fields, fractional and out-of-range kobo, currencies other than NGN and provider commands are rejected. The allowed range is 1 through 100,000,000 kobo.
+
+A new posting returns 201. Insufficient funds returns 422 with a saved DECLINED decision and reason INSUFFICIENT_FUNDS. Both return id, sourceId, targetId, amountKobo, currency, state, createdAt and reason. A posted payment has a null reason. Retrying an identical command returns 200 with the same decision, including a prior decline. UUID case and JSON field order do not change the claim. A changed valid payload returns 409 KEY_CONFLICT. After an uncertain reply or 503 reuse the same key and body. A new key is a separate payment.
+
+The following design also includes future routes. GET receipt, ledger lines and paginated history are pending.
 
 ## Browser to banking core
 
