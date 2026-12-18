@@ -11,6 +11,30 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class SessionTests extends CoreHttpTest {
     @Test
+    void walletResumesOnlyTheActiveSessionWithoutExtendingIt() throws Exception {
+        for (String asset : List.of("wallet.html", "wallet.js", "wallet.css")) {
+            var response = client.send(java.net.http.HttpRequest.newBuilder(
+                    java.net.URI.create(origin() + "/" + asset)).build(), java.net.http.HttpResponse.BodyHandlers.discarding());
+            assertThat(response.statusCode()).as(asset).isEqualTo(200);
+            assertThat(response.headers().firstValue("Content-Security-Policy").orElse(""))
+                    .contains("frame-ancestors 'none'", "connect-src 'self'");
+            assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
+        }
+        String path = "sessions/current";
+        assertThat(call(path, null, null, null).statusCode()).isEqualTo(401);
+        var created = call("sessions", null, null, origin());
+        var a = new Wallet(created, json);
+        var resumed = call(path, a.cookie, null, null);
+        assertThat(resumed.statusCode()).isEqualTo(200);
+        assertThat(resumed.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
+        assertThat(resumed.headers().firstValue("Set-Cookie")).isEmpty();
+        // Compare as a boolean to keep session proofs out of failure output.
+        assertThat(json.readTree(created.body()).equals(json.readTree(resumed.body()))).isTrue();
+        assertThat(call("sessions/reset", a.cookie, a.csrf, origin()).statusCode()).isEqualTo(201);
+        assertThat(call(path, a.cookie, null, null).statusCode()).isEqualTo(401);
+    }
+
+    @Test
     void deniesInvalidWritesAndMissingCredentials() throws Exception {
         assertThat(call("sessions", null, null, null).statusCode()).isEqualTo(403);
         assertThat(call("sessions", null, null, "https://invalid.example").statusCode()).isEqualTo(403);
@@ -106,6 +130,7 @@ class SessionTests extends CoreHttpTest {
             }
             assertThat(call("accounts", a.cookie, null, null).statusCode()).isEqualTo(401);
             assertThat(call("sessions/reset", a.cookie, a.csrf, origin()).statusCode()).isEqualTo(401);
+            assertThat(call("sessions/current", a.cookie, null, null).statusCode()).isEqualTo(401);
             sessions.cleanup();
             for (String table : List.of("entry", "journal", "account", "demo_session")) {
                 String column = table.equals("demo_session") ? "id" : "session_id";

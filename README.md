@@ -33,7 +33,7 @@ Visit [readiness](http://127.0.0.1:8080/health/ready) or run `Invoke-RestMethod 
 
 ## Optional local database · M2B.4
 
-Follow [PostgreSQL startup and recovery](guides/POSTGRES.md) to run the separate database-enabled core. Verify with `.\mvnw.cmd -Ppostgres verify` in services/core with Docker running. Tests use a disposable database. The core now supports [isolated sessions and account reads](docs/06-Contracts.md) with balanced fictional opening entries. The core supports [internal transfers, simulated receipts, ledger lines and paginated history](docs/06-Contracts.md). The wallet on port 8068 still uses its independent in-memory ledger.
+Follow [PostgreSQL startup and recovery](guides/POSTGRES.md) to run the separate database-enabled core. Verify with `.\mvnw.cmd -Ppostgres verify` in services/core with Docker running. Tests use a disposable database. The core now supports [isolated sessions and account reads](docs/06-Contracts.md) with balanced fictional opening entries. The core supports [internal transfers, simulated receipts, ledger lines and paginated history](docs/06-Contracts.md). With the PostgreSQL JAR running under the local profile, open [the persistent wallet](http://127.0.0.1:8080/wallet.html). Reloading resumes an active simulation. The wallet on port 8068 still uses its independent in-memory ledger.
 
 ## Read in this order
 

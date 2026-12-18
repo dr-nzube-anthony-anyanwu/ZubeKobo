@@ -12,13 +12,19 @@ A visitor types an amount in the frontend. The frontend is the part a person see
 
 - The frontend lives in examples/java-lab/src/main/resources/lab. index.html defines what is on screen, style.css defines its appearance and app.js handles review, confirmation, sending, receipts and reset. Edit a label in HTML, save and refresh. A refresh also starts a new wallet.
 - The backend lives in examples/java-lab/src/main/java/ng/zubekobo/lab. Lab.java handles POST /start and POST /send. Money.java validates naira and converts it to kobo. Ledger.java records paired changes and rejects overspending. Stop, retest and restart after changing Java.
-- The current data lives in memory. There is no PostgreSQL setup yet. The ledger is authoritative even if a visitor changes a displayed number. Simulated and local only.
+- The current data lives in memory. The separate Spring Boot wallet below uses PostgreSQL. The ledger is authoritative even if a visitor changes a displayed number. Simulated and local only.
 
 ## M2A • separate local Spring Boot process
 
 The JDK-only wallet stays on 8068 and uses its own temporary ledger. The core in services/core listens on 127.0.0.1:8080. The default build permits only GET /health/ready. The readiness controller receives Spring's ApplicationAvailability through its constructor and checks whether the application accepts traffic. The access rules live in WebSecurity.java. See [startup commands](../README.md).
 
 The default Maven build runs HTTP tests without Docker. The postgres profile also compiles src/postgres/java, which contains the session HTTP adapter and transactional store. Those routes are enabled only when configured, as in application-local.properties. A session cookie is shared across tabs, unlike the independent 8068 lab sessions. The [postgres Maven profile](POSTGRES.md) adds JPA, Flyway, the PostgreSQL driver and a disposable Testcontainers test. Pair its packaged JAR with the local Spring profile to migrate the Compose database.
+
+## M2B.6 • persistent local wallet
+
+The local PostgreSQL profile serves /wallet.html, /wallet.css and /wallet.js from services/core/src/main/resources/static. The default security chain denies all three. SessionApi permits those exact GET paths when the session API is enabled. Only the Java service writes ledger entries.
+
+On page load the browser calls GET /api/v1/sessions/current. It creates a session only after 401. SessionStore reads the original expiry under a shared lock, so refreshing cannot extend the lifetime. A transfer starts with a review, then confirmation sends an integer kobo amount and a fresh request key. The client loads balances, history and the saved receipt from the API. How it works retrieves the actual journal separately. This small local flow keeps the M1 example independent until the planned Next.js work.
 
 ## Runtime locations
 

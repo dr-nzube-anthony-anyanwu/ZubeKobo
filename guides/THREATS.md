@@ -44,6 +44,12 @@ The cursor contains a payment ID and a tag computed with the session capability 
 
 The first-value header lookup accepted a valid CSRF proof followed by a conflicting one. An otherwise authorized simulation transfer returned 201 in the regression test. Both transfer and reset now require one proof before invoking the service. TransferTests sends conflicting proofs in both orders and checks the original session, balances and subsequent use of the key. A valid proof is still checked against the active session by the service.
 
+## M2B.6 · local browser wallet
+
+The browser page and API share the numeric loopback origin. The cookie stays HttpOnly and scoped to /api/v1. GET /sessions/current returns the CSRF proof only to the active session. Keep CORS disabled. The UI keeps that proof in memory. The wallet content policy restricts connections and scripts to the same origin and prohibits framing.
+
+Only the confirmed synthetic command and its idempotency key go in tab-scoped sessionStorage during recovery. They do not authorize a transfer. The server validates ownership, proof, amount and key on every submission. If the browser cannot save the command, submission stops before sending. Closing the tab may lose the retry key. Check Activity before creating another payment. Reset signals other open tabs to clear stale displays. Database authorization remains authoritative regardless of browser timers or tab signals.
+
 ## Safety decision
 
 Do not use a public tunnel. No public release of this server. A production-like sandbox requires the authorization, isolation, monitoring, data deletion and security gates in design documents 04 and 09. If unexpected balances appear, stop the process, keep a sanitized reproduction and write a failing test before changing logic.

@@ -6,7 +6,7 @@ These phases map directly to docs/10-Roadmap.md. Work in small changes. For each
 |---|---|---|
 | M0 • Foundation | Local Git, Guard and Gitleaks verified | Check tools and paths, ignore secrets, review threat record, run Guard, initialize local Git and add a full secret scanner before sharing |
 | M1 • Pure Java | Local regression suite passed | Run both test groups, complete the browser checklist and explain duplicate handling. Explain the exact-balance regression |
-| M2 • Spring Boot and SQL | M2B.5 API verified locally, browser receipt pending | Run PostgreSQL locally, add Flyway, sessions, transfers, read-only history and reconciliation. Pass T01–T04 and internal T09 on PostgreSQL |
+| M2 • Spring Boot and SQL | M2B.6 local exit checks passed | Run PostgreSQL locally, add Flyway, sessions, transfers, read-only history and reconciliation. Pass T01–T04 and internal T09 on PostgreSQL |
 | M3 • Go | Planned | Add deterministic provider, bounded workers, signed calls, holds, outbox, recovery and repeat confirmation tests. Pass T05 and reservation race |
 | M4 • Python and AI | Planned | Introduce FastAPI, synthetic scoring, review decisions, offline templates and gated OpenRouter. T06–T07 must pass without model credits |
 | M5 • Next.js | Planned | Build the customer, Command and Lab views with typed API calls, accessible controls and resettable scenarios. Pass T08 and T11 |
@@ -60,7 +60,12 @@ The local PostgreSQL build passed 24 tests with no skips. The default build pass
 | Internal T09 | 100 races on two distinct PostgreSQL connections each produced one posting and one decline. Provider reservations remain M3. |
 | T12 subset | Duplicate CSRF headers initially allowed a transfer with HTTP 201. Transfer and reset now reject both orders of conflicting values with 403. Shared rate limiting remains open. |
 
-Next complete the [M2 roadmap](docs/10-Roadmap.md) browser receipt flow. Keep the M1 wallet independent. Use the same origin as the core, review the simulated transfer before confirmation, retain its key across retries and display the saved receipt. Verify balances, one history item, expiry and reset in the browser before M3.
+### M2B.6 · 18 December 2026
+
+- The [persistent wallet](guides/POSTGRES.md) is served by the local PostgreSQL core. GET /api/v1/sessions/current resumes without extending the original lifetime. The independent M1 example is unchanged.
+- T01–T04 and internal T09 passed locally with 25 PostgreSQL profile tests and 3 default readiness tests. Chrome checked 1440, 768 and 360 px layouts, keyboard review, validation, insufficient funds, a simulated NGN 20,000 posting, printable receipt, reload, history and journal. The browser blocked submission when tab storage failed. A lost reply followed by reload and retry produced one debit of one kobo. Reconciliation reported zero discrepancies.
+- Separate contexts, reset across tabs, the UI expiry timer and missing cookies were checked in Chrome. A PostgreSQL fixture separately verified expired-session denial. Native printer preview, broader accessibility testing and the five-person product study remain open.
+- The next milestone starts with the Go simulator contract. No provider, AI, Next.js or hosted deployment was added.
 
 ## Planned file locations
 

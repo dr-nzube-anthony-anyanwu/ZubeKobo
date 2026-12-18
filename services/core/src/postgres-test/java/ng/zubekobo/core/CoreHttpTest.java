@@ -44,7 +44,7 @@ abstract class CoreHttpTest {
         if (cookie != null) req.header("Cookie", cookie);
         if (csrf != null) req.header("X-CSRF-Token", csrf);
         if (origin != null) req.header("Origin", origin);
-        if (path.startsWith("sessions")) req.POST(HttpRequest.BodyPublishers.noBody());
+        if (path.startsWith("sessions") && !path.equals("sessions/current")) req.POST(HttpRequest.BodyPublishers.noBody());
         return client.send(req.build(), HttpResponse.BodyHandlers.ofString());
     }
 

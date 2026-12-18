@@ -1,4 +1,4 @@
-# Local PostgreSQL • M2B.4
+# Local PostgreSQL • M2B.6
 
 Use fictional data only. Docker Desktop must be running in Linux container mode. The wallet on port 8068 still has its own in-memory ledger. This database serves the separate Spring core on port 8080.
 
@@ -39,6 +39,10 @@ docker compose -f infra/compose.yaml exec -T db psql -U postgres -d zubekobo -c 
 ```
 
 Readiness reports Spring's traffic state. It does not continuously probe PostgreSQL. The [session API](../docs/06-Contracts.md) uses a cookie shared across tabs in a browser profile. Do not print cookies or CSRF values. Use SessionTests for access checks and TransferTests for simulated payments, duplicate requests, races and rollback. HistoryTests checks receipt amounts, ledger signs, decline visibility, pagination and session boundaries. Run `.\mvnw.cmd -o -Ppostgres -Dtest=HistoryTests test` in services/core when Maven dependencies and container images are cached.
+
+Open [the wallet](http://127.0.0.1:8080/wallet.html) using the exact numeric host. Only the session-enabled core serves it. Review a simulated transfer, confirm and open its receipt again from Activity after reloading. Tabs share a session. Use a separate browser profile for an independent wallet.
+
+From the repository root with Chrome and playwright-core available to Node, run `node scripts/core-browser-check.cjs`. If using a local installation in build/browser-tools, set `$env:NODE_PATH=(Resolve-Path build/browser-tools/node_modules).Path` in that terminal. The test creates isolated browser contexts and synthetic sessions, writes screenshots and a receipt PDF to ignored build/, and simulates a dropped response after a real local commit. It advances a browser clock for the UI timer. SessionTests checks expiry separately in a disposable database.
 
 Stop Java with Ctrl+C, then run `docker compose -f infra/compose.yaml stop db` from the root. The named volume stays in Docker storage. Stop before ejecting the SSD. Keep an independent secure backup of the volume data and matching credentials before any storage change.
 

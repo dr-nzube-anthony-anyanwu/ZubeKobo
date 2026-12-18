@@ -19,6 +19,10 @@ The postgres Maven build with the local Spring profile adds four operations on 1
 
 Use separate browser contexts for independent sessions. Tabs in a single context share the cookie. A new POST /sessions creates a separate simulation. Only reset revokes the prior session. Invalid or expired cookies return 401 on reads. Invalid origins or reset proofs return 403. Local HTTP cookies lack Secure. Deployment requires HTTPS and Secure cookies. Keep credentials in memory and out of logs. The session and account routes still reject request bodies. See the separate write contract below.
 
+## M2B.6 · browser session recovery
+
+GET /api/v1/sessions/current returns the original expiresAt, csrfToken and current accounts for the active cookie. It never sets a cookie or extends the session. Missing, expired and revoked sessions return 401. As with account reads, no query or body is allowed. Keep the response private and uncached. The local wallet is served from the same origin at /wallet.html.
+
 ## M2B.3 · internal transfer submission
 
 POST /api/v1/transfers accepts only the internal body below, at most 16 KiB of application/json. Supply the session cookie, exact local Origin, X-CSRF-Token and one Idempotency-Key UUID. The customer is Ada. Both IDs must belong to this simulation. Self-transfers, unknown or repeated fields, fractional and out-of-range kobo, currencies other than NGN and provider commands are rejected. The allowed range is 1 through 100,000,000 kobo.
@@ -27,7 +31,7 @@ A new posting returns 201. An invalid amount returns 422 with an error code and 
 
 ## M2B.4 · transfer reads
 
-The [OpenAPI contract](../contracts/openapi.yaml) covers all eight local /api/v1 operations, including these three GET routes. All require an active session and reject request bodies.
+The [OpenAPI contract](../contracts/openapi.yaml) covers all nine local /api/v1 operations, including these three GET routes. All require an active session and reject request bodies.
 
 - GET /transfers/{id} returns the saved decision with a receipt for POSTED only. The reference is the payment ID. Internal transfers have zero fees and simulated is always true. A DECLINED decision has a reason and a null receipt.
 - GET /transfers/{id}/ledger returns the decision state and lines ordered by lineNo. Debits are negative and credits positive. Declines return an empty list.

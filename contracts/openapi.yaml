@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZubeKobo local banking simulation
-  version: 1.1.0
+  version: 1.2.0
   description: All operations use no-store and return X-Trace-Id. Only history accepts query parameters. Only transfer submission accepts a body.
 servers:
   - url: http://127.0.0.1:8080/api/v1
@@ -17,6 +17,20 @@ paths:
       responses:
         '201': {$ref: '#/components/responses/Issued'}
         '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /sessions/current:
+    get:
+      operationId: currentSession
+      description: Resume using the active cookie without extending expiry or setting a cookie.
+      responses:
+        '200':
+          description: Active simulation and its original expiry
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Session'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /sessions/reset:
@@ -196,19 +210,20 @@ components:
           schema: {type: string}
       content:
         application/json:
-          schema:
-            type: object
-            required: [expiresAt, csrfToken, accounts]
-            properties:
-              expiresAt: {type: string, format: date-time}
-              csrfToken: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
-              accounts: {$ref: '#/components/schemas/Accounts'}
+          schema: {$ref: '#/components/schemas/Session'}
     Error:
       description: Request rejected or service unavailable. Retry a transfer with its original key and body only when retryable.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Problem'}
   schemas:
+    Session:
+      type: object
+      required: [expiresAt, csrfToken, accounts]
+      properties:
+        expiresAt: {type: string, format: date-time}
+        csrfToken: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        accounts: {$ref: '#/components/schemas/Accounts'}
     Problem:
       type: object
       required: [code, retryable, traceId]

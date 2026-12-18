@@ -101,6 +101,14 @@ class SessionStore {
     }
 
     @Transactional
+    public Details current(String capability) {
+        UUID session = activeSession(capability);
+        Instant expiry = sql.queryForObject("SELECT expires_at FROM demo_session WHERE id=?",
+                (rs, row) -> rs.getTimestamp(1).toInstant(), session);
+        return new Details(expiry, csrf(capability), balances(session));
+    }
+
+    @Transactional
     public List<Account> accounts(String capability) {
         return balances(activeSession(capability));
     }

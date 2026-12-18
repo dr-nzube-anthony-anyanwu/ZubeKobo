@@ -25,6 +25,7 @@ import org.springframework.web.servlet.HandlerMapping;
 @EnableScheduling
 class SessionApi {
     private static final String CREATE = "/api/v1/sessions";
+    private static final String CURRENT = CREATE + "/current";
     private static final String RESET = CREATE + "/reset";
     private static final String ACCOUNTS = "/api/v1/accounts";
     private static final String TRANSFERS = "/api/v1/transfers";
@@ -44,16 +45,30 @@ class SessionApi {
     }
 
     @Bean
+    @Order(2)
+    static SecurityFilterChain walletAssets(HttpSecurity http) {
+        String[] paths = {"/wallet.html", "/wallet.css", "/wallet.js"};
+        return http.securityMatcher(paths)
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .logout(l -> l.disable())
+                .headers(h -> h.contentSecurityPolicy(c -> c.policyDirectives(
+                        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+                        + "img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")))
+                .authorizeHttpRequests(r -> r.requestMatchers(HttpMethod.GET, paths).permitAll()
+                        .anyRequest().denyAll()).build();
+    }
+
+    @Bean
     @Order(1)
     static SecurityFilterChain sessionRoutes(HttpSecurity http) {
-        return http.securityMatcher(CREATE, RESET, ACCOUNTS, ACCOUNTS + "/*", TRANSFERS, DETAIL, LEDGER, HISTORY)
+        return http.securityMatcher(CREATE, CURRENT, RESET, ACCOUNTS, ACCOUNTS + "/*", TRANSFERS, DETAIL, LEDGER, HISTORY)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .logout(l -> l.disable())
                 // Origin on every write, plus a session-bound proof for reset and transfers.
                 .csrf(c -> c.ignoringRequestMatchers(CREATE, RESET, TRANSFERS))
                 .authorizeHttpRequests(r -> r
                         .requestMatchers(HttpMethod.POST, CREATE, RESET, TRANSFERS).permitAll()
-                        .requestMatchers(HttpMethod.GET, ACCOUNTS, ACCOUNTS + "/*", DETAIL, LEDGER, HISTORY).permitAll()
+                        .requestMatchers(HttpMethod.GET, CURRENT, ACCOUNTS, ACCOUNTS + "/*", DETAIL, LEDGER, HISTORY).permitAll()
                         .anyRequest().denyAll())
                 .build();
     }
@@ -98,6 +113,11 @@ class SessionApi {
     @PostMapping(CREATE)
     ResponseEntity<SessionStore.Details> create() {
         return issued(sessions.create());
+    }
+
+    @GetMapping(CURRENT)
+    SessionStore.Details current(HttpServletRequest request) {
+        return sessions.current(capability(request));
     }
 
     @PostMapping(RESET)

@@ -60,7 +60,7 @@ class ReadinessTests {
 
     @Test
     void deniesOtherPathsAndMethodsWithoutLoginOrSession() throws Exception {
-        for (String path : new String[]{"/", "/login", "/logout", "/api/v1/accounts", "/actuator/env", "/health/ready/"}) {
+        for (String path : new String[]{"/", "/wallet.html", "/wallet.css", "/wallet.js", "/api/v1/sessions/current", "/login", "/logout", "/api/v1/accounts", "/actuator/env", "/health/ready/"}) {
             var response = request("GET", path);
             assertThat(response.statusCode()).as(path).isEqualTo(403);
             assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
