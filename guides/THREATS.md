@@ -53,3 +53,7 @@ Only the confirmed synthetic command and its idempotency key go in tab-scoped se
 ## Safety decision
 
 Do not use a public tunnel. No public release of this server. A production-like sandbox requires the authorization, isolation, monitoring, data deletion and security gates in design documents 04 and 09. If unexpected balances appear, stop the process, keep a sanitized reproduction and write a failing test before changing logic.
+
+## M3.1 · simulator boundary (FR05 / N04)
+
+Only isolated Go tests call the simulator. Each reference binds one immutable typed request. Duplicate submissions preserve the original start time. A cap prevents unbounded reference growth and refuses new work without evicting known decisions. The map is volatile. Never interpret a lookup miss or context error as a definitive failure. The simulator has no public endpoint, service credentials or database privileges. Require durable recovery, authenticated calls, strict request validation and bounded execution before integration.

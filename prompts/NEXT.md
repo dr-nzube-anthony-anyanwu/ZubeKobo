@@ -4,7 +4,7 @@ Copy the standing instructions and one section below. Repeat a phase with the ne
 
 ## Standing instructions
 
-Read AGENTS.md, README.md, PHASES.md and applicable contracts and tests. Inspect the actual repository and Git state. Choose the first unfinished behaviour in the named milestone. Explain it using a concrete example, identify affected files and write a failing acceptance test first. Implement the smallest complete change, run relevant checks, inspect the diff and update a sanitized progress note with the next step. Preserve unrelated files. Do not invent results. Explain the Java or Go syntax I need to understand. Finish with one practical exercise. Stop at the current phase boundary. Never print secrets, provision paid resources, publish remotely or deploy without separate authorization. Keep money simulated and all assistant tests offline from LLM providers.
+Read AGENTS.md, README.md, docs/implementation.md, PHASES.md and applicable contracts and tests. Inspect the actual repository and Git state. Choose the first unfinished behaviour in the named milestone. Explain it using a concrete example, identify affected files and write a failing acceptance test first. Implement the smallest complete change, run relevant checks, inspect the diff and update README.md and docs/implementation.md with verified progress, limitations and the next step. Preserve unrelated files. Do not invent results. Explain the Java or Go syntax I need to understand. Finish with one practical exercise. Stop at the current phase boundary. Never print secrets, provision paid resources, publish remotely or deploy without separate authorization. Keep money simulated and all assistant tests offline from LLM providers.
 
 ## M2A • Preserve the lab and start Spring Boot
 

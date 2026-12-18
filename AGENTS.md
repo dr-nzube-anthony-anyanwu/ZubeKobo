@@ -4,7 +4,7 @@
 
 ## Start here
 
-This is document 12. Apply these instructions throughout ZubeKobo. The repository now includes the M1 local Java demo. Begin with [current phases](PHASES.md), [user experience](guides/PRODUCT.md), [runtime boundaries](guides/STACK.md) and [presentation acceptance](guides/PRESENT.md). Build for general users, presenters and technical audiences. Keep engineering controls optional. Use a Python .venv only under services/intelligence when M4 begins. Never assume a runtime, service, command or deployment already exists. Inspect the tree, relevant git status and applicable instructions before changing anything. Preserve unrelated work.
+This is document 12. Apply these instructions throughout ZubeKobo. Start each session with the [root README](README.md), the current handoff and latest entries in [implementation history](docs/implementation.md), [current phases](PHASES.md), [user experience](guides/PRODUCT.md), [runtime boundaries](guides/STACK.md) and [presentation acceptance](guides/PRESENT.md). Build for general users, presenters and technical audiences. Keep engineering controls optional. Use a Python .venv only under services/intelligence when M4 begins. Never assume a runtime, service, command or deployment already exists. Inspect the tree, relevant git status and applicable instructions before changing anything. Preserve unrelated work.
 
 ### Read only what the task needs
 
@@ -48,6 +48,10 @@ Discover manifests and scripts first. The commands below are intended convention
 - Python in services/intelligence — python -m pytest from the selected virtual environment. Stub OpenRouter and test fallback and evidence validation.
 - Next.js in web — inspect package.json and the lockfile. Run declared lint, type-check, tests and build with the selected package manager.
 
-### Completion report
+## Living documentation
+
+After every completed part, fix or phase, update [README.md](README.md) and [docs/implementation.md](docs/implementation.md) in the same change. Keep the README concise and accurate about what runs, how to verify it and current limits. Refresh the handoff at the top of the history and append a dated entry using its template. Preserve older evidence and record corrections explicitly. Update PHASES.md, affected guides, contracts, tests and prompts when their scope changes. Verify links, commands and the staged diff before reporting completion. Never include credentials, real financial data, private machine details, raw prompts or unsanitized logs.
+
+## Completion report
 
 List the behaviour changed, requirement and test IDs, files touched, commands actually run, results, skipped checks and remaining risk. Update affected Markdown contracts and tests in the same change. For a migration include a recovery plan. End with a short learning checkpoint.

@@ -1,13 +1,13 @@
 # ZubeKobo build sequence
 
-These phases map directly to docs/10-Roadmap.md. Work in small changes. For each change identify the relevant test from docs/09-Testing.md, write a failing case, implement, verify and record the outcome. Keep the laptop on a light profile. A phase is complete only when its exit checks pass on your machine.
+Read [the current handoff and implementation history](docs/implementation.md) before continuing. These phases map directly to docs/10-Roadmap.md. Work in small changes. For each change identify the relevant test from docs/09-Testing.md, write a failing case, implement, verify and record the outcome. Keep the laptop on a light profile. A phase is complete only when its exit checks pass on your machine.
 
 | Phase | Current state | Deliverable and exit check |
 |---|---|---|
 | M0 • Foundation | Local Git, Guard and Gitleaks verified | Check tools and paths, ignore secrets, review threat record, run Guard, initialize local Git and add a full secret scanner before sharing |
 | M1 • Pure Java | Local regression suite passed | Run both test groups, complete the browser checklist and explain duplicate handling. Explain the exact-balance regression |
 | M2 • Spring Boot and SQL | M2B.6 local exit checks passed | Run PostgreSQL locally, add Flyway, sessions, transfers, read-only history and reconciliation. Pass T01–T04 and internal T09 on PostgreSQL |
-| M3 • Go | Planned | Add deterministic provider, bounded workers, signed calls, holds, outbox, recovery and repeat confirmation tests. Pass T05 and reservation race |
+| M3 • Go | M3.1 in-process simulator verified locally | Add deterministic provider, bounded workers, signed calls, holds, outbox, recovery and repeat confirmation tests. Pass T05 and reservation race |
 | M4 • Python and AI | Planned | Introduce FastAPI, synthetic scoring, review decisions, offline templates and gated OpenRouter. T06–T07 must pass without model credits |
 | M5 • Next.js | Planned | Build the customer, Command and Lab views with typed API calls, accessible controls and resettable scenarios. Pass T08 and T11 |
 | M6 • Release | Planned | Verify all tests, resource limits, security and rollback. Only then consider Vercel, Render and Neon. Measure T10 and T12. No automatic deployment |
@@ -67,6 +67,12 @@ The local PostgreSQL build passed 24 tests with no skips. The default build pass
 - Separate contexts, reset across tabs, the UI expiry timer and missing cookies were checked in Chrome. A PostgreSQL fixture separately verified expired-session denial. Native printer preview, broader accessibility testing and the five-person product study remain open.
 - The next milestone starts with the Go simulator contract. No provider, AI, Next.js or hosted deployment was added.
 
+### M3.1 · 18 December 2026
+
+- FR05 / N04 and the provider portion of T05. [The simulator contract](contracts/provider-v1.md) covers immediate and delayed decisions, stable retries, payload conflicts, missing references, cancelled calls and capacity. Go uses a bounded in-memory map and an injected clock. The package exposes no HTTP listener and never accesses the ledger.
+- Go unit tests, 50 repeated runs and vet passed. See [the history](docs/implementation.md) for toolchain limitations. No signed calls, Java holds, worker integration or restart guarantee yet.
+- Next prove that the first acceptance time, request binding and terminal status survive a provider restart. Full T05 and the provider race in T09 remain open.
+
 ## Planned file locations
 
 Do not create empty services simply to fill this list. Create files as their tests need them.
@@ -82,7 +88,7 @@ Do not create empty services simply to fill this list. Create files as their tes
 
 ## Handoff
 
-Use [the first prompt](prompts/FIRST.md) first. Then use one [phase prompt](prompts/NEXT.md) at a time. Update this file after each verified milestone. Record pending work separately from completed tests.
+Use the [first prompt](prompts/FIRST.md) for a new installation. For resumed work, read [the handoff](docs/implementation.md) and use one [phase prompt](prompts/NEXT.md) at a time. Update README.md and docs/implementation.md after each completed part, along with this checklist and affected guides. Record pending work separately from completed tests.
 
 ## Presentation build 0.2
 

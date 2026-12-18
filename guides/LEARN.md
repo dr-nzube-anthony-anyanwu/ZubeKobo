@@ -4,7 +4,7 @@ Begin at examples/java-lab/src. The package folders main/java/ng/zubekobo/lab ho
 
 1. **main/resources/lab/index.html** draws the form and two account cards. Its button submits a form. **style.css** controls spacing and the narrow layout.
 2. **app.js** sends the typed naira amount and a new random request ID. Think of the ID as a ticket number. Clicking Replay reuses the ticket and amount. A new Send means a new payment even when the amount is identical.
-3. **Lab.java** starts a local HTTP server. POST /start issues a temporary session. POST /send checks the session and request ID. These teaching routes are separate from the future /api/v1 JSON contract. No cross-origin requests are accepted.
+3. **Lab.java** starts a local HTTP server. POST /start issues a temporary session. POST /send checks the session and request ID. These teaching routes are separate from the Spring /api/v1 JSON contract. No cross-origin requests are accepted.
 4. **Money.java** turns 19.05 into 1,905 whole kobo. Reading the original text as BigDecimal avoids rounding through a binary floating-point value. A record is a compact Java type with named values. Try 19.055 and explain why it fails.
 5. **Ledger.java** stores each decision once in a map. A UUID is the lookup key. The synchronized method makes a second caller wait while the first checks and records a transfer. It protects one object in this process. It cannot lock a second server.
 6. **snapshot()** starts from opening balances and applies paired movements from posted receipts. A decline carries the attempted values but never enters the posted list. Adding a debit and a credit gives zero. The total customer funds stay at 13,000,000 kobo.
@@ -29,4 +29,12 @@ Two different keys can still spend the same balance. PostgreSQL locks the affect
 
 ## Migration lesson
 
-In M2 preserve these examples as regression fixtures. Replace the map with PostgreSQL constraints, ordered account locks, durable command records and balanced journal entries. Use Spring transactions. The local lesson is now separate from the Spring build. Never reuse its in-memory session scheme as public authentication.
+M2 preserved these examples as regression fixtures. The persistent wallet uses PostgreSQL constraints, ordered account locks, durable command records and balanced journal entries inside Spring transactions. The local lesson is now separate from the Spring build. Never reuse its in-memory session scheme as public authentication.
+
+## First Go lesson · M3.1
+
+Open services/pay/internal/provider/provider_test.go and start with TestDecisions. Each row provides a scenario and two expected statuses. The test passes a function that returns a controlled time. Changing the time in the test avoids waiting five real seconds.
+
+In provider.go the Provider interface describes two operations. Simulator implements them by providing both methods. A map remembers the first request for each reference. The mutex lets only one caller inspect or update the map at a time. The deferred unlock runs when the function returns, including on error.
+
+A returned error means the caller lacks a usable decision. Only an explicit FAILED status represents a definitive provider failure. Predict what a delayed success returns at three seconds and at five seconds, then run `go test -v ./...` in services/pay. Explain why retrying after three seconds must preserve the original start time.

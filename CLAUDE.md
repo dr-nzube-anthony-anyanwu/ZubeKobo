@@ -1,5 +1,5 @@
 # ZubeKobo
 
-Read and apply [AGENTS.md](AGENTS.md) first. Check [current implementation status](PHASES.md) and [the local guide](README.md). Use the same prompts and acceptance tests as Codex. The original planning documents remain unchanged. The local Java lab now exists. Never overwrite it with generated code.
+Read and apply [AGENTS.md](AGENTS.md) first. Read the [README](README.md), [implementation handoff and history](docs/implementation.md) and [phase checklist](PHASES.md) before work. Update the README and implementation history after every completed part or phase. Use the same prompts and acceptance tests as Codex. Preserve the independent Java lab.
 
 Follow [presentation requirements](guides/PRODUCT.md) and [current runtime layout](guides/STACK.md). Use [the presentation review prompt](prompts/PRODUCT.md).

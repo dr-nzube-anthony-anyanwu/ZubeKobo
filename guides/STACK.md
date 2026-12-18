@@ -26,6 +26,24 @@ The local PostgreSQL profile serves /wallet.html, /wallet.css and /wallet.js fro
 
 On page load the browser calls GET /api/v1/sessions/current. It creates a session only after 401. SessionStore reads the original expiry under a shared lock, so refreshing cannot extend the lifetime. A transfer starts with a review, then confirmation sends an integer kobo amount and a fresh request key. The client loads balances, history and the saved receipt from the API. How it works retrieves the actual journal separately. This small local flow keeps the M1 example independent until the planned Next.js work.
 
+## M3.1 • Go simulator tests
+
+The module in services/pay is a standard library package. Use Go 1.23 or newer. In a new PowerShell session from the root, select the portable toolchain if present or use Go on PATH. These settings affect only that terminal. Generated caches stay under ignored build/.
+
+```powershell
+if (Test-Path .\build\go1.27.5\go\bin\go.exe) {
+    $env:Path = (Resolve-Path .\build\go1.27.5\go\bin).Path + ';' + $env:Path
+}
+$env:GOCACHE = Join-Path (Get-Location) 'build/go-cache'
+$env:GOPATH = Join-Path (Get-Location) 'build/go-path'
+go version
+Set-Location services/pay
+go test ./...
+go vet ./...
+```
+
+Run `go test -race ./...` when supported. Windows race detection requires cgo and a compatible C compiler. The portable toolchain is local and ignored. A fresh checkout needs its own Go installation. No global settings, external Go packages or Go server are required for these tests. See [the contract](../contracts/provider-v1.md).
+
 ## Runtime locations
 
 | Location in the target project | Runtime | Dependency management |

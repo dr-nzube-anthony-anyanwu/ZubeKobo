@@ -71,6 +71,8 @@ Substitute IDs returned by session creation. For PROVIDER, targetId must identif
 
 ### Internal HTTP v1
 
+M3.1 implements the [Go provider contract](../contracts/provider-v1.md) as an isolated in-process package. The service routes below remain planned.
+
 Only Java may call the following authenticated service routes. Propagate trace ID and deadline. Reject invalid signatures before business work. The browser cannot provide scenario overrides. Only Lab provisioning assigns a scenario.
 
 - **Python POST /internal/v1/score** takes paymentId, amountKobo, medianKobo, newDevice, newPayee and count10m. Returns score in [0,1], modelVersion and reasons. Allow two seconds. Route missing or invalid evidence to REVIEW.
