@@ -12,6 +12,8 @@
 | What must remain true? | Java alone changes balances. A missed reply, deadline, missing lookup or pending status never authorizes a release, second payment or redirect. Keep every operation synthetic and local. |
 | What remains unverified? | End-to-end T05, the provider half of T09, signed service traffic, deployment controls and all future AI features. See [open work](#open-work). |
 
+For installation and editor setup, see [the central installation guide](../guides/INSTALLATION.md). From the root, run `.\scripts\Test-Go.ps1` to check Go without a global PATH change.
+
 Start with [README](../README.md), [repository instructions](../AGENTS.md) and [PHASES](../PHASES.md). Compare this page with the working tree before continuing. Uncommitted work can be newer than this record.
 
 ```powershell
@@ -65,7 +67,7 @@ Run commands from the repository root unless a service folder is specified. For 
 | services/core | `.\mvnw.cmd verify` | Default readiness and denial of application routes without a database. |
 | services/core | `.\mvnw.cmd -Ppostgres verify` | Docker-backed disposable databases for migration, session, transfer and history tests. The total includes the default tests. |
 | Root with local core running | `node scripts/core-browser-check.cjs` using [browser prerequisites](../guides/POSTGRES.md) | Local Chrome with synthetic sessions. Screenshots and PDF evidence stay under ignored build/. |
-| services/pay | `go test ./...`, `go vet ./...`, `go test -race ./...` where supported | Provider contract, static analysis and optional race detection. See [Go setup](../guides/STACK.md). |
+| services/pay | `go test ./...`, `go vet ./...`, `go test -race ./...` where supported | Provider contract, static analysis and optional race detection. See [Go setup](../guides/INSTALLATION.md). |
 
 Use [PostgreSQL startup and recovery](../guides/POSTGRES.md) for role provisioning, migrations, read-only reconciliation and shutdown. Preserve the named volume, original credentials and applied migration checksums. Rehearse recovery on a disposable copy. A ready HTTP server alone does not prove database health. A nonzero discrepancy count warrants investigation before further posting.
 
@@ -78,7 +80,7 @@ Use [PostgreSQL startup and recovery](../guides/POSTGRES.md) for role provisioni
 
 ## How to maintain this record
 
-After **every completed part, fix or milestone**, refresh the handoff above, update the root README and append a dated entry below. Update PHASES and any affected tests, contracts, prompts and guides in the same change. Preserve earlier outcomes. When correcting an earlier report, state the new evidence and the reason. Use the commit subject when the current commit ID does not exist yet.
+After **every completed part, fix or milestone**, refresh the handoff above, update the root README and append a dated entry below. Update PHASES and any affected tests, contracts, prompts and guides in the same change. Update [the installation guide](../guides/INSTALLATION.md) before asking for new setup. Preserve earlier outcomes. When correcting an earlier report, state the new evidence and the reason. Use the commit subject when the current commit ID does not exist yet.
 
 ```text
 YYYY-MM-DD · milestone and behaviour · checkpoint or commit subject
@@ -167,3 +169,12 @@ The README still described persistence as future work and labelled the database 
 **Remaining limits.** `go test -race ./...` stopped with cgo disabled. A process-only retry with cgo enabled confirmed that gcc was unavailable. Concurrent functional tests passed but cannot replace race detection. Repeat with a supported compiler. No global toolchain or system setting was changed. The maps are volatile. Authentication, durable recovery, deadlines across HTTP, bounded workers and Java integration remain open. M3 is incomplete.
 
 **Next test.** Accept a delayed payment, discard the reply, recreate the provider from durable synthetic state and look up the same reference across the five-second boundary. Require the original outcome and a conflict on a changed request. Never release a Java reservation based on absence of a response.
+
+
+### 2026-12-18 · Windows and VS Code setup for M3.1
+
+The portable Go 1.27.5 SDK passed ordinary tests, but a new terminal could not find Go on PATH. The default VS Code profile contained the Java extension pack and lacked the Go extension. The first VS Code CLI check encountered a sandbox log-directory restriction. A second inventory with normal log access confirmed the result.
+
+The [installation guide](../guides/INSTALLATION.md) now centralizes prerequisite checks and instructions by milestone. AGENTS.md and CLAUDE.md require guide updates before requesting setup. The workspace recommends golang.go without installing it. [Test-Go.ps1](../scripts/Test-Go.ps1) selects an installed Go executable or the ignored local SDK and runs the module checks without persistent configuration changes. The VS Code task invokes the same script.
+
+Verified both VS Code JSON files, ran the configured task command from PowerShell and ran the script from services/core. Fresh provider tests and vet passed with the fallback and a temporary PATH. Working directory and environment restoration passed after success and after the optional race check failed because GCC was missing. No extension, compiler or global settings were installed or changed. The editor UI and an actual race-enabled run remain unverified. The next product task remains M3.2 restart recovery.

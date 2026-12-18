@@ -71,6 +71,7 @@ The local PostgreSQL build passed 24 tests with no skips. The default build pass
 
 - FR05 / N04 and the provider portion of T05. [The simulator contract](contracts/provider-v1.md) covers immediate and delayed decisions, stable retries, payload conflicts, missing references, cancelled calls and capacity. Go uses a bounded in-memory map and an injected clock. The package exposes no HTTP listener and never accesses the ledger.
 - Go unit tests, 50 repeated runs and vet passed. See [the history](docs/implementation.md) for toolchain limitations. No signed calls, Java holds, worker integration or restart guarantee yet.
+- Windows setup is documented in the [installation guide](guides/INSTALLATION.md). Run `.\scripts\Test-Go.ps1` from the root or the **ZubeKobo - Verify Go** task. The optional race detector requires a compatible C compiler.
 - Next prove that the first acceptance time, request binding and terminal status survive a provider restart. Full T05 and the provider race in T09 remain open.
 
 ## Planned file locations

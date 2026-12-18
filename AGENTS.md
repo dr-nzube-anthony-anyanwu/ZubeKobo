@@ -48,6 +48,10 @@ Discover manifests and scripts first. The commands below are intended convention
 - Python in services/intelligence — python -m pytest from the selected virtual environment. Stub OpenRouter and test fallback and evidence validation.
 - Next.js in web — inspect package.json and the lockfile. Run declared lint, type-check, tests and build with the selected package manager.
 
+## Installation guidance
+
+Before asking the builder to download, install or configure anything, check the existing environment and update [the central installation guide](guides/INSTALLATION.md). Use it for every milestone. Separate required prerequisites from optional editor tools and future work. Include the reason, official download source, Windows and VS Code steps, verification, expected result, recovery and any cost or system changes. Link specialized instructions from that file. Record verified setup outcomes in the implementation history. A setup question alone does not authorize an installation.
+
 ## Living documentation
 
 After every completed part, fix or phase, update [README.md](README.md) and [docs/implementation.md](docs/implementation.md) in the same change. Keep the README concise and accurate about what runs, how to verify it and current limits. Refresh the handoff at the top of the history and append a dated entry using its template. Preserve older evidence and record corrections explicitly. Update PHASES.md, affected guides, contracts, tests and prompts when their scope changes. Verify links, commands and the staged diff before reporting completion. Never include credentials, real financial data, private machine details, raw prompts or unsanitized logs.

@@ -1,5 +1,7 @@
 # Start here on Dr. Tony’s Windows laptop
 
+For an existing checkout, start with the [installation guide](INSTALLATION.md). It lists prerequisites by milestone, including the portable Go toolchain. Use the extraction steps below only for a new copy.
+
 ## 1. Put the files on your Transcend SSD
 
 1. Connect the drive. In File Explorer select This PC. Confirm its letter, for example D:. Replace D: below if Windows assigned another letter.

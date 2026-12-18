@@ -4,7 +4,7 @@
 
 Explore a transfer from review to receipt, see how account balances change and inspect the paired accounting entries behind it. Every person and amount in the demo is fictional. **No real funds move. Keep the application on localhost.**
 
-[Implementation history and handoff](docs/implementation.md) · [Milestones](PHASES.md) · [Product guide](guides/PRODUCT.md) · [API reference](contracts/openapi.yaml) · [Security](guides/THREATS.md)
+[Installation guide](guides/INSTALLATION.md) · [Implementation history and handoff](docs/implementation.md) · [Milestones](PHASES.md) · [Product guide](guides/PRODUCT.md) · [API reference](contracts/openapi.yaml) · [Security](guides/THREATS.md)
 
 ## Project status
 
@@ -75,7 +75,7 @@ Java owns all financial writes. Amounts use whole kobo. One request key identifi
 
 ## Verification
 
-Run each command from the directory shown. Check the [Windows guide](guides/START-HERE.md) and [runtime guide](guides/STACK.md) for prerequisites.
+Run each command from the directory shown. The [installation guide](guides/INSTALLATION.md) explains which tools you need, how to check existing installations and how to set up VS Code. See [runtime boundaries](guides/STACK.md) for service-specific details.
 
 | Directory | Command | Purpose |
 |---|---|---|
@@ -85,6 +85,7 @@ Run each command from the directory shown. Check the [Windows guide](guides/STAR
 | services/core | `.\mvnw.cmd -Ppostgres verify` | Disposable PostgreSQL tests, including posting, replay, rollback and concurrent spending |
 | Root | `node scripts/core-browser-check.cjs` | [Chrome wallet checks](guides/POSTGRES.md) with the local core running |
 | Root | `node scripts/browser-check.cjs` | [Chrome lab checks](guides/CHECKS.md) with the standalone lab running |
+| Root | `.\scripts\Test-Go.ps1` | Run Go tests and vet on Windows using installed or portable Go. Also available as **ZubeKobo - Verify Go** in VS Code |
 | services/pay | `go test ./...` followed by `go vet ./...` | Go provider contract and static analysis. Run `go test -race ./...` on a supported toolchain |
 
 The default Spring Boot build exposes only [readiness](http://127.0.0.1:8080/health/ready) when launched with `.\mvnw.cmd spring-boot:run`. A 403 at the root is expected. Use the PostgreSQL build and local profile above to see the wallet.
