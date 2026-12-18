@@ -1,12 +1,123 @@
 openapi: 3.1.0
 info:
-  title: ZubeKobo simulated transfer reads
-  version: 1.0.0
+  title: ZubeKobo local banking simulation
+  version: 1.1.0
+  description: All operations use no-store and return X-Trace-Id. Only history accepts query parameters. Only transfer submission accepts a body.
 servers:
   - url: http://127.0.0.1:8080/api/v1
 security:
   - session: []
 paths:
+  /sessions:
+    post:
+      operationId: createSession
+      security: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+      responses:
+        '201': {$ref: '#/components/responses/Issued'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /sessions/reset:
+    post:
+      operationId: resetSession
+      description: Atomically revoke the previous session and replace the cookie.
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      responses:
+        '201': {$ref: '#/components/responses/Issued'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /accounts:
+    get:
+      operationId: listAccounts
+      responses:
+        '200':
+          description: Customer accounts for the active session
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Accounts'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /accounts/{id}:
+    get:
+      operationId: getAccount
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Customer account and balances in kobo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Account'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /transfers:
+    post:
+      operationId: sendInternalTransfer
+      description: Reuse the same key and command after a lost response. Maximum JSON size is 16384 bytes.
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {$ref: '#/components/schemas/Id'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Command'}
+            example:
+              sourceId: 00000000-0000-4000-8000-000000000001
+              targetId: 00000000-0000-4000-8000-000000000002
+              amountKobo: 2000000
+              currency: NGN
+              kind: INTERNAL
+      responses:
+        '200':
+          description: Replay of the saved posting or decline
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Decision'}
+        '201':
+          description: New posting
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Posted'}
+              example:
+                id: 00000000-0000-4000-8000-000000000003
+                sourceId: 00000000-0000-4000-8000-000000000001
+                targetId: 00000000-0000-4000-8000-000000000002
+                amountKobo: 2000000
+                currency: NGN
+                state: POSTED
+                createdAt: '2026-12-18T10:00:00Z'
+                reason: null
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+        '422':
+          description: Invalid command (error) or saved insufficient funds decision (decline)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/Problem'}
+                  - {$ref: '#/components/schemas/Declined'}
   /transfers/{id}:
     get:
       operationId: getDetail
@@ -20,6 +131,7 @@ paths:
               schema: {$ref: '#/components/schemas/Detail'}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /transfers/{id}/ledger:
@@ -35,6 +147,7 @@ paths:
               schema: {$ref: '#/components/schemas/Ledger'}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /accounts/{id}/history:
@@ -56,24 +169,101 @@ paths:
               schema: {$ref: '#/components/schemas/Page'}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
 components:
+  parameters:
+    Origin:
+      name: Origin
+      in: header
+      required: true
+      schema: {type: string, const: 'http://127.0.0.1:8080'}
+    Proof:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: Exactly one proof from the current session.
+      schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   securitySchemes:
     session: {type: apiKey, in: cookie, name: zk_session}
   responses:
-    Error:
-      description: Invalid input, inactive session, unavailable object or database failure
+    Issued:
+      description: New simulation with a 30-minute lifetime
+      headers:
+        Set-Cookie:
+          description: HttpOnly host-only session cookie scoped to /api/v1 with SameSite=Lax
+          schema: {type: string}
       content:
         application/json:
           schema:
             type: object
-            required: [code, retryable, traceId]
+            required: [expiresAt, csrfToken, accounts]
             properties:
-              code: {type: string}
-              retryable: {type: boolean}
-              traceId: {$ref: '#/components/schemas/Id'}
+              expiresAt: {type: string, format: date-time}
+              csrfToken: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+              accounts: {$ref: '#/components/schemas/Accounts'}
+    Error:
+      description: Request rejected or service unavailable. Retry a transfer with its original key and body only when retryable.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Problem'}
   schemas:
+    Problem:
+      type: object
+      required: [code, retryable, traceId]
+      properties:
+        code: {type: string}
+        retryable: {type: boolean}
+        traceId: {$ref: '#/components/schemas/Id'}
+    Account:
+      type: object
+      required: [id, owner, currency, postedKobo, availableKobo]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        owner: {type: string}
+        currency: {const: NGN}
+        postedKobo: {type: integer, format: int64}
+        availableKobo: {type: integer, format: int64}
+    Accounts:
+      type: array
+      items: {$ref: '#/components/schemas/Account'}
+    Command:
+      type: object
+      additionalProperties: false
+      required: [sourceId, targetId, amountKobo, currency, kind]
+      properties:
+        sourceId: {$ref: '#/components/schemas/Id'}
+        targetId: {$ref: '#/components/schemas/Id'}
+        amountKobo: {$ref: '#/components/schemas/Amount'}
+        currency: {const: NGN}
+        kind: {const: INTERNAL}
+    Payment:
+      type: object
+      required: [id, sourceId, targetId, amountKobo, currency, state, createdAt, reason]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        sourceId: {$ref: '#/components/schemas/Id'}
+        targetId: {$ref: '#/components/schemas/Id'}
+        amountKobo: {$ref: '#/components/schemas/Amount'}
+        currency: {const: NGN}
+        createdAt: {type: string, format: date-time}
+    Posted:
+      allOf:
+        - {$ref: '#/components/schemas/Payment'}
+        - properties:
+            state: {const: POSTED}
+            reason: {type: 'null'}
+    Declined:
+      allOf:
+        - {$ref: '#/components/schemas/Payment'}
+        - properties:
+            state: {const: DECLINED}
+            reason: {const: INSUFFICIENT_FUNDS}
+    Decision:
+      oneOf:
+        - {$ref: '#/components/schemas/Posted'}
+        - {$ref: '#/components/schemas/Declined'}
     Id: {type: string, format: uuid}
     Amount: {type: integer, minimum: 1, maximum: 100000000}
     Delta: {type: integer, format: int64}

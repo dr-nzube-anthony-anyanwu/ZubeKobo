@@ -89,6 +89,12 @@ class SessionApi {
         return value;
     }
 
+    private static String proof(HttpServletRequest request) {
+        var proofs = Collections.list(request.getHeaders("X-CSRF-Token"));
+        if (proofs.size() != 1) throw new SessionStore.Forbidden();
+        return proofs.getFirst();
+    }
+
     @PostMapping(CREATE)
     ResponseEntity<SessionStore.Details> create() {
         return issued(sessions.create());
@@ -96,7 +102,7 @@ class SessionApi {
 
     @PostMapping(RESET)
     ResponseEntity<SessionStore.Details> reset(HttpServletRequest request) {
-        return issued(sessions.reset(capability(request), request.getHeader("X-CSRF-Token")));
+        return issued(sessions.reset(capability(request), proof(request)));
     }
 
     private ResponseEntity<SessionStore.Details> issued(SessionStore.Issued session) {
@@ -145,7 +151,7 @@ class SessionApi {
             throws IOException {
         String session = capability(request);
         var input = TransferInput.read(request);
-        var result = transfers.send(session, request.getHeader("X-CSRF-Token"), input.key(), input.command(),
+        var result = transfers.send(session, proof(request), input.key(), input.command(),
                 UUID.fromString(response.getHeader("X-Trace-Id")));
         int status = result.replay() ? 200 : result.payment().state().equals("POSTED") ? 201 : 422;
         return ResponseEntity.status(status).body(result.payment());

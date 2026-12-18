@@ -40,6 +40,10 @@ A payment ID or cursor is never authorization. The service checks the active ses
 
 The cursor contains a payment ID and a tag computed with the session capability for that account. This detects changes by callers without the capability. A session holder can construct a cursor, so database ownership checks remain mandatory. Keep request URLs and cookies out of logs. HistoryTests checks session boundaries, expiry, reset and invalid paging inputs.
 
+## M2B.5 · ambiguous request headers (N02, T12 subset)
+
+The first-value header lookup accepted a valid CSRF proof followed by a conflicting one. An otherwise authorized simulation transfer returned 201 in the regression test. Both transfer and reset now require one proof before invoking the service. TransferTests sends conflicting proofs in both orders and checks the original session, balances and subsequent use of the key. A valid proof is still checked against the active session by the service.
+
 ## Safety decision
 
 Do not use a public tunnel. No public release of this server. A production-like sandbox requires the authorization, isolation, monitoring, data deletion and security gates in design documents 04 and 09. If unexpected balances appear, stop the process, keep a sanitized reproduction and write a failing test before changing logic.

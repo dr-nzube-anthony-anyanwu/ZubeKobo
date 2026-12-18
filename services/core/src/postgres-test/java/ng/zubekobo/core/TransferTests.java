@@ -1,6 +1,9 @@
 package ng.zubekobo.core;
 
+import java.net.URI;
+import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.UUID;
 import java.util.List;
 import java.util.ArrayList;
@@ -73,6 +76,37 @@ class TransferTests extends CoreHttpTest {
     }
 
     @Test
+    void duplicateProofsCannotPostOrReset() throws Exception {
+        var a = open();
+        var key = UUID.randomUUID();
+        for (String path : List.of("transfers", "sessions/reset")) {
+            for (boolean validFirst : List.of(true, false)) {
+                var request = HttpRequest.newBuilder(URI.create(origin() + "/api/v1/" + path))
+                        .timeout(Duration.ofSeconds(10))
+                        .header("Origin", origin()).header("Cookie", a.cookie)
+                        .header("X-CSRF-Token", validFirst ? a.csrf : "invalid")
+                        .header("X-CSRF-Token", validFirst ? "invalid" : a.csrf);
+                if (path.equals("transfers")) {
+                    request.header("Idempotency-Key", key.toString()).header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString(body(a, "100")));
+                } else {
+                    request.POST(HttpRequest.BodyPublishers.noBody());
+                }
+                var result = client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+                assertThat(result.statusCode()).as(path).isEqualTo(403);
+                assertThat(result.headers().firstValue("Set-Cookie").isEmpty()).isTrue();
+                var error = json.readTree(result.body());
+                assertThat(error.required("code").asString()).isEqualTo("FORBIDDEN");
+                assertThat(error.required("retryable").asBoolean()).isFalse();
+                assertThat(error.required("traceId").asString()).isEqualTo(result.headers().firstValue("X-Trace-Id").orElseThrow());
+            }
+        }
+        assertThat(call("accounts", a.cookie, null, null).statusCode()).isEqualTo(200);
+        balances(a, 10_000_000, 3_000_000);
+        assertThat(send(a, key, body(a, "100")).statusCode()).isEqualTo(201);
+    }
+
+    @Test
     void protectsCommandsEvenWhenReplayingAnExistingKey() throws Exception {
         var a = open();
         var key = UUID.randomUUID();
@@ -105,6 +139,26 @@ class TransferTests extends CoreHttpTest {
             assertThat(sql.queryForObject("SELECT count(*) FROM " + table + " WHERE session_id=?",
                     Integer.class, session)).as(table).isZero();
         }
+    }
+
+    @Test
+    void retryAfterDiscardedResponseRecoversTheOnlyPayment() throws Exception {
+        var a = open();
+        var key = UUID.randomUUID();
+        String command = body(a, "2000000");
+        send(a, key, command); // Discard the original reply.
+        var retry = send(a, key, command);
+        assertThat(retry.statusCode()).isEqualTo(200);
+        var recovered = json.readTree(retry.body());
+        assertThat(recovered.required("state").asString()).isEqualTo("POSTED");
+        var history = call("accounts/" + a.account + "/history", a.cookie, null, null);
+        assertThat(history.statusCode()).isEqualTo(200);
+        var items = json.readTree(history.body()).required("items");
+        assertThat(items.size()).isOne();
+        assertThat(items.get(0).required("id")).isEqualTo(recovered.required("id"));
+        assertThat(items.get(0).required("deltaKobo").asLong()).isEqualTo(-2_000_000);
+        assertThat(send(a, key, body(a, "2000001")).statusCode()).isEqualTo(409);
+        balances(a, 8_000_000, 5_000_000);
     }
 
     @Test

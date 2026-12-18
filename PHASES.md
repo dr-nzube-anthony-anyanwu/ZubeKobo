@@ -6,7 +6,7 @@ These phases map directly to docs/10-Roadmap.md. Work in small changes. For each
 |---|---|---|
 | M0 • Foundation | Local Git, Guard and Gitleaks verified | Check tools and paths, ignore secrets, review threat record, run Guard, initialize local Git and add a full secret scanner before sharing |
 | M1 • Pure Java | Local regression suite passed | Run both test groups, complete the browser checklist and explain duplicate handling. Explain the exact-balance regression |
-| M2 • Spring Boot and SQL | M2B.4 transfer reads verified locally | Run PostgreSQL locally, add Flyway, sessions, transfers, read-only history and reconciliation. Pass T01–T04 and internal T09 on PostgreSQL |
+| M2 • Spring Boot and SQL | M2B.5 API verified locally, browser receipt pending | Run PostgreSQL locally, add Flyway, sessions, transfers, read-only history and reconciliation. Pass T01–T04 and internal T09 on PostgreSQL |
 | M3 • Go | Planned | Add deterministic provider, bounded workers, signed calls, holds, outbox, recovery and repeat confirmation tests. Pass T05 and reservation race |
 | M4 • Python and AI | Planned | Introduce FastAPI, synthetic scoring, review decisions, offline templates and gated OpenRouter. T06–T07 must pass without model credits |
 | M5 • Next.js | Planned | Build the customer, Command and Lab views with typed API calls, accessible controls and resettable scenarios. Pass T08 and T11 |
@@ -46,7 +46,21 @@ Windows 10.0.19045 on Transcend D, Temurin 21.0.13.1, Node 24.18.0, Chrome 158.0
 
 - The PostgreSQL API exposes simulated payment receipts, signed ledger lines and paginated customer history. HistoryTests covers T01 and FR04, including timestamp ties, a newer posting between pages and replay of a cursor under another account or session.
 - Both Maven builds passed locally (22 tests with PostgreSQL, 3 readiness tests in the default build). A simulated NGN 20,000 transfer retained the same receipt reference, two signed lines, one sender history item and unchanged balances after Java restarted and the request was replayed.
-- Next review the M2 exit criteria against the PostgreSQL evidence and finish the API contract for earlier operations. The customer wallet remains on the independent Java lab.
+
+### M2B.5 · 18 December 2026
+
+The local PostgreSQL build passed 24 tests with no skips. The default build passed its three readiness tests. The [versioned API](contracts/openapi.yaml) covers the eight local /api/v1 operations with synthetic transfer examples. Local checks parsed YAML and verified paths, methods, operation IDs, selected statuses and references. Full client compatibility testing remains open.
+
+| M2 check | Local evidence |
+|---|---|
+| T01 / FR01 / N02 | SessionTests, HistoryTests and TransferTests verify foreign objects, reset, expiry and whole-session cleanup. Downtime can delay physical cleanup. |
+| T02 / FR02 / N01 | TransferTests checks exact balances, validation, insufficient funds and ownership. |
+| T03 / FR03 | Ten concurrent identical requests resolve to one payment. After discarding a reply, the retry matches the single debit in history. A changed amount returns 409. |
+| T04 / FR04 | A forced credit insert failure rolls back the instruction and event. Reconciliation detects a malformed journal in a rolled-back fixture. |
+| Internal T09 | 100 races on two distinct PostgreSQL connections each produced one posting and one decline. Provider reservations remain M3. |
+| T12 subset | Duplicate CSRF headers initially allowed a transfer with HTTP 201. Transfer and reset now reject both orders of conflicting values with 403. Shared rate limiting remains open. |
+
+Next complete the [M2 roadmap](docs/10-Roadmap.md) browser receipt flow. Keep the M1 wallet independent. Use the same origin as the core, review the simulated transfer before confirmation, retain its key across retries and display the saved receipt. Verify balances, one history item, expiry and reset in the browser before M3.
 
 ## Planned file locations
 

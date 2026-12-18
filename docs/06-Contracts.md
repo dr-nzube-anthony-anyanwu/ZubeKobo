@@ -8,7 +8,7 @@ In the default build on 127.0.0.1:8080 only GET /health/ready is permitted. This
 
 ## M2B.2 · PostgreSQL session API
 
-The postgres Maven build with the local Spring profile adds four operations on 127.0.0.1:8080. All use no-store and a server-generated X-Trace-Id. No request bodies or query strings are accepted. Both POST operations require the exact local Origin header. Session creation is the bootstrap operation, so it has no prior CSRF token.
+The postgres Maven build with the local Spring profile adds four operations on 127.0.0.1:8080. All use no-store and a server-generated X-Trace-Id. No request bodies or query strings are accepted. Both POST operations require the exact local Origin header. Reset and transfer submission require exactly one X-CSRF-Token header. Missing, invalid or repeated proofs on otherwise valid requests return 403. Session creation is the bootstrap operation, so it has no prior CSRF token.
 
 | Operation | Result |
 |---|---|
@@ -23,11 +23,11 @@ Use separate browser contexts for independent sessions. Tabs in a single context
 
 POST /api/v1/transfers accepts only the internal body below, at most 16 KiB of application/json. Supply the session cookie, exact local Origin, X-CSRF-Token and one Idempotency-Key UUID. The customer is Ada. Both IDs must belong to this simulation. Self-transfers, unknown or repeated fields, fractional and out-of-range kobo, currencies other than NGN and provider commands are rejected. The allowed range is 1 through 100,000,000 kobo.
 
-A new posting returns 201. Insufficient funds returns 422 with a saved DECLINED decision and reason INSUFFICIENT_FUNDS. Both return id, sourceId, targetId, amountKobo, currency, state, createdAt and reason. A posted payment has a null reason. Retrying an identical command returns 200 with the same decision, including a prior decline. UUID case and JSON field order do not change the claim. A changed valid payload returns 409 KEY_CONFLICT. After an uncertain reply or 503 reuse the same key and body. A new key is a separate payment.
+A new posting returns 201. An invalid amount returns 422 with an error code and no payment ID. Clients must distinguish this from a saved decline by checking the response shape. Insufficient funds returns 422 with a saved DECLINED decision and reason INSUFFICIENT_FUNDS. Both return id, sourceId, targetId, amountKobo, currency, state, createdAt and reason. A posted payment has a null reason. Retrying an identical command returns 200 with the same decision, including a prior decline. UUID case and JSON field order do not change the claim. A changed valid payload returns 409 KEY_CONFLICT. After an uncertain reply or 503 reuse the same key and body. A new key is a separate payment.
 
 ## M2B.4 · transfer reads
 
-The [OpenAPI contract](../contracts/openapi.yaml) covers these three GET operations under /api/v1. All require an active session and reject request bodies.
+The [OpenAPI contract](../contracts/openapi.yaml) covers all eight local /api/v1 operations, including these three GET routes. All require an active session and reject request bodies.
 
 - GET /transfers/{id} returns the saved decision with a receipt for POSTED only. The reference is the payment ID. Internal transfers have zero fees and simulated is always true. A DECLINED decision has a reason and a null receipt.
 - GET /transfers/{id}/ledger returns the decision state and lines ordered by lineNo. Debits are negative and credits positive. Declines return an empty list.
