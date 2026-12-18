@@ -1,4 +1,5 @@
 .env
+/infra/.secrets/
 .env.*
 !.env.example
 *.pem

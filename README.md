@@ -31,6 +31,10 @@ Set-Location .\services\core
 
 Visit [readiness](http://127.0.0.1:8080/health/ready) or run `Invoke-RestMethod http://127.0.0.1:8080/health/ready` in another terminal. Expect UP after startup. The root path returns 403 by design. Stop with Ctrl+C. No database, Docker or credentials are needed. See [the runtime guide](guides/STACK.md) for the boundary.
 
+## Optional local database · M2B.1
+
+Follow [PostgreSQL startup and recovery](guides/POSTGRES.md) to run the separate database-enabled core. Verify with `.\mvnw.cmd -Ppostgres verify` in services/core with Docker running. Tests use a disposable database. The persistent database has a session table only. The Java wallet still runs independently.
+
 ## Read in this order
 
 1. [Windows and SSD setup](guides/START-HERE.md) and [manual browser checks](guides/CHECKS.md).
@@ -43,4 +47,4 @@ Visit [readiness](http://127.0.0.1:8080/health/ready) or run `Invoke-RestMethod 
 
 A Java 21 in-memory ledger and a local HTML/CSS/JavaScript teaching screen. Ada sends NGN to Emeka. It is intentionally limited to one direction and a fixed beneficiary. Each page load gets a new temporary session. The server caps active sessions at 64 and commands per session at 100. Restarting discards everything.
 
-The original design documents describe the target. References there to an empty planning pack describe its previous state. Section M0 of AGENTS.md is the first review gate. Verify the existing files before changing them. The wallet source is in examples/java-lab. SQL persistence, Go, Python, Next.js, AI and public hosting are future phases. Never present this lab as deployed banking software.
+The original design documents describe the target. References there to an empty planning pack describe its previous state. Section M0 of AGENTS.md is the first review gate. Verify the existing files before changing them. The wallet source is in examples/java-lab. Persistent financial operations, Go, Python, Next.js, AI and public hosting are future phases. Never present this lab as deployed banking software.

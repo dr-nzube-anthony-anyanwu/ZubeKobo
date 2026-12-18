@@ -1,0 +1,33 @@
+name: zubekobo
+services:
+  db:
+    # PostgreSQL 17 Alpine. Keep the digest aligned with MigrationTests.
+    image: postgres:17-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
+    environment:
+      POSTGRES_DB: zubekobo
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    ports:
+      - "127.0.0.1:5432:5432"
+    secrets: [admin, migrator, runtime]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "zubekobo"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+volumes:
+  pgdata:
+
+secrets:
+  admin:
+    file: .secrets/admin
+  migrator:
+    file: .secrets/core/spring.flyway.password
+  runtime:
+    file: .secrets/core/spring.datasource.password

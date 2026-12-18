@@ -47,10 +47,30 @@
 		</dependency>
 	</dependencies>
 
-	<!-- M2B enables persistence only with a configured disposable database. -->
+	<!-- Keep database test classes out of the independent HTTP build. -->
 	<profiles>
 		<profile>
 			<id>postgres</id>
+			<build>
+				<directory>target/postgres</directory>
+				<plugins>
+					<plugin>
+						<groupId>org.codehaus.mojo</groupId>
+						<artifactId>build-helper-maven-plugin</artifactId>
+						<version>3.6.1</version>
+						<executions>
+							<execution>
+								<id>postgres-tests</id>
+								<phase>generate-test-sources</phase>
+								<goals><goal>add-test-source</goal></goals>
+								<configuration>
+									<sources><source>src/postgres-test/java</source></sources>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
 			<dependencies>
 				<dependency>
 					<groupId>org.springframework.boot</groupId>

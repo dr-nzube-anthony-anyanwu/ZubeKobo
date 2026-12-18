@@ -17,7 +17,11 @@ import org.springframework.beans.factory.annotation.Value;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+// These HTTP checks never connect to a developer database, even with -Ppostgres.
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "spring.autoconfigure.exclude=" +
+                "org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration," +
+                "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration")
 class ReadinessTests {
     @LocalServerPort int port;
     @Autowired ApplicationContext context;

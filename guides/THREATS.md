@@ -15,6 +15,10 @@ Owner: Dr. Tony. Trust boundary: browser tab → loopback Java process. Only see
 
 Owner Dr. Tony. The core accepts requests on 127.0.0.1:8080. Only GET /health/ready is allowed. ReadinessTests checks generic responses, no login challenge and rejection of other paths. The core has no user accounts, financial routes or database. Keep the demo server and its tab credentials separate.
 
+## M2B.1 · database bootstrap (FR01, N02 and T12 subset)
+
+Owner Dr. Tony. PostgreSQL binds to 127.0.0.1:5432 on the Docker host. The administrator initializes separate non-superuser Flyway and runtime roles. The runtime cannot create objects in public or access demo_session. Keep the Docker socket and SSD private. Compose file secrets are unencrypted on disk. A privileged local user can access them. Never publish this setup. MigrationTests checks digest and expiry constraints and rollback on a disposable database. See [recovery](POSTGRES.md).
+
 ## Safety decision
 
 Do not use a public tunnel. No public release of this server. A production-like sandbox requires the authorization, isolation, monitoring, data deletion and security gates in design documents 04 and 09. If unexpected balances appear, stop the process, keep a sanitized reproduction and write a failing test before changing logic.

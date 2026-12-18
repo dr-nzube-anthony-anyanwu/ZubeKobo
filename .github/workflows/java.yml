@@ -5,7 +5,7 @@ permissions:
 jobs:
   lab:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -20,3 +20,8 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           ./mvnw -B -ntp verify
+      - name: Verify Flyway on disposable PostgreSQL
+        working-directory: services/core
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          ./mvnw -B -ntp -Ppostgres verify
