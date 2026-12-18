@@ -1,0 +1,138 @@
+openapi: 3.1.0
+info:
+  title: ZubeKobo simulated transfer reads
+  version: 1.0.0
+servers:
+  - url: http://127.0.0.1:8080/api/v1
+security:
+  - session: []
+paths:
+  /transfers/{id}:
+    get:
+      operationId: getDetail
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Detail for the active simulation
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Detail'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /transfers/{id}/ledger:
+    get:
+      operationId: getLedger
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Ledger for the active simulation
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Ledger'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /accounts/{id}/history:
+    get:
+      operationId: getPage
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+        - name: cursor
+          in: query
+          schema: {type: string, pattern: '^[A-Za-z0-9_-]{64}$'}
+      responses:
+        '200':
+          description: Page for the active simulation
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Page'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: zk_session}
+  responses:
+    Error:
+      description: Invalid input, inactive session, unavailable object or database failure
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, retryable, traceId]
+            properties:
+              code: {type: string}
+              retryable: {type: boolean}
+              traceId: {$ref: '#/components/schemas/Id'}
+  schemas:
+    Id: {type: string, format: uuid}
+    Amount: {type: integer, minimum: 1, maximum: 100000000}
+    Delta: {type: integer, format: int64}
+    State: {enum: [POSTED, DECLINED]}
+    Receipt:
+      type: [object, 'null']
+      required: [reference, sender, recipient, amountKobo, currency, feeKobo, createdAt, simulated]
+      properties:
+        reference: {$ref: '#/components/schemas/Id'}
+        sender: {type: string}
+        recipient: {type: string}
+        amountKobo: {$ref: '#/components/schemas/Amount'}
+        currency: {const: NGN}
+        feeKobo: {const: 0}
+        createdAt: {type: string, format: date-time}
+        simulated: {const: true}
+    Detail:
+      type: object
+      required: [id, sourceId, targetId, amountKobo, currency, state, createdAt, reason, receipt]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        sourceId: {$ref: '#/components/schemas/Id'}
+        targetId: {$ref: '#/components/schemas/Id'}
+        amountKobo: {$ref: '#/components/schemas/Amount'}
+        currency: {const: NGN}
+        state: {$ref: '#/components/schemas/State'}
+        createdAt: {type: string, format: date-time}
+        reason: {enum: [null, INSUFFICIENT_FUNDS]}
+        receipt: {$ref: '#/components/schemas/Receipt'}
+    Ledger:
+      type: object
+      required: [id, state, currency, lines]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        state: {$ref: '#/components/schemas/State'}
+        currency: {const: NGN}
+        lines:
+          type: array
+          items:
+            type: object
+            required: [lineNo, accountId, deltaKobo]
+            properties:
+              lineNo: {type: integer}
+              accountId: {$ref: '#/components/schemas/Id'}
+              deltaKobo: {$ref: '#/components/schemas/Delta'}
+    Page:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        nextCursor: {type: [string, 'null'], pattern: '^[A-Za-z0-9_-]{64}$'}
+        items:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [id, createdAt, counterparty, deltaKobo, currency]
+            properties:
+              id: {$ref: '#/components/schemas/Id'}
+              createdAt: {type: string, format: date-time}
+              counterparty: {type: string}
+              deltaKobo: {$ref: '#/components/schemas/Delta'}
+              currency: {const: NGN}

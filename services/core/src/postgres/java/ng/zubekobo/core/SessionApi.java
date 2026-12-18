@@ -18,6 +18,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.HandlerMapping;
 
 @RestController
 @ConditionalOnProperty(name = "zubekobo.sessions.enabled", havingValue = "true")
@@ -27,27 +28,32 @@ class SessionApi {
     private static final String RESET = CREATE + "/reset";
     private static final String ACCOUNTS = "/api/v1/accounts";
     private static final String TRANSFERS = "/api/v1/transfers";
+    private static final String DETAIL = TRANSFERS + "/{id}";
+    private static final String LEDGER = DETAIL + "/ledger";
+    private static final String HISTORY = ACCOUNTS + "/{id}/history";
     private static final String COOKIE = "zk_session";
     private final SessionStore sessions;
 
     private final TransferStore transfers;
+    private final TransferReads reads;
 
-    SessionApi(SessionStore sessions, TransferStore transfers) {
+    SessionApi(SessionStore sessions, TransferStore transfers, TransferReads reads) {
         this.sessions = sessions;
         this.transfers = transfers;
+        this.reads = reads;
     }
 
     @Bean
     @Order(1)
     static SecurityFilterChain sessionRoutes(HttpSecurity http) {
-        return http.securityMatcher(CREATE, RESET, ACCOUNTS, ACCOUNTS + "/*", TRANSFERS)
+        return http.securityMatcher(CREATE, RESET, ACCOUNTS, ACCOUNTS + "/*", TRANSFERS, DETAIL, LEDGER, HISTORY)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .logout(l -> l.disable())
                 // Origin on every write, plus a session-bound proof for reset and transfers.
                 .csrf(c -> c.ignoringRequestMatchers(CREATE, RESET, TRANSFERS))
                 .authorizeHttpRequests(r -> r
                         .requestMatchers(HttpMethod.POST, CREATE, RESET, TRANSFERS).permitAll()
-                        .requestMatchers(HttpMethod.GET, ACCOUNTS, ACCOUNTS + "/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, ACCOUNTS, ACCOUNTS + "/*", DETAIL, LEDGER, HISTORY).permitAll()
                         .anyRequest().denyAll())
                 .build();
     }
@@ -62,7 +68,10 @@ class SessionApi {
             var origins = Collections.list(request.getHeaders("Origin"));
             if (!origins.equals(List.of("http://" + host))) throw new SessionStore.Forbidden();
         }
-        if (request.getQueryString() != null) throw new InvalidInput();
+        if (request.getQueryString() != null &&
+                !HISTORY.equals(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE))) {
+            throw new InvalidInput();
+        }
         if (!TRANSFERS.equals(request.getRequestURI()) && (request.getContentLengthLong() > 0
                 || request.getHeader("Transfer-Encoding") != null)) throw new InvalidInput();
     }
@@ -110,6 +119,27 @@ class SessionApi {
 
     private static class InvalidInput extends RuntimeException {}
 
+    @GetMapping(DETAIL)
+    TransferReads.Detail detail(@PathVariable String id, HttpServletRequest request) {
+        return reads.detail(capability(request), id);
+    }
+
+    @GetMapping(LEDGER)
+    TransferReads.Ledger ledger(@PathVariable String id, HttpServletRequest request) {
+        return reads.ledger(capability(request), id);
+    }
+
+    @GetMapping(HISTORY)
+    TransferReads.Page history(@PathVariable String id, HttpServletRequest request) {
+        String session = capability(request);
+        request.getParameterMap().forEach((name, values) -> {
+            if (values.length != 1 || !(name.equals("limit") || name.equals("cursor"))) throw new InvalidInput();
+        });
+        String limit = request.getParameter("limit");
+        if (limit != null && !limit.matches("[1-9]|[1-4][0-9]|50")) throw new InvalidInput();
+        return reads.history(session, id, limit == null ? 20 : Integer.parseInt(limit), request.getParameter("cursor"));
+    }
+
     @PostMapping(TRANSFERS)
     ResponseEntity<TransferStore.Receipt> transfer(HttpServletRequest request, HttpServletResponse response)
             throws IOException {
@@ -138,13 +168,14 @@ class SessionApi {
 
     @ExceptionHandler({InvalidInput.class, SessionStore.Expired.class, SessionStore.Forbidden.class,
             SessionStore.Missing.class})
-    ResponseEntity<Map<String, String>> error(RuntimeException error) {
+    ResponseEntity<Map<String, Object>> error(RuntimeException error, HttpServletResponse response) {
         HttpStatus status = switch (error) {
             case SessionStore.Expired e -> HttpStatus.UNAUTHORIZED;
             case SessionStore.Forbidden e -> HttpStatus.FORBIDDEN;
             case SessionStore.Missing e -> HttpStatus.NOT_FOUND;
             default -> HttpStatus.BAD_REQUEST;
         };
-        return ResponseEntity.status(status).body(Map.of("code", status.name()));
+        return ResponseEntity.status(status).body(Map.of("code", status.name(), "retryable", false,
+                "traceId", response.getHeader("X-Trace-Id")));
     }
 }

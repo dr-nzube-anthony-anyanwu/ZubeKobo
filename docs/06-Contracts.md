@@ -25,7 +25,17 @@ POST /api/v1/transfers accepts only the internal body below, at most 16 KiB of a
 
 A new posting returns 201. Insufficient funds returns 422 with a saved DECLINED decision and reason INSUFFICIENT_FUNDS. Both return id, sourceId, targetId, amountKobo, currency, state, createdAt and reason. A posted payment has a null reason. Retrying an identical command returns 200 with the same decision, including a prior decline. UUID case and JSON field order do not change the claim. A changed valid payload returns 409 KEY_CONFLICT. After an uncertain reply or 503 reuse the same key and body. A new key is a separate payment.
 
-The following design also includes future routes. GET receipt, ledger lines and paginated history are pending.
+## M2B.4 · transfer reads
+
+The [OpenAPI contract](../contracts/openapi.yaml) covers these three GET operations under /api/v1. All require an active session and reject request bodies.
+
+- GET /transfers/{id} returns the saved decision with a receipt for POSTED only. The reference is the payment ID. Internal transfers have zero fees and simulated is always true. A DECLINED decision has a reason and a null receipt.
+- GET /transfers/{id}/ledger returns the decision state and lines ordered by lineNo. Debits are negative and credits positive. Declines return an empty list.
+- GET /accounts/{id}/history returns posted customer transfers only, newest first by (createdAt, id). Each item has a signed deltaKobo and counterparty. Pass nextCursor unchanged as cursor for the same account and session. A null nextCursor ends paging. Newer postings appear on refresh. This is a live list, without a frozen snapshot.
+
+Only history accepts query parameters. Supply limit (1–50, default 20) and cursor at most once each. Invalid parameters return 400. An absent, revoked or expired session returns 401. Missing and foreign resources share a generic 404. Application errors include code, retryable and traceId matching X-Trace-Id. A database failure returns 503 with retryable true.
+
+The broader design below includes future routes.
 
 ## Browser to banking core
 

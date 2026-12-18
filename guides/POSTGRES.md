@@ -1,4 +1,4 @@
-# Local PostgreSQL • M2B.3
+# Local PostgreSQL • M2B.4
 
 Use fictional data only. Docker Desktop must be running in Linux container mode. The wallet on port 8068 still has its own in-memory ledger. This database serves the separate Spring core on port 8080.
 
@@ -38,7 +38,7 @@ Expect UP and successful V1, V2 and V3 rows. Check reconciliation locally with t
 docker compose -f infra/compose.yaml exec -T db psql -U postgres -d zubekobo -c "SELECT issue, count(*) FROM ledger_issue GROUP BY issue"
 ```
 
-Readiness reports Spring's traffic state. It does not continuously probe PostgreSQL. The [session API](../docs/06-Contracts.md) uses a cookie shared across tabs in a browser profile. Do not print cookies or CSRF values. Use SessionTests for access checks and TransferTests for simulated payments, duplicate requests, races and rollback.
+Readiness reports Spring's traffic state. It does not continuously probe PostgreSQL. The [session API](../docs/06-Contracts.md) uses a cookie shared across tabs in a browser profile. Do not print cookies or CSRF values. Use SessionTests for access checks and TransferTests for simulated payments, duplicate requests, races and rollback. HistoryTests checks receipt amounts, ledger signs, decline visibility, pagination and session boundaries. Run `.\mvnw.cmd -o -Ppostgres -Dtest=HistoryTests test` in services/core when Maven dependencies and container images are cached.
 
 Stop Java with Ctrl+C, then run `docker compose -f infra/compose.yaml stop db` from the root. The named volume stays in Docker storage. Stop before ejecting the SSD. Keep an independent secure backup of the volume data and matching credentials before any storage change.
 

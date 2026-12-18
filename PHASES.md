@@ -6,7 +6,7 @@ These phases map directly to docs/10-Roadmap.md. Work in small changes. For each
 |---|---|---|
 | M0 • Foundation | Local Git, Guard and Gitleaks verified | Check tools and paths, ignore secrets, review threat record, run Guard, initialize local Git and add a full secret scanner before sharing |
 | M1 • Pure Java | Local regression suite passed | Run both test groups, complete the browser checklist and explain duplicate handling. Explain the exact-balance regression |
-| M2 • Spring Boot and SQL | M2B.3 internal posting verified locally | Run PostgreSQL locally, add Flyway, sessions, transfers, read-only history and reconciliation. Pass T01–T04 and internal T09 on PostgreSQL |
+| M2 • Spring Boot and SQL | M2B.4 transfer reads verified locally | Run PostgreSQL locally, add Flyway, sessions, transfers, read-only history and reconciliation. Pass T01–T04 and internal T09 on PostgreSQL |
 | M3 • Go | Planned | Add deterministic provider, bounded workers, signed calls, holds, outbox, recovery and repeat confirmation tests. Pass T05 and reservation race |
 | M4 • Python and AI | Planned | Introduce FastAPI, synthetic scoring, review decisions, offline templates and gated OpenRouter. T06–T07 must pass without model credits |
 | M5 • Next.js | Planned | Build the customer, Command and Lab views with typed API calls, accessible controls and resettable scenarios. Pass T08 and T11 |
@@ -41,7 +41,12 @@ Windows 10.0.19045 on Transcend D, Temurin 21.0.13.1, Node 24.18.0, Chrome 158.0
 
 - FR02, FR03, N01 and the posting and reconciliation parts of FR04. POST /api/v1/transfers initially returned 403. After V3, the offline postgres build passed 16 tests. See [request rules](docs/06-Contracts.md) and [migration recovery](guides/POSTGRES.md).
 - T02 checks exact kobo, ownership, amount validation, insufficient funds and spending the last kobo. T03 resolves ten requests to one decision and rejects key conflicts. T04 injects a failure before the credit, verifies rollback and detects an uncommitted malformed journal. Internal T09 runs 100 races with distinct beneficiaries on two verified PostgreSQL connections. Provider reservations remain M3.
-- Next add scoped payment lookup, receipt and journal reads, stable history pagination and the corresponding T01 and FR04 checks. The customer wallet remains on the independent Java lab.
+
+### M2B.4 · 18 December 2026
+
+- The PostgreSQL API exposes simulated payment receipts, signed ledger lines and paginated customer history. HistoryTests covers T01 and FR04, including timestamp ties, a newer posting between pages and replay of a cursor under another account or session.
+- Both Maven builds passed locally (22 tests with PostgreSQL, 3 readiness tests in the default build). A simulated NGN 20,000 transfer retained the same receipt reference, two signed lines, one sender history item and unchanged balances after Java restarted and the request was replayed.
+- Next review the M2 exit criteria against the PostgreSQL evidence and finish the API contract for earlier operations. The customer wallet remains on the independent Java lab.
 
 ## Planned file locations
 

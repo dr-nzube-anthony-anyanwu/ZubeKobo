@@ -1,9 +1,6 @@
 package ng.zubekobo.core;
 
-import java.net.URI;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.util.UUID;
 import java.util.List;
 import java.util.ArrayList;
@@ -19,26 +16,6 @@ class TransferTests extends CoreHttpTest {
     @Autowired TransferStore transfers;
     @Autowired JdbcTemplate sql;
     @Autowired PlatformTransactionManager manager;
-    String body(Wallet wallet, String amount) {
-        return """
-                {"sourceId":"%s","targetId":"%s","amountKobo":%s,"currency":"NGN","kind":"INTERNAL"}
-                """.formatted(wallet.account, wallet.beneficiary, amount);
-    }
-
-    HttpResponse<String> send(Wallet wallet, UUID key, String body) throws Exception {
-        return submit(wallet, key.toString(), body, origin(), wallet.csrf);
-    }
-
-    HttpResponse<String> submit(Wallet wallet, String key, String body, String origin, String proof) throws Exception {
-        var request = HttpRequest.newBuilder(URI.create(origin() + "/api/v1/transfers"))
-                .timeout(Duration.ofSeconds(20))
-                .header("Origin", origin).header("Cookie", wallet.cookie)
-                .header("X-CSRF-Token", proof).header("Idempotency-Key", key)
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body)).build();
-        return client.send(request, HttpResponse.BodyHandlers.ofString());
-    }
-
     void balances(Wallet wallet, long ada, long emeka) throws Exception {
         var rows = json.readTree(call("accounts", wallet.cookie, null, null).body());
         assertThat(rows.get(0).get("availableKobo").asLong()).isEqualTo(ada);

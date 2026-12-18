@@ -3,6 +3,7 @@ package ng.zubekobo.core;
 import java.net.URI;
 import java.net.http.*;
 import java.time.Duration;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -45,6 +46,26 @@ abstract class CoreHttpTest {
         if (origin != null) req.header("Origin", origin);
         if (path.startsWith("sessions")) req.POST(HttpRequest.BodyPublishers.noBody());
         return client.send(req.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    String body(Wallet wallet, String amount) {
+        return """
+                {"sourceId":"%s","targetId":"%s","amountKobo":%s,"currency":"NGN","kind":"INTERNAL"}
+                """.formatted(wallet.account, wallet.beneficiary, amount);
+    }
+
+    HttpResponse<String> send(Wallet wallet, UUID key, String body) throws Exception {
+        return submit(wallet, key.toString(), body, origin(), wallet.csrf);
+    }
+
+    HttpResponse<String> submit(Wallet wallet, String key, String body, String origin, String proof) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create(origin() + "/api/v1/transfers"))
+                .timeout(Duration.ofSeconds(20))
+                .header("Origin", origin).header("Cookie", wallet.cookie)
+                .header("X-CSRF-Token", proof).header("Idempotency-Key", key)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     static class Wallet {
