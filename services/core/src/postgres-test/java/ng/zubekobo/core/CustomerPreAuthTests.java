@@ -138,6 +138,45 @@ class CustomerPreAuthTests {
     }
 
     @Test
+    void loopbackModeAcceptsOnlyTheLocalPortOverTheLoopbackInterface() {
+        var local = CustomerPreAuth.loopback(elapsed::get, 8);
+        assertThat(local.cookieName()).isEqualTo("zk-preauth");
+        java.util.function.Function<MockHttpServletRequest, Boolean> admits = request -> {
+            try {
+                local.checkThen(request, credentials::incrementAndGet);
+                return true;
+            } catch (CustomerPreAuth.Forbidden denied) {
+                return false;
+            }
+        };
+        java.util.function.BiFunction<String, String, MockHttpServletRequest> build = (origin, cookie) -> {
+            var context = local.issue();
+            var request = new MockHttpServletRequest("POST", LOGIN);
+            request.setLocalAddr("127.0.0.1");
+            request.setRemoteAddr("127.0.0.1");
+            request.setLocalPort(8080);
+            request.addHeader("Origin", origin);
+            request.setCookies(new Cookie(cookie, context.binding()));
+            request.addHeader(HEADER, context.proof());
+            return request;
+        };
+        for (String origin : new String[]{"http://localhost:8080", "https://127.0.0.1:8080", "http://127.0.0.1:8081",
+                "http://127.0.0.1"}) {
+            assertThat(admits.apply(build.apply(origin, "zk-preauth"))).as(origin).isFalse();
+        }
+        assertThat(admits.apply(build.apply("http://127.0.0.1:8080", COOKIE))).isFalse();
+        var remote = build.apply("http://127.0.0.1:8080", "zk-preauth");
+        remote.setRemoteAddr("192.0.2.7");
+        assertThat(admits.apply(remote)).isFalse();
+        var exposed = build.apply("http://127.0.0.1:8080", "zk-preauth");
+        exposed.setLocalAddr("192.0.2.1");
+        assertThat(admits.apply(exposed)).isFalse();
+        assertThat(credentials.get()).isZero();
+        assertThat(admits.apply(build.apply("http://127.0.0.1:8080", "zk-preauth"))).isTrue();
+        assertThat(credentials.get()).isOne();
+    }
+
+    @Test
     void requiresConfiguredHttpsOrigin() {
         for (var origin : new String[]{"http://customer.example", ORIGIN + "/login", "https://a@b.example",
                 ORIGIN + "?q", ORIGIN + "#fragment", "null"}) {

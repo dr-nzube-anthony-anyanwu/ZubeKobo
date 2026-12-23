@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: ZubeKobo local banking simulation
-  version: 1.2.0
-  description: All operations use no-store and return X-Trace-Id. Only history accepts query parameters. Only transfer submission accepts a body.
+  version: 1.3.0
+  description: All operations use no-store and return X-Trace-Id. Only history accepts query parameters. Only transfer submission, customer registration and customer login accept a body. Customer operations need zubekobo.customers.enabled and a provisioned database.
 servers:
   - url: http://127.0.0.1:8080/api/v1
 security:
@@ -186,6 +186,143 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /customer/preauth:
+    post:
+      operationId: issueCustomerPreAuth
+      tags: [customer]
+      description: >-
+        Registered accounts (phase A). Enabled with zubekobo.customers.enabled. Issues a one-use proof for the next
+        registration or login, valid five minutes. Sets a short-lived HttpOnly binding cookie (zk-preauth on loopback,
+        __Host-zk-preauth over HTTPS). No body.
+      security: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+      responses:
+        '201':
+          description: Proof issued
+          headers:
+            Set-Cookie: {description: 'HttpOnly, SameSite=Strict binding cookie for five minutes', schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CustomerPreAuth'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /customer/registrations:
+    post:
+      operationId: registerCustomer
+      tags: [customer]
+      description: >-
+        Create a fictional customer, NGN wallet and one ₦100,000 opening credit. Needs the preauth cookie and its proof.
+        The answer is the same for a new account, a replayed request and a taken username. It never signs in.
+      security: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Registration'}
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema: {type: object, required: [status], properties: {status: {type: string, const: ACCEPTED}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Limited'}
+        '503': {$ref: '#/components/responses/Error'}
+  /customer/login:
+    post:
+      operationId: loginCustomer
+      tags: [customer]
+      description: >-
+        Needs the preauth cookie and its proof. Success sets a fresh HttpOnly session cookie and ends any customer
+        session this browser presented. Wrong password and unknown username give the same 401.
+      security: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password]
+              properties:
+                username: {type: string, maxLength: 128}
+                password: {type: string, maxLength: 256}
+      responses:
+        '200':
+          description: Signed in
+          headers:
+            Set-Cookie: {description: 'HttpOnly, SameSite=Strict customer session cookie', schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SignedIn'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Limited'}
+        '503': {$ref: '#/components/responses/Error'}
+  /customer/me:
+    get:
+      operationId: getCustomerSelf
+      tags: [customer]
+      description: The signed-in customer's own profile and wallet. Read-only. Does not extend the session.
+      security:
+        - customerSession: []
+      responses:
+        '200':
+          description: Own profile and wallet
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CustomerSelf'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /customer/activity:
+    post:
+      operationId: renewCustomerSession
+      tags: [customer]
+      description: Explicit user activity extends the 30-minute idle window, never past 12 hours from login. No body.
+      security:
+        - customerSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      responses:
+        '200':
+          description: Renewed
+          content:
+            application/json:
+              schema: {type: object, required: [idleUntil], properties: {idleUntil: {type: string, format: date-time}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /customer/logout:
+    post:
+      operationId: logoutCustomer
+      tags: [customer]
+      description: Ends only this login and clears its cookie. The wallet and other devices are unaffected. No body.
+      security:
+        - customerSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      responses:
+        '204':
+          description: Signed out
+          headers:
+            Set-Cookie: {description: Expires the customer session cookie, schema: {type: string}}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
 components:
   parameters:
     Origin:
@@ -201,7 +338,19 @@ components:
       schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   securitySchemes:
     session: {type: apiKey, in: cookie, name: zk_session}
+    customerSession:
+      type: apiKey
+      in: cookie
+      name: zk_customer
+      description: Loopback name. Over HTTPS the cookie is __Host-zk-customer. Writes also need X-CSRF-Token from login or /customer/me.
   responses:
+    Limited:
+      description: Too many attempts from this client or for this account
+      headers:
+        Retry-After: {description: Seconds until the earliest slot frees, schema: {type: integer, minimum: 1}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Problem'}
     Issued:
       description: New simulation with a 30-minute lifetime
       headers:
@@ -228,9 +377,49 @@ components:
       type: object
       required: [code, retryable, traceId]
       properties:
-        code: {type: string}
+        code: {type: string, description: 'Customer codes include UNAUTHENTICATED, LOGIN_FAILED, FORBIDDEN, MALFORMED, INVALID_INPUT, PASSWORD_REJECTED, RATE_LIMITED and UNAVAILABLE'}
         retryable: {type: boolean}
         traceId: {$ref: '#/components/schemas/Id'}
+        reason: {type: string, enum: [TOO_SHORT, TOO_LONG, CONTAINS_NAME, COMMON, TOO_SIMPLE], description: Only with PASSWORD_REJECTED}
+        retryAfterSeconds: {type: integer, minimum: 1, description: Only with RATE_LIMITED}
+    CustomerPreAuth:
+      type: object
+      required: [csrfToken, expiresInSeconds]
+      properties:
+        csrfToken: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        expiresInSeconds: {type: integer, const: 300}
+    Registration:
+      type: object
+      additionalProperties: false
+      required: [requestId, username, displayName, password, simulationAccepted]
+      properties:
+        requestId: {$ref: '#/components/schemas/Id'}
+        username: {type: string, pattern: '^\s*[A-Za-z0-9_]{3,32}\s*$'}
+        displayName: {type: string, minLength: 1, maxLength: 60}
+        password: {type: string, minLength: 15, maxLength: 128, description: 'Screened offline before hashing'}
+        simulationAccepted: {type: boolean, const: true}
+    SignedIn:
+      type: object
+      required: [csrfToken, idleUntil, absoluteUntil]
+      properties:
+        csrfToken: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        idleUntil: {type: string, format: date-time}
+        absoluteUntil: {type: string, format: date-time}
+    CustomerSelf:
+      type: object
+      required: [displayName, username, wallet, csrfToken]
+      properties:
+        displayName: {type: string}
+        username: {type: string, pattern: '^[a-z0-9_]{3,32}$'}
+        csrfToken: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        wallet:
+          type: object
+          required: [reference, currency, postedKobo, availableKobo]
+          properties:
+            reference: {type: string, pattern: '^ZK-[0-9A-F]{32}$'}
+            currency: {type: string, const: NGN}
+            postedKobo: {type: integer, format: int64}
+            availableKobo: {type: integer, format: int64}
     Account:
       type: object
       required: [id, owner, currency, postedKobo, availableKobo]

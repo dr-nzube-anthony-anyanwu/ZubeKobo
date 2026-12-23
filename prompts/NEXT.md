@@ -1,14 +1,18 @@
 # Implementation prompts for later sessions
 
-Copy the standing instructions and one section below. Repeat a phase with the next unchecked step until its exit checks pass. Start a new session at phase boundaries. Keep only one coding assistant editing at a time.
+Copy the standing instructions and one phase section below. Work through the phase until its visible result works and its checks pass. Start a new session at phase boundaries. Keep only one coding assistant editing at a time.
 
 ## Standing instructions
 
-Read AGENTS.md, README.md, docs/implementation.md, PHASES.md and applicable contracts and tests. Inspect the actual repository and Git state. Choose the first unfinished behaviour in the named milestone. Explain it using a concrete example, identify affected files and write a failing acceptance test first. Implement the smallest complete change, run relevant checks, inspect the diff and update README.md and docs/implementation.md with verified progress, limitations and the next step. Preserve unrelated files. Do not invent results. Explain the Java or Go syntax I need to understand. Finish with one practical exercise. Stop at the current phase boundary. Never print secrets, provision paid resources, publish remotely or deploy without separate authorization. Keep money simulated and all assistant tests offline from LLM providers.
+Read AGENTS.md, README.md, docs/implementation.md, PHASES.md and applicable contracts and tests. Inspect the actual repository and Git state. Find the first unfinished part of the named phase. Explain the phase with a concrete example and list the affected files. Build each behaviour test-first, then continue to the next behaviour in the same phase without waiting, until the phase's visible result works. Run all relevant checks, inspect the diff, commit at safe checkpoints and update README.md, PHASES.md and docs/implementation.md at the end of the phase. Preserve unrelated files. Do not invent results. Explain the Java or Go syntax I need to understand. Finish with one practical exercise. Never print secrets, provision paid resources, publish remotely, deploy or change the persistent database without separate authorization. Keep money simulated and all assistant tests offline from LLM providers. Respect the [mobile plan](../docs/Mobile.md) when touching authentication or APIs.
 
-## P1.3 · Offline signup password screening
+## Phase A · Accounts
 
-Read [Personal Banking](../docs/Personal-Banking.md), [Command](../docs/Command.md), [ownership](../docs/P1-Ownership.md) and document 04. Continue T15 with failing tests for an offline compromised-password blocklist at signup. Use synthetic fixtures only. Test unavailable screening data, rejection before hashing and wallet creation, exact password handling and unchanged login verification. Preserve the signup throttle and registration replay guarantees. No real password datasets, external requests, persistent changes or public routes.
+Read [Personal Banking](../docs/Personal-Banking.md), [ownership](../docs/P1-Ownership.md), document 04 and the [mobile plan](../docs/Mobile.md). Finish T15. Screen new passwords against an offline blocklist before hashing, then open the customer HTTP routes for pre-authentication, registration, login, current profile and wallet, activity renewal and logout behind disabled-by-default configuration. Use exact Origin, one-use browser proofs, HttpOnly cookies and session-bound CSRF. Add welcome, create account, log in and wallet pages in the existing static style, with Try demo kept separate. Provide a tested privileged provisioning step for the identity, finance, registration and throttle schemas. Apply it to the persistent database only after explicit approval and a backup. Test the full flow over HTTP on disposable PostgreSQL, including restart and return visits.
+
+## Phase B · Personal banking
+
+Read T16 and the transfer boundary in the ownership decision. Add registered transfers by wallet reference with a server-held review, confirmation proof, scoped receipts, activity and statements, plus a dashboard. Reuse ordered locks, idempotency and reconciliation. Repeat T03, T04 and T09 on the registered ledger.
 
 ## Command · After P1
 

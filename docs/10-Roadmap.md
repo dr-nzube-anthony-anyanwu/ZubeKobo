@@ -2,6 +2,19 @@
 
 **10 / 12 · Design v1.0 · 17 December 2026 · Simulation only**
 
+## Delivery phases
+
+**23 December 2026 · Planning decision.** Work is delivered in larger phases, each ending in something a person can open and use in a browser. P stages and M milestones below still define scope and gates. A phase groups them. Inside a phase, every behaviour still starts with a failing test, and all ledger and access invariants stay unchanged. Commit at safe checkpoints during a phase. Update README, PHASES and the implementation history fully at the end of each phase.
+
+| Phase | Groups | Visible result |
+|---|---|---|
+| A · Accounts | Rest of P1.3 | Create account, log in, log out and return to your own wallet with its ₦100,000 opening balance. Try demo stays separate. |
+| B · Personal banking | P2 | Send to another registered wallet with review and confirm, receipts, activity, statements and a dashboard. |
+| C · Payments engine | Rest of M3, then P4 | Settle or release holds, run the Go simulator as a service and pay simulated electricity bills. |
+| D · Savings and loans | P3, P5 | Savings goals, loan application, disbursement and repayments. |
+| E · Staff and Command | P1.4, Command 1–5 | Separate staff login with MFA and the private owner dashboard. |
+| Later | M4, M5, M6, M7, M8 | AI insights, Next.js, release checks, optional depth and the [mobile app](Mobile.md). |
+
 ## Product workstreams
 
 **18 December 2026 · Planning decision.** Keep M0–M7 as engineering milestones. P1–P6 describe product delivery and replace the old catch-all P1 label. Week estimates below are historical planning aids. The private Command sequence follows [the founder brief](Command.md#implementation-slices). See [the stage tracker](../PHASES.md#customer-stages) for current verification. P1.1 isolation and P1.2 internal registration have local evidence. Customer-facing access remains pending.
@@ -81,6 +94,12 @@ Run performance and security gates. Build reproducible images. Rehearse migratio
 ### M7 · Weeks 21–28 · Optional depth
 
 Add one independent consumer before Kafka. Compare outbox-only and streaming recovery. Instrument Go and Java traces. Run a local Kind deployment with manifests and resource limits. Add an OpenTofu plan only for a specific supported target. Create a read-only LangGraph investigation after the basic explanation passes.
+
+### M8 · Mobile application
+
+Requirements live in [the mobile plan](Mobile.md). Start after phases A–D and the M6 release checks. Add an Expo, React Native and TypeScript app under `mobile/` with a client generated from the OpenAPI file. Add native sign-in on its own Spring Security chain, device registration and revocation, refresh-token rotation, secure storage, biometric unlock and push delivery from the outbox. Never relax browser CSRF or Origin checks to serve the app. No secrets in the bundle.
+
+**Exit.** T24 passes on an Android emulator and an iOS simulator. The same customer sees the same records on web and phone. Revoking a device denies its next call.
 
 ### Defer first if time slips
 

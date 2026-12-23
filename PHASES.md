@@ -1,18 +1,28 @@
 # ZubeKobo build sequence
 
-**19 December 2026 · Simulation only · Current stage P1.3**
+**23 December 2026 · Simulation only · Current phase A · Accounts**
 
 | Where we are | What that means for you |
 |---|---|
 | **Available today** | Try a transfer between Ada and Emeka, inspect balances and print a receipt in the [local demo](README.md#run-the-persistent-wallet). |
-| **Verified in tests** | Java preserves a payment hold after a lost reply. Customer login cleanup leaves the customer intact. Staff identity checks reject missing multi-factor authentication (MFA), expired sessions and revoked access. |
-| **Building now** | P1.3 customer access. Internal checks cover browser proofs, login, expiry, logout and renewal. Signup and login share two password processing slots per Java process. Signup attempts are counted across connections. Public customer routes remain closed. |
-| **Next test** | Check new passwords against an offline blocklist before hashing. A rejected signup must leave no customer or wallet behind. |
-| **Next customer feature** | Customer sign-in, logout and return visits after abuse protection, password screening, session and CSRF checks. |
+| **Verified in tests** | Java preserves a payment hold after a lost reply. Internal registration, login, sessions, logout, throttling and staff identity checks pass on disposable PostgreSQL. |
+| **Building now** | Phase A. Password screening, customer HTTP routes, the welcome, create account and log in pages, and a registered wallet view. |
+| **Phase A is done when** | You can open the site, create an account, log out, log back in and see your own ₦100,000 wallet. Try demo still works separately. |
 
-**How to follow the plan.** P stages describe what customers can do. Command stages describe private staff tools. M milestones cover the technology supporting both. The numbers overlap because one feature can depend on several milestones. Each update moves the current stage and next test here after verification.
+**How to follow the plan.** Work now moves in [delivery phases](#delivery-phases). Each phase ends with something you can open and use. P stages describe what customers can do, Command stages describe private staff tools and M milestones cover the supporting technology. A phase groups several of them.
 
-[Customer stages](#customer-stages) · [Command stages](#command-stages) · [Engineering milestones](#engineering-milestones) · [Test evidence](#test-evidence) · [Latest handoff](docs/implementation.md#resume-here)
+## Delivery phases
+
+| Phase | Status | What you will be able to do |
+|---|---|---|
+| A · Accounts | **In progress** | Create account, log in, log out and return to your own wallet. Try demo stays separate. Finishes P1.3. |
+| B · Personal banking | Next | Send money to another registered user by wallet reference, review and confirm, receipts, activity, statements and a dashboard. P2. |
+| C · Payments engine | Planned | Holds settle or release correctly, the Go simulator runs as a service and you can pay a simulated electricity bill. Rest of M3, then P4. |
+| D · Savings and loans | Planned | Savings goals, then loan application, disbursement and repayment. P3 and P5. |
+| E · Staff and Command | Planned | Separate staff login with MFA and the private owner dashboard. P1.4 and Command 1–5. |
+| Later | Planned | AI insights (M4), Next.js (M5), release checks (M6), optional depth (M7) and the [mobile app](docs/Mobile.md) (M8). |
+
+[Delivery phases](#delivery-phases) · [Customer stages](#customer-stages) · [Command stages](#command-stages) · [Engineering milestones](#engineering-milestones) · [Test evidence](#test-evidence) · [Latest handoff](docs/implementation.md#resume-here)
 
 ## Customer stages
 
@@ -54,6 +64,7 @@ Read [the current handoff and implementation history](docs/implementation.md) be
 | M5 • Next.js | Planned | Build customer views and isolated Lab scenarios against verified APIs. Keep private Command separately gated. Pass T08 and T11 |
 | M6 • Release | Planned | Verify all tests, resource limits, security and rollback. Only then consider Vercel, Render and Neon. Measure T10 and T12. No automatic deployment |
 | M7 • Optional depth | Planned | Add Kafka for a second consumer, tracing and local Kind independently. Demonstrate one recovery test per addition |
+| M8 • Mobile | Planned | Expo, React Native and TypeScript app with native authentication, device management, biometric unlock and push. See [the mobile plan](docs/Mobile.md). T24 |
 
 ### Engineering steps
 

@@ -71,9 +71,15 @@ All paths below use /api/v1. Accept JSON, UUID identifiers, UTC ISO 8601 timesta
 
 Substitute IDs returned by demo session creation for INTERNAL only. The current route rejects PROVIDER. Future provider destinations are resolved by Java from a validated synthetic catalogue. No client selects a clearing account.
 
+## Phase A · customer access
+
+**Implemented 23 December 2026** behind `zubekobo.customers.enabled`. Six operations are in [OpenAPI](../contracts/openapi.yaml) under the `customer` tag: `POST /customer/preauth`, `POST /customer/registrations`, `POST /customer/login`, `GET /customer/me`, `POST /customer/activity` and `POST /customer/logout`. Every response is no-store with a trace. Every POST needs one exact Origin. The design below planned `GET /auth/context`. It became a POST because it sets a cookie and should meet the same origin rule as other writes. `GET /session` became `GET /me`, which returns the profile, own wallet and the session-bound CSRF proof without renewing the login.
+
+Sign-in and signup each consume a one-use proof and its binding cookie. Authenticated writes need the customer cookie and exactly one `X-CSRF-Token`, an HMAC of the session token under the service key. Cookies are HttpOnly and SameSite=Strict. On loopback they are `zk-preauth` and `zk_customer` on path `/api/v1/customer`. Over HTTPS they are `__Host-` prefixed, Secure and on path `/`. A taken username, a replay and a new account all return the same 202. A weak password returns 422 `PASSWORD_REJECTED` with a reason and creates nothing. The [mobile plan](Mobile.md) adds a separate native chain later. These browser rules stay as they are.
+
 ## Proposed customer API
 
-**Design only.** Keep the nine implemented demo operations and their [OpenAPI](../contracts/openapi.yaml) contract intact. Use separate versioned namespaces for customers and staff. Do not add public routes until matching authorization, replay, redaction and contract tests pass. No generic public role, staff signup, financial adjustment or provider dispatch endpoint.
+**Design only** except the phase A routes above. Keep the nine implemented demo operations and their [OpenAPI](../contracts/openapi.yaml) contract intact. Use separate versioned namespaces for customers and staff. Do not add public routes until matching authorization, replay, redaction and contract tests pass. No generic public role, staff signup, financial adjustment or provider dispatch endpoint.
 
 All customer paths below start at `/api/v1/customer`. Require a customer session except for pre-authentication, signup and login. Return no-store and a trace. Bind unsafe requests to an exact Origin and a single CSRF token. Pre-authentication tokens grant no account access. Reject unknown or duplicate fields, owner overrides, roles, arbitrary source IDs and endpoint choices. Use 401 for unauthenticated, 403 for forbidden, 404 for absent or foreign objects, 409 for key conflicts, 422 for invalid business input and 429 for throttling.
 

@@ -10,19 +10,20 @@ Explore a transfer from review to receipt, see how account balances change and i
 
 ## Product direction
 
-The planned personal banking platform offers **Create account**, **Log in** and optional **Try demo**. Registered wallets and obligations will survive logout. **ZubeKobo Command** will have a separate staff login and MFA. Registration runs in isolated backend tests. Public registration and Command remain unavailable.
+The personal banking platform offers **Create account**, **Log in** and optional **Try demo**. **Phase A** makes the first two work locally: a fictional account gets its own NGN wallet with a simulated ₦100,000 opening credit that survives logout and return visits. See [Create an account](#create-an-account). **ZubeKobo Command** will have a separate staff login and MFA and remains unavailable. Work now follows [delivery phases](PHASES.md#delivery-phases), and a [mobile app](docs/Mobile.md) is planned for later.
 
 Read the [personal banking brief](docs/Personal-Banking.md), [Command brief](docs/Command.md), [ownership decision](docs/P1-Ownership.md) and [phased plan](docs/10-Roadmap.md#product-workstreams). P1.1 now includes an [opt-in database test](services/core/src/postgres-test/java/ng/zubekobo/core/IdentityBoundaryTests.java) for independent customer and login lifetimes, plus [staff isolation tests](services/core/src/postgres-test/java/ng/zubekobo/core/StaffBoundaryTests.java). [Staff session checks](docs/05-Database.md#staff-session-checks) use synthetic MFA evidence in disposable PostgreSQL. Normal demo startup stays on V5. M3.9 remains the separate settlement task.
 
 P1.2 now tests [internal registration](docs/05-Database.md#p12-registration-transaction) on disposable PostgreSQL. A successful transaction creates a fictional profile, salted credential, NGN wallet, balanced ₦100,000 opening grant, audit record and queued event. [RegistrationTests](services/core/src/postgres-test/java/ng/zubekobo/core/RegistrationTests.java) checks rollback and retries. [Restart tests](services/core/src/postgres-test/java/ng/zubekobo/core/RegistrationRestartTests.java) exercise two Java processes and a disposable PostgreSQL restart. Public signup, login and registered wallet access remain unavailable.
 
-P1.3 connects [shared login limits](docs/05-Database.md#p13-customer-login-limits) to [username and password verification](services/core/src/postgres/java/ng/zubekobo/core/CustomerLogin.java). [CustomerLoginTests](services/core/src/postgres-test/java/ng/zubekobo/core/CustomerLoginTests.java) exercises registered and missing accounts in disposable PostgreSQL. [Internal customer sessions](docs/05-Database.md#p13-customer-sessions) use fresh tokens and check expiry and account changes. [Two-device tests](services/core/src/postgres-test/java/ng/zubekobo/core/CustomerLogoutTests.java) cover per-session logout and activity renewal up to 12 hours from login. [Pre-authentication tests](services/core/src/postgres-test/java/ng/zubekobo/core/CustomerPreAuthTests.java) check the site origin and a one-use browser proof before simulated credential processing. [Password work](services/core/src/postgres/java/ng/zubekobo/core/PasswordWork.java) is limited to two simultaneous customer hashes or comparisons per Java process. [Signup limits](docs/05-Database.md#p13-customer-signup-limits) allow five attempts per trusted client in a rolling hour. No customer routes are open.
+P1.3 connects [shared login limits](docs/05-Database.md#p13-customer-login-limits) to [username and password verification](services/core/src/postgres/java/ng/zubekobo/core/CustomerLogin.java). [CustomerLoginTests](services/core/src/postgres-test/java/ng/zubekobo/core/CustomerLoginTests.java) exercises registered and missing accounts in disposable PostgreSQL. [Internal customer sessions](docs/05-Database.md#p13-customer-sessions) use fresh tokens and check expiry and account changes. [Two-device tests](services/core/src/postgres-test/java/ng/zubekobo/core/CustomerLogoutTests.java) cover per-session logout and activity renewal up to 12 hours from login. [Pre-authentication tests](services/core/src/postgres-test/java/ng/zubekobo/core/CustomerPreAuthTests.java) check the site origin and a one-use browser proof before simulated credential processing. [Password work](services/core/src/postgres/java/ng/zubekobo/core/PasswordWork.java) is limited to two simultaneous customer hashes or comparisons per Java process. [Signup limits](docs/05-Database.md#p13-customer-signup-limits) allow five attempts per trusted client in a rolling hour. Phase A adds [offline password screening](services/core/src/postgres/java/ng/zubekobo/core/PasswordScreen.java) before hashing and opens these checks through the [customer API](docs/06-Contracts.md#phase-a--customer-access), which is off unless `zubekobo.customers.enabled=true`.
 
 ## Project status
 
 | Component | State | Entry point |
 |---|---|---|
-| PostgreSQL demo wallet | M2 verified locally. The current 30-minute simulation has no registered login. | [Open wallet](http://127.0.0.1:8080/wallet.html) |
+| Registered accounts | Phase A. Create account, log in, own wallet, log out and return, verified over HTTP on disposable PostgreSQL. Needs a one-time [local setup](guides/POSTGRES.md#customer-accounts). | [Open ZubeKobo](http://127.0.0.1:8080) |
+| PostgreSQL demo wallet | M2 verified locally. The 30-minute Ada and Emeka simulation behind **Try demo**. | [Open wallet](http://127.0.0.1:8080/wallet.html) |
 | Standalone teaching wallet | M1 verified locally with JDK 21 | [Open lab](http://127.0.0.1:8068) |
 | Payment simulator | M3.8 verifies recovery after a lost reply and PostgreSQL restart. Holds remain active during lookup. Provider calls use stubs and settlement is pending. | [Recovery contract](contracts/provider-v1.md#reservation-recovery) |
 | Financial intelligence, Next.js and hosting | Planned | [Roadmap](docs/10-Roadmap.md) |
@@ -55,6 +56,21 @@ Open [127.0.0.1:8080/wallet.html](http://127.0.0.1:8080/wallet.html). Use this e
 
 Stop Java with Ctrl+C. From the repository root, run `docker compose -f infra/compose.yaml stop db` to preserve the named volume. Stop services before disconnecting an external drive.
 
+## Create an account
+
+Registered accounts need a one-time setup of your local database. The script backs the database up first and is safe to run again. Stop the core, then from the repository root:
+
+```powershell
+Set-Location services/core
+.\mvnw.cmd -Ppostgres verify
+Set-Location ../..
+.\scripts\Enable-CustomerAccounts.ps1
+Set-Location services/core
+java -jar target/postgres/core-0.0.1-SNAPSHOT.jar --spring.profiles.active=local --zubekobo.customers.enabled=true
+```
+
+Open [127.0.0.1:8080](http://127.0.0.1:8080). Choose **Create account** and use a made-up display name, a username of 3–32 letters, numbers or underscores, and a password of at least 15 characters that is not common and does not contain your names. You are signed in to your own wallet with ₦100,000.00. Sign out, then log in again: the same wallet reference and balance return. Sending money between accounts arrives in phase B. **Try demo** still opens the Ada and Emeka wallet. See [setup details and recovery](guides/POSTGRES.md#customer-accounts).
+
 ## Run the standalone lab
 
 For the quickest walkthrough, use JDK 21 from the repository root.
@@ -86,7 +102,7 @@ Java owns all financial writes. Amounts use whole kobo. One request key identifi
 | [services/pay](services/pay) | Go module for deterministic provider simulation |
 | [examples/java-lab](examples/java-lab) | Standalone teaching application |
 | [infra](infra) | Local Compose configuration and database roles |
-| [contracts](contracts) | Public API schemas and internal provider contract |
+| [contracts](contracts) | Public API schemas, including the six customer operations, and the internal provider contract |
 | [scripts](scripts) | Build, browser verification, database setup and secret checks |
 
 ## Verification

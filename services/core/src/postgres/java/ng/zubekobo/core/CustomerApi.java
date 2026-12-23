@@ -1,0 +1,362 @@
+package ng.zubekobo.core;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Bean;
+import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseCookie;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.transaction.TransactionException;
+import org.springframework.web.bind.annotation.*;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Registered customer access for the browser. Mobile clients will get a separate native chain
+ * (docs/Mobile.md), so every rule here can stay browser-strict: exact origin, one-use sign-in
+ * proofs, HttpOnly cookies and a session-bound CSRF proof on authenticated writes.
+ */
+@RestController
+@ConditionalOnProperty(name = "zubekobo.customers.enabled", havingValue = "true")
+class CustomerApi {
+    private static final Logger LOG = LoggerFactory.getLogger(CustomerApi.class);
+    private static final String BASE = "/api/v1/customer";
+    private static final String PREAUTH = BASE + "/preauth";
+    private static final String REGISTER = BASE + "/registrations";
+    private static final String LOGIN = BASE + "/login";
+    private static final String LOGOUT = BASE + "/logout";
+    private static final String ACTIVITY = BASE + "/activity";
+    private static final String ME = BASE + "/me";
+    private static final String[] PAGES = {"/", "/index.html", "/account.css", "/account.js"};
+    private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
+    private static final JsonMapper JSON = JsonMapper.builder()
+            .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY, DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .build();
+
+    record PreAuthIssued(String csrfToken, int expiresInSeconds) {
+        @Override public String toString() { return "PreAuthIssued[redacted]"; }
+    }
+    record SignedIn(String csrfToken, Instant idleUntil, Instant absoluteUntil) {
+        @Override public String toString() { return "SignedIn[redacted]"; }
+    }
+    record Wallet(String reference, String currency, long postedKobo, long availableKobo) {}
+    record Me(String displayName, String username, Wallet wallet, String csrfToken) {
+        @Override public String toString() { return "Me[redacted]"; }
+    }
+    record Renewed(Instant idleUntil) {}
+
+    static final class Unauthenticated extends RuntimeException {}
+    static final class Forbidden extends RuntimeException {}
+    static final class Malformed extends RuntimeException {}
+    static final class TooLarge extends RuntimeException {}
+    static final class Limited extends RuntimeException {
+        final int seconds;
+        Limited(int seconds) { this.seconds = seconds; }
+    }
+
+    private final CustomerDatabase db;
+    private final CustomerPreAuth preAuth;
+    private final CustomerSessions sessions;
+    private final CustomerSignup signup;
+    private final SecretKeySpec csrfKey;
+    private final String sessionCookie;
+
+    CustomerApi(CustomerDatabase db, @Value("${zubekobo.customers.origin:loopback}") String origin,
+                @Value("${zubekobo.customers.key:}") String configuredKey) {
+        byte[] key;
+        if (configuredKey.isBlank()) {
+            // Fine for one local process. A restart changes throttle tags and CSRF proofs, so pages
+            // reload /me. Several instances need one shared configured key.
+            key = new byte[32];
+            new SecureRandom().nextBytes(key);
+            LOG.info("Customer access uses a per-process key. Set zubekobo.customers.key for shared instances.");
+        } else {
+            key = Base64.getDecoder().decode(configuredKey.strip());
+        }
+        this.db = db;
+        preAuth = "loopback".equals(origin) ? CustomerPreAuth.loopback() : new CustomerPreAuth(origin);
+        sessionCookie = preAuth.isLoopback() ? "zk_customer" : "__Host-zk-customer";
+        var throttle = new LoginThrottle(db.sql, key);
+        sessions = new CustomerSessions(db.sql, new CustomerLogin(db.sql, throttle));
+        signup = new CustomerSignup(db.sql, db.transactions, key);
+        csrfKey = new SecretKeySpec(key, "HmacSHA256");
+    }
+
+    // ---- security chains ---------------------------------------------------------------------
+
+    @Bean
+    @Order(3)
+    static SecurityFilterChain customerRoutes(HttpSecurity http) {
+        return http.securityMatcher(BASE + "/**")
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .logout(l -> l.disable())
+                // CustomerPreAuth and the session-bound proof below replace Spring's token store.
+                .csrf(c -> c.ignoringRequestMatchers(BASE + "/**"))
+                .authorizeHttpRequests(r -> r
+                        .requestMatchers(HttpMethod.POST, PREAUTH, REGISTER, LOGIN, LOGOUT, ACTIVITY).permitAll()
+                        .requestMatchers(HttpMethod.GET, ME).permitAll()
+                        .anyRequest().denyAll())
+                .build();
+    }
+
+    @Bean
+    @Order(4)
+    static SecurityFilterChain customerPages(HttpSecurity http) {
+        return http.securityMatcher(PAGES)
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .logout(l -> l.disable())
+                .headers(h -> h.contentSecurityPolicy(c -> c.policyDirectives(
+                        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+                        + "img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")))
+                .authorizeHttpRequests(r -> r.requestMatchers(HttpMethod.GET, PAGES).permitAll()
+                        .anyRequest().denyAll())
+                .build();
+    }
+
+    // ---- request checks ------------------------------------------------------------------------
+
+    @ModelAttribute
+    void checkRequest(HttpServletRequest request, HttpServletResponse response) {
+        response.setHeader("X-Trace-Id", UUID.randomUUID().toString());
+        response.setHeader("Cache-Control", "no-store");
+        String origin = preAuth.expectedOrigin(request);
+        String host = origin.substring(origin.indexOf("://") + 3);
+        if (!host.equals(request.getHeader("Host"))) throw new Forbidden();
+        if ("POST".equals(request.getMethod())) {
+            var origins = Collections.list(request.getHeaders("Origin"));
+            if (origins.size() != 1 || !origin.equals(origins.getFirst())) throw new Forbidden();
+        }
+        if (request.getQueryString() != null) throw new Malformed();
+    }
+
+    private String token(HttpServletRequest request) {
+        String value = null;
+        if (request.getCookies() != null) {
+            for (var cookie : request.getCookies()) {
+                if (!sessionCookie.equals(cookie.getName())) continue;
+                if (value != null) return null;  // ambiguous: treat as signed out
+                value = cookie.getValue();
+            }
+        }
+        return value != null && TOKEN.matcher(value).matches() ? value : null;
+    }
+
+    private String csrf(String token) {
+        try {
+            var mac = Mac.getInstance("HmacSHA256");
+            mac.init(csrfKey);
+            mac.update("customer-csrf/v1/".getBytes(StandardCharsets.US_ASCII));
+            return Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString(mac.doFinal(token.getBytes(StandardCharsets.US_ASCII)));
+        } catch (GeneralSecurityException failure) {
+            throw new IllegalStateException("Cannot derive CSRF proof", failure);
+        }
+    }
+
+    // An authenticated write needs the session cookie plus exactly one matching proof header.
+    private String authorizedWrite(HttpServletRequest request) {
+        String token = token(request);
+        var proofs = Collections.list(request.getHeaders("X-CSRF-Token"));
+        if (token == null || proofs.size() != 1 || !MessageDigest.isEqual(
+                csrf(token).getBytes(StandardCharsets.US_ASCII), proofs.getFirst().getBytes(StandardCharsets.US_ASCII))) {
+            throw new Forbidden();
+        }
+        return token;
+    }
+
+    private static void noBody(HttpServletRequest request) {
+        if (request.getContentLengthLong() > 0 || request.getHeader("Transfer-Encoding") != null) {
+            throw new Malformed();
+        }
+    }
+
+    private static JsonNode body(HttpServletRequest request, Set<String> fields) {
+        try {
+            String type = request.getContentType();
+            if (type == null || !MediaType.APPLICATION_JSON.includes(MediaType.parseMediaType(type))) {
+                throw new Malformed();
+            }
+            byte[] raw = request.getInputStream().readNBytes(4097);
+            if (raw.length > 4096) throw new TooLarge();
+            var data = JSON.readTree(raw);
+            if (data == null || !data.isObject() || data.size() != fields.size()) throw new Malformed();
+            for (String field : fields) {
+                if (!data.has(field)) throw new Malformed();
+            }
+            return data;
+        } catch (JacksonException | IOException | IllegalArgumentException e) {
+            throw new Malformed();
+        }
+    }
+
+    private static String text(JsonNode data, String field) {
+        var node = data.get(field);
+        if (node == null || !node.isString()) throw new Malformed();
+        return node.asString();
+    }
+
+    private static InetAddress peer(HttpServletRequest request) {
+        try {
+            // A literal address, so no lookup. Behind a proxy this must become the trusted client address.
+            return InetAddress.getByName(request.getRemoteAddr());
+        } catch (IOException e) {
+            throw new Forbidden();
+        }
+    }
+
+    private ResponseCookie cookie(String name, String value, long seconds) {
+        return ResponseCookie.from(name, value).httpOnly(true).secure(!preAuth.isLoopback())
+                .sameSite("Strict").path(preAuth.isLoopback() ? BASE : "/").maxAge(seconds).build();
+    }
+
+    // ---- routes --------------------------------------------------------------------------------
+
+    @PostMapping(PREAUTH)
+    ResponseEntity<PreAuthIssued> preAuth(HttpServletRequest request) {
+        noBody(request);
+        var context = preAuth.issue();
+        return ResponseEntity.status(201)
+                .header(HttpHeaders.SET_COOKIE, cookie(preAuth.cookieName(), context.binding(), 300).toString())
+                .body(new PreAuthIssued(context.proof(), 300));
+    }
+
+    @PostMapping(REGISTER)
+    ResponseEntity<Map<String, Object>> register(HttpServletRequest request) {
+        var data = body(request, Set.of("requestId", "username", "displayName", "password", "simulationAccepted"));
+        String key = text(data, "requestId");
+        UUID requestId;
+        try {
+            requestId = UUID.fromString(key);
+        } catch (IllegalArgumentException e) {
+            throw new Malformed();
+        }
+        if (!requestId.toString().equalsIgnoreCase(key) || !data.get("simulationAccepted").isBoolean()) {
+            throw new Malformed();
+        }
+        int retry = preAuth.checkThen(request, () -> signup.register(peer(request), requestId,
+                text(data, "username"), text(data, "displayName"), text(data, "password"),
+                data.get("simulationAccepted").asBoolean()));
+        if (retry > 0) throw new Limited(retry);
+        // Generic on purpose: a taken username looks the same as a new account.
+        return ResponseEntity.status(202).body(Map.of("status", "ACCEPTED"));
+    }
+
+    @PostMapping(LOGIN)
+    ResponseEntity<SignedIn> login(HttpServletRequest request) {
+        var data = body(request, Set.of("username", "password"));
+        String previous = token(request);
+        var result = preAuth.checkThen(request, () ->
+                sessions.login(peer(request), text(data, "username"), text(data, "password")));
+        if (result.session() == null) {
+            if (result.retryAfterSeconds() > 0) throw new Limited(result.retryAfterSeconds());
+            throw new LoginFailed();
+        }
+        // Rotate: a fresh token every login, and the login this browser presented is ended.
+        if (previous != null) sessions.logout(previous);
+        var session = result.session();
+        long seconds = Math.max(1, session.absoluteUntil().getEpochSecond() - Instant.now().getEpochSecond());
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, cookie(sessionCookie, session.token(), seconds).toString())
+                .body(new SignedIn(csrf(session.token()), session.idleUntil(), session.absoluteUntil()));
+    }
+
+    @GetMapping(ME)
+    Me me(HttpServletRequest request) {
+        noBody(request);
+        String token = token(request);
+        if (token == null) throw new Unauthenticated();
+        var rows = db.sql.query("SELECT * FROM portal.customer_self(?)", (row, n) -> {
+            long posted = row.getLong("posted_kobo");
+            return new Me(row.getString("display_name"), row.getString("username"),
+                    new Wallet(row.getString("wallet_reference"), row.getString("currency"), posted, posted), null);
+        }, SessionStore.digest(token));
+        if (rows.isEmpty()) throw new Unauthenticated();
+        var me = rows.getFirst();
+        return new Me(me.displayName(), me.username(), me.wallet(), csrf(token));
+    }
+
+    @PostMapping(ACTIVITY)
+    Renewed activity(HttpServletRequest request) {
+        noBody(request);
+        var deadline = sessions.renew(authorizedWrite(request));
+        if (deadline == null) throw new Unauthenticated();
+        return new Renewed(deadline);
+    }
+
+    @PostMapping(LOGOUT)
+    ResponseEntity<Void> logout(HttpServletRequest request) {
+        noBody(request);
+        sessions.logout(authorizedWrite(request));
+        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie(sessionCookie, "", 0).toString())
+                .build();
+    }
+
+    // ---- errors --------------------------------------------------------------------------------
+
+    static final class LoginFailed extends RuntimeException {}
+
+    @ExceptionHandler({Unauthenticated.class, Forbidden.class, CustomerPreAuth.Forbidden.class, Malformed.class,
+            TooLarge.class, Limited.class, LoginFailed.class, PasswordScreen.Rejected.class,
+            IllegalArgumentException.class, IllegalStateException.class, PasswordWork.Busy.class,
+            DataAccessException.class, TransactionException.class})
+    ResponseEntity<Map<String, Object>> error(RuntimeException error, HttpServletResponse response) {
+        var body = new LinkedHashMap<String, Object>();
+        int status;
+        String code;
+        switch (error) {
+            case Unauthenticated e -> { status = 401; code = "UNAUTHENTICATED"; }
+            case LoginFailed e -> { status = 401; code = "LOGIN_FAILED"; }
+            case Forbidden e -> { status = 403; code = "FORBIDDEN"; }
+            case CustomerPreAuth.Forbidden e -> { status = 403; code = "FORBIDDEN"; }
+            case Malformed e -> { status = 400; code = "MALFORMED"; }
+            case TooLarge e -> { status = 413; code = "TOO_LARGE"; }
+            case Limited e -> {
+                status = 429;
+                code = "RATE_LIMITED";
+                body.put("retryAfterSeconds", e.seconds);
+                response.setHeader(HttpHeaders.RETRY_AFTER, Integer.toString(e.seconds));
+            }
+            case PasswordScreen.Rejected e -> {
+                status = 422;
+                code = "PASSWORD_REJECTED";
+                body.put("reason", e.reason().name());
+            }
+            case IllegalArgumentException e -> { status = 422; code = "INVALID_INPUT"; }
+            default -> { status = 503; code = "UNAVAILABLE"; }
+        }
+        body.put("code", code);
+        body.put("retryable", status == 503 || status == 429);
+        body.put("traceId", response.getHeader("X-Trace-Id"));
+        if (status == 503) LOG.warn("Customer request unavailable: {}", error.getClass().getSimpleName());
+        return ResponseEntity.status(status).body(body);
+    }
+}

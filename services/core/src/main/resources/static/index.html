@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en-NG"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>ZubeKobo · Simulated personal banking</title>
+<link rel="stylesheet" href="/account.css"><script src="/account.js" defer></script></head>
+<body>
+<header><nav aria-label="Main">
+<strong class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#0a4c42"/><path d="M9 11H30L11 29H31M10 20H30" fill="none" stroke="#d3ff88" stroke-width="4" stroke-linejoin="round"/></svg>ZubeKobo</strong>
+<div class="identity"><span>Simulation only · No real money</span><button id="signout" hidden>Sign out</button></div>
+</nav></header>
+<main>
+<p role="status" id="status" tabindex="-1"></p>
+
+<section id="welcome" class="view" hidden>
+<div class="hero">
+<h1>Your simulated Nigerian wallet</h1>
+<p>Open a fictional account in a minute and see how a digital wallet works. Everything here is simulated. Use made-up names only.</p>
+<div class="actions"><button class="primary" id="goSignup">Create account</button><button id="goLogin">Log in</button></div>
+<a class="quiet" href="/wallet.html">Try demo · no account needed →</a>
+</div>
+</section>
+
+<section id="signup" class="view panel narrow" hidden aria-labelledby="signupTitle">
+<h2 id="signupTitle">Create your account</h2>
+<p>Use a made-up name. Never enter a real BVN, NIN, phone number, card or banking password.</p>
+<form id="signupForm" novalidate>
+<label for="displayName">Display name</label>
+<input id="displayName" maxlength="60" autocomplete="off" required>
+<label for="newUsername">Username</label>
+<input id="newUsername" maxlength="32" autocomplete="username" spellcheck="false" required aria-describedby="usernameHelp">
+<small id="usernameHelp">3–32 letters, numbers or underscores.</small>
+<label for="newPassword">Password</label>
+<input id="newPassword" type="password" maxlength="128" autocomplete="new-password" required aria-describedby="passwordHelp">
+<small id="passwordHelp">At least 15 characters. A few unrelated words work well. Do not reuse a real password.</small>
+<label for="confirmPassword">Confirm password</label>
+<input id="confirmPassword" type="password" maxlength="128" autocomplete="new-password" required>
+<label class="check"><input id="showNew" type="checkbox"> Show passwords</label>
+<label class="check"><input id="accept" type="checkbox" required> I understand this is a simulation and no real money moves.</label>
+<button class="primary" id="signupSubmit">Create account</button>
+<button type="button" class="back">Back</button>
+</form>
+</section>
+
+<section id="login" class="view panel narrow" hidden aria-labelledby="loginTitle">
+<h2 id="loginTitle">Log in</h2>
+<form id="loginForm" novalidate>
+<label for="username">Username</label>
+<input id="username" maxlength="32" autocomplete="username" spellcheck="false" required>
+<label for="password">Password</label>
+<input id="password" type="password" maxlength="128" autocomplete="current-password" required>
+<label class="check"><input id="showLogin" type="checkbox"> Show password</label>
+<button class="primary" id="loginSubmit">Log in</button>
+<button type="button" class="back">Back</button>
+</form>
+</section>
+
+<section id="dashboard" class="view" hidden>
+<div class="line welcome"><div><h1 id="greeting">Welcome</h1><p>Here’s your wallet at a glance.</p></div></div>
+<div class="columns">
+<section class="wallet" aria-labelledby="balanceLabel">
+<svg aria-hidden="true" viewBox="0 0 300 300"><defs><pattern id="stripe" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V12" stroke="#c5ff9a" stroke-width="3"/></pattern></defs><circle cx="215" cy="156" r="143" fill="url(#stripe)"/><circle cx="208" cy="155" r="105" fill="#0b5147"/><circle cx="215" cy="156" r="87" fill="url(#stripe)"/></svg>
+<div class="line"><span id="balanceLabel">Available balance</span><b>NGN</b></div>
+<h2 id="balance">—</h2>
+<div class="line bottom"><span>Personal wallet</span><button id="toggleBalance" class="onDark" aria-pressed="false">Hide balance</button></div>
+</section>
+<section class="panel">
+<h3>Your account</h3>
+<dl>
+<dt>Username</dt><dd id="accountUsername">—</dd>
+<dt>Wallet reference</dt><dd><code id="reference">—</code></dd>
+</dl>
+<button id="copyReference">Copy wallet reference</button>
+<p class="hint">Your wallet, balance and history stay safe when you sign out. Signing in again on any device opens the same wallet.</p>
+</section>
+</div>
+<section class="panel next">
+<h3>Explore a transfer</h3>
+<p>Sending money between ZubeKobo accounts is the next feature. Meanwhile you can walk through a full transfer, receipt and ledger in the demo.</p>
+<a class="button" href="/wallet.html">Open the demo wallet</a>
+</section>
+</section>
+<p class="notice">Simulation only · No real money moves. All names and amounts are fictional.</p>
+<footer>ZubeKobo &nbsp; / &nbsp; Every kobo accounted for.</footer>
+</main>
+</body></html>

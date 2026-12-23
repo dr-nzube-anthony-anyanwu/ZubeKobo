@@ -18,10 +18,16 @@ final class CustomerSignup {
     private final TransactionTemplate reservation;
     private final Registration registration;
     private final SecretKeySpec key;
+    private final PasswordScreen screen;
 
     CustomerSignup(JdbcTemplate sql, PlatformTransactionManager manager, byte[] sharedKey) {
+        this(sql, manager, sharedKey, PasswordScreen.bundled());
+    }
+
+    CustomerSignup(JdbcTemplate sql, PlatformTransactionManager manager, byte[] sharedKey, PasswordScreen screen) {
         if (sharedKey.length < 32) throw new IllegalArgumentException("Missing throttle key material");
         this.sql = sql;
+        this.screen = screen;
         reservation = new TransactionTemplate(manager);
         reservation.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         registration = new Registration(sql, manager);
@@ -39,7 +45,9 @@ final class CustomerSignup {
                 sql.queryForObject("SELECT throttle.reserve_signup(?)", Integer.class, tag));
         if (retry != 0) return retry;
 
-        // The quota commits before validation and hashing. Registration keeps its own atomic replay check.
+        // The quota commits before screening and hashing. A rejected password writes nothing else,
+        // so the same request key can be retried. Registration keeps its own atomic replay check.
+        screen.check(username, display, password);
         registration.register(request, username, display, password, simulationAccepted);
         return 0;
     }

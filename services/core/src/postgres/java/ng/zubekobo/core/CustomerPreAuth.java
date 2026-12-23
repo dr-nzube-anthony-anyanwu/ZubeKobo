@@ -22,7 +22,9 @@ final class CustomerPreAuth {
     private static final long TTL = Duration.ofMinutes(5).toNanos();
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
-    private final String origin;
+    static final String SECURE_COOKIE = "__Host-zk-preauth";
+    static final String LOOPBACK_COOKIE = "zk-preauth";
+    private final String origin;  // null in loopback mode: the origin follows the local port
     private final LongSupplier nanos;
     private final int capacity;
     private final LinkedHashMap<String, Long> issued = new LinkedHashMap<>();
@@ -43,6 +45,33 @@ final class CustomerPreAuth {
         this.capacity = capacity;
     }
 
+    private CustomerPreAuth(LongSupplier nanos, int capacity) {
+        if (capacity < 1) throw new IllegalArgumentException("Expected positive capacity");
+        this.origin = null;
+        this.nanos = nanos;
+        this.capacity = capacity;
+    }
+
+    /**
+     * Local development only: plain HTTP is accepted solely from http://127.0.0.1 on the port that
+     * received the request, and only when that request arrived on the loopback interface.
+     */
+    static CustomerPreAuth loopback() {
+        return loopback(System::nanoTime, 4096);
+    }
+
+    static CustomerPreAuth loopback(LongSupplier nanos, int capacity) {
+        return new CustomerPreAuth(nanos, capacity);
+    }
+
+    boolean isLoopback() { return origin == null; }
+
+    String cookieName() { return isLoopback() ? LOOPBACK_COOKIE : SECURE_COOKIE; }
+
+    String expectedOrigin(HttpServletRequest request) {
+        return isLoopback() ? "http://127.0.0.1:" + request.getLocalPort() : origin;
+    }
+
     synchronized Context issue() {
         long now = nanos.getAsLong();
         while (!issued.isEmpty() && now - issued.firstEntry().getValue() >= TTL) {
@@ -56,16 +85,20 @@ final class CustomerPreAuth {
 
     <T> T checkThen(HttpServletRequest request, Supplier<T> processCredentials) {
         String path = request.getRequestURI();
-        if (!request.isSecure() || !"POST".equals(request.getMethod())
+        boolean transport = isLoopback()
+                ? "127.0.0.1".equals(request.getLocalAddr()) && "127.0.0.1".equals(request.getRemoteAddr())
+                : request.isSecure();
+        if (!transport || !"POST".equals(request.getMethod())
                 || !("/api/v1/customer/login".equals(path) || "/api/v1/customer/registrations".equals(path))
-                || !origin.equals(singleHeader(request, "Origin"))) throw new Forbidden();
+                || !expectedOrigin(request).equals(singleHeader(request, "Origin"))) throw new Forbidden();
 
         String proof = singleHeader(request, "X-CSRF-Token");
         String binding = null;
+        String name = cookieName();
         var cookies = request.getCookies();
         if (cookies != null) {
             for (var cookie : cookies) {
-                if (!"__Host-zk-preauth".equals(cookie.getName())) continue;
+                if (!name.equals(cookie.getName())) continue;
                 if (binding != null) throw new Forbidden();
                 binding = cookie.getValue();
                 if (binding == null) throw new Forbidden();

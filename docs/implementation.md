@@ -8,9 +8,9 @@ The [Windows PowerShell profile](../guides/INSTALLATION.md#keep-gcc-available-in
 
 | Question | Current answer |
 |---|---|
-| What works? | M0–M2 passed their local exit checks. The primary wallet uses Spring Boot and PostgreSQL. The original JDK lab remains independent. |
-| What changed most recently? | P1.3 [shared signup limits](05-Database.md#p13-customer-signup-limits) passed the final-slot race on two connections. Public customer routes remain closed. |
-| What comes next? | P1.3 offline password screening before signup hashing. M3.9 remains separate. |
+| What works? | M0–M2 passed their local exit checks. The primary wallet uses Spring Boot and PostgreSQL. The original JDK lab remains independent. Phase A registered accounts pass over HTTP on disposable PostgreSQL. |
+| What changed most recently? | Work moved to [delivery phases](10-Roadmap.md#delivery-phases) and a [mobile plan](Mobile.md) was added. Phase A added password screening, provisioning, the portal read, six customer routes and the welcome, signup, login and wallet pages. |
+| What comes next? | Finish phase A: with approval, back up and provision the local database, then check the pages in Chrome. Then phase B, registered transfers. M3.9 remains inside phase C. |
 | What must remain true? | Java alone changes balances. A missed reply, deadline, missing lookup or pending status never authorizes a release, second payment or redirect. Keep every operation synthetic and local. |
 | What remains unverified? | End-to-end T05, reservation races after restart, live signed service traffic, deployment controls and all future AI features. See [open work](#open-work). |
 
@@ -450,3 +450,25 @@ Root `.\scripts\Test-Go.ps1 -Java -Race` passed both packages, vet and race dete
 **Publication.** The branch was renamed from main to master and pushed to origin following the builder's usual GitHub steps. The Word review snapshots under reference/ remain untracked by decision. Ignored paths such as build/, target/, logs and .env stay local. No deployment, cloud resource or live provider traffic.
 
 **Next test.** Unchanged. P1.3 offline compromised-password screening before signup hashing, using synthetic fixtures.
+
+### 2026-12-23 · Delivery phases and mobile plan
+
+**Decision.** At the builder's request, work moves from one small behaviour per session to [delivery phases](10-Roadmap.md#delivery-phases) A–E, each ending in something usable in the browser. P stages and M milestones still define scope and gates. Test-first development and every ledger and access invariant are unchanged. README and history updates now happen at the end of each phase. Mid-phase checkpoints are committed with accurate messages. AGENTS, CLAUDE, PHASES, the roadmap and prompts/NEXT changed accordingly.
+
+**Mobile.** The builder supplied requirements for a future React Native, Expo and TypeScript app. [docs/Mobile.md](Mobile.md) tailors them to ZubeKobo and lists decisions in the current code that could hinder mobile: browser-only pre-authentication, cookie-only sessions, web session lifetimes, per-IP limits under carrier-grade NAT, the browser-bound demo API, the planned web proxy and retry-key storage. M8 and T24 were added to the roadmap, architecture and test catalogue. Nothing was installed.
+
+### 2026-12-23 · Phase A · Registered accounts over HTTP (checkpoint)
+
+**Purpose.** FR09–FR10, N02, N06–N07, T13–T15. Turn the internal P1.2–P1.3 services into a working Create account, Log in and own wallet flow without weakening any existing control.
+
+**Implementation.** [PasswordScreen](../services/core/src/postgres/java/ng/zubekobo/core/PasswordScreen.java) rejects short, long, name-containing, common and simple passwords offline. It uses a [bundled list](../services/core/src/main/resources/customer/password-blocklist.txt) of generic words written for this project and fails closed if the list is missing. CustomerSignup screens after reserving the throttle slot and before hashing, so a rejected password writes nothing else and the same request key can retry. [Portal V1](../services/core/src/main/resources/db/portal/V1__customer_self.sql) adds a sixth Flyway history whose single function resolves the session in the database and returns only the caller's own profile and wallet. [RegisteredProvisioning](../services/core/src/postgres/java/ng/zubekobo/core/RegisteredProvisioning.java) applies all role scripts and histories in the tested order. It is repeatable and runs through the `provision` profile and [Enable-CustomerAccounts.ps1](../scripts/Enable-CustomerAccounts.ps1), which takes a `pg_dump` first. The runtime login can `SET ROLE zk_customer_app` but does not inherit it. A separate [customer pool](../services/core/src/postgres/java/ng/zubekobo/core/CustomerDatabase.java) does so on every connection and refuses startup if the database is not provisioned. [CustomerApi](../services/core/src/postgres/java/ng/zubekobo/core/CustomerApi.java) adds six routes behind `zubekobo.customers.enabled`. CustomerPreAuth gained an explicit loopback mode for `http://127.0.0.1:<port>`. The HTTPS mode is unchanged. New static pages: index.html, account.css and account.js. OpenAPI is now 1.3.0 with 15 operations.
+
+**Decisions.** The planned `GET /auth/context` became `POST /customer/preauth` because it sets a cookie. `GET /session` became `GET /me`. A taken username returns the same 202 as a new account, and the page explains a failed automatic sign-in. CSRF for authenticated writes is an HMAC of the session token. Without `zubekobo.customers.key` each process uses a random key, which is fine for one local process.
+
+**Evidence.** PasswordScreenTests and SignupScreeningTests first failed to compile without PasswordScreen. CustomerAccountsHttpTests first failed to compile without RegisteredProvisioning. Its first run then failed one case because the welcome page lacked the product's **Try demo** label, and the page was corrected. The test runs the app as a real non-superuser runtime login. It covers signup, normalized login, own wallet with ₦100,000 and a ZK reference, renewal, logout, return to the same wallet, two independent sessions, identical failures for wrong and unknown users, single-use proofs, wrong origins, missing CSRF, weak and refused signups creating nothing, a taken username, unknown JSON fields, HTTP 429 with Retry-After, repeatable provisioning and complete separation of demo and customer cookies. From services/core, `.\mvnw.cmd verify` passed 11 tests and `.\mvnw.cmd -Ppostgres verify` passed 80, both with zero failures, errors or skips. OpenAPI parsed with all references resolved.
+
+**Not yet done.** The local persistent database is not provisioned and the pages have not been checked in Chrome. Both wait for explicit approval of the backup and upgrade. No customer transfers, hosted TLS, proxy-aware client addresses, shared key management, scheduled login and throttle cleanup or multi-instance pre-authentication store yet.
+
+**Recovery.** Disposable databases only so far. See [customer accounts recovery](../guides/POSTGRES.md#customer-accounts).
+
+**Next test.** After approval, run the setup script against the local volume, then create, sign out of and return to an account in Chrome at 360, 768 and 1440 px.

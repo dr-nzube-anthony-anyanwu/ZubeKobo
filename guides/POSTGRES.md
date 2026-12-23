@@ -80,6 +80,27 @@ From services/core run `.\mvnw.cmd -Ppostgres "-Dtest=PasswordWorkTests,Customer
 
 On identity V6 failure keep customer access disabled, confirm transactional rollback against V5 history and check existing session deadlines, revocations and customer versions. Retry in a disposable database. For a grant failure verify both functions and issuer membership before retrying the grant. After commit preserve revocations and correct forward. Never restore an older login state to undo logout.
 
+## Customer accounts
+
+Phase A turns on Create account and Log in. It needs one privileged setup on your local database. That setup creates the identity, finance, staff, registration, throttle and portal schemas, their NOLOGIN roles and their separate Flyway histories. It runs the same ordered steps that the disposable tests prove in [CustomerAccountsHttpTests](../services/core/src/postgres-test/java/ng/zubekobo/core/CustomerAccountsHttpTests.java). It also lets the runtime login switch into `zk_customer_app` without inheriting it.
+
+From the repository root, with Docker running and the core stopped:
+
+```powershell
+Set-Location services/core
+.\mvnw.cmd -Ppostgres verify
+Set-Location ../..
+.\scripts\Enable-CustomerAccounts.ps1
+Set-Location services/core
+java -jar target/postgres/core-0.0.1-SNAPSHOT.jar --spring.profiles.active=local --zubekobo.customers.enabled=true
+```
+
+Open [127.0.0.1:8080](http://127.0.0.1:8080). The script first writes a `pg_dump` backup to `%USERPROFILE%\ZubeKobo-backups`, which is off the external drive. It refuses to run while port 8080 is in use. It can be run again: existing roles are skipped and only pending migrations apply. Startup with customers enabled fails with a clear message if setup has not run. Without the flag the demo behaves exactly as before.
+
+**Recovery.** Every migration is transactional. If setup fails, nothing from the failed step remains. Leave customers disabled, read the logged step, fix the cause and run the script again. Never delete schemas or roles to retry. After success, correct problems with forward migrations only. To return to the previous state, restore the backup into a **separate** volume with `pg_restore`, verify demo balances, `ledger_issue` and Flyway histories there, and switch only after reconciling any later writes. The backup holds tables, not roles. The original `roles.sql` roles must exist, and the setup script recreates the customer roles. Registered customers and their wallets are durable. Do not remove them to undo a test.
+
+Signup allows five attempts per address per hour and login ten per ten minutes. On localhost every attempt comes from 127.0.0.1, so repeated experiments can reach the limit. Wait for the time shown. Restarting the local core also starts fresh counters, because without `zubekobo.customers.key` each process uses its own key.
+
 ## Recovery
 
 - If port 5432 is busy, identify its owner before starting. Never point the app at another project.

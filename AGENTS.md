@@ -8,7 +8,7 @@ This is document 12. Apply these instructions throughout ZubeKobo. Start each se
 
 ### Product expansion · 18 December 2026
 
-Read [Personal Banking](docs/Personal-Banking.md), [Command](docs/Command.md) and the [P1 ownership decision](docs/P1-Ownership.md) before identity, ownership or staff work. They define planned scope. Check actual evidence in the handoff. Preserve M0–M7 alongside P1–P6 and work on one tested slice at a time.
+Read [Personal Banking](docs/Personal-Banking.md), [Command](docs/Command.md) and the [P1 ownership decision](docs/P1-Ownership.md) before identity, ownership or staff work. They define planned scope. Check actual evidence in the handoff. Preserve M0–M8 alongside P1–P6. Deliver work in the [delivery phases](docs/10-Roadmap.md#delivery-phases) A–E. Read the [mobile plan](docs/Mobile.md) before changing authentication, sessions, API contracts or rate limits, and keep the backend usable by a future native app.
 
 - Create account and Log in are the planned main experience. Ada and Emeka remain optional Try demo fixtures. Login expiry cannot delete registered records. Demo reset and cleanup can affect only disposable demo worlds.
 - Keep all applied Flyway files intact. Use additive migrations and disposable PostgreSQL first. Never reset the persistent volume, delete financial records or enable live provider traffic. Persistent changes, pushes, publication, deployment and expenses require explicit authorization.
@@ -29,10 +29,11 @@ Read the PRD and requirements for a new feature. Use the index below to find des
 - [09 · Testing and quality assurance](docs/09-Testing.md)
 - [10 · Implementation roadmap](docs/10-Roadmap.md)
 - [11 · Java and Go learning plan](docs/11-Curriculum.md)
+- [Future mobile application](docs/Mobile.md)
 
 ### Working agreement
 
-Work on one milestone and one observable behaviour at a time. State the requirement, intended files and test. Explain unfamiliar Java or Go concepts in plain language. Give Dr. Tony one prediction or exercise without blocking authorized work. Prefer a small tested change over generating an entire platform.
+Work one delivery phase at a time and carry it through to a result a person can use in the browser. Inside a phase, build each behaviour test-first: state the requirement, write a failing test, implement and verify. Do not stop after each small behaviour when the next step in the same phase is clear and authorized. Commit at safe checkpoints during a phase. Explain unfamiliar Java or Go concepts in plain language. Give Dr. Tony one prediction or exercise without blocking authorized work. Never trade away ledger tests, authorization, recovery checks or the invariants below for speed.
 
 For a new installation, verify the existing M0 and M1 files first. Inspect the Windows toolchain and existing files. Add only the agreed foundation, including safe ignore rules, placeholder configuration, a threat record and secret checking. Do not scaffold all services. Never invent a successful test result.
 
@@ -62,7 +63,7 @@ Before asking the builder to download, install or configure anything, check the 
 
 ## Living documentation
 
-After every completed part, fix or phase, update [README.md](README.md) and [docs/implementation.md](docs/implementation.md) in the same change. Keep the README concise and accurate about what runs, how to verify it and current limits. Refresh the handoff at the top of the history and append a dated entry using its template. Preserve older evidence and record corrections explicitly. Update PHASES.md, affected guides, contracts, tests and prompts when their scope changes. Verify links, commands and the staged diff before reporting completion. Never include credentials, real financial data, private machine details, raw prompts or unsanitized logs.
+At the end of every delivery phase, and after any standalone fix, update [README.md](README.md) and [docs/implementation.md](docs/implementation.md) in the same change. Mid-phase checkpoints need only an accurate commit message plus any contract or migration notes they introduce. Keep the README concise and accurate about what runs, how to verify it and current limits. Refresh the handoff at the top of the history and append a dated entry using its template. Preserve older evidence and record corrections explicitly. Update PHASES.md, affected guides, contracts, tests and prompts when their scope changes. Verify links, commands and the staged diff before reporting completion. Never include credentials, real financial data, private machine details, raw prompts or unsanitized logs.
 
 ## Completion report
 
