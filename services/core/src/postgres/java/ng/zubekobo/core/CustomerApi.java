@@ -70,6 +70,9 @@ class CustomerApi {
     private static final String BILL_CONFIRM = BILL_INTENTS + "/{id}/confirm";
     private static final String BILLS = BASE + "/bills";
     private static final String BILL = BILLS + "/{id}";
+    private static final String SAVINGS = BASE + "/savings";
+    private static final String LOAN_QUOTES = BASE + "/loan-quotes";
+    private static final String LOANS = BASE + "/loans";
     private static final String[] PAGES = {"/", "/index.html", "/account.css", "/account.js"};
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
     private static final JsonMapper JSON = JsonMapper.builder()
@@ -105,13 +108,15 @@ class CustomerApi {
     private final VerifyService verify;
     private final RegisteredTransfers transfers;
     private final org.springframework.beans.factory.ObjectProvider<BillService> bills;
+    private final SavingsLoans money;
     private final SecretKeySpec csrfKey;
     private final String sessionCookie;
 
     CustomerApi(CustomerDatabase db, @Value("${zubekobo.customers.origin:loopback}") String origin,
                 @Value("${zubekobo.customers.key:}") String configuredKey,
-                org.springframework.beans.factory.ObjectProvider<BillService> bills) {
+                org.springframework.beans.factory.ObjectProvider<BillService> bills, SavingsLoans money) {
         this.bills = bills;
+        this.money = money;
         byte[] key;
         if (configuredKey.isBlank()) {
             // Fine for one local process. A restart changes throttle tags and CSRF proofs, so pages
@@ -146,9 +151,11 @@ class CustomerApi {
                 .authorizeHttpRequests(r -> r
                         .requestMatchers(HttpMethod.POST, PREAUTH, REGISTER, LOGIN, LOGOUT, ACTIVITY, APPLICATIONS,
                                 INTENTS, INTENTS + "/*/confirm", VERIFICATION + "/notices/*/read", BILL_INTENTS,
-                                BILL_INTENTS + "/*/confirm").permitAll()
+                                BILL_INTENTS + "/*/confirm", SAVINGS, SAVINGS + "/*/deposits", SAVINGS + "/*/withdrawals",
+                                SAVINGS + "/*/close", LOAN_QUOTES, LOAN_QUOTES + "/*/accept", LOANS + "/*/repayments")
+                                .permitAll()
                         .requestMatchers(HttpMethod.GET, ME, LIMITS, VERIFICATION, HISTORY, PAYMENTS, PAYMENTS + "/*",
-                                BILLERS, BILLS, BILLS + "/*").permitAll()
+                                BILLERS, BILLS, BILLS + "/*", SAVINGS, SAVINGS + "/*/history", LOANS).permitAll()
                         .anyRequest().denyAll())
                 .build();
     }
@@ -515,6 +522,94 @@ class CustomerApi {
         return billService().receipt(signedIn(token(request)), uuid(id));
     }
 
+    // ---- savings and loans (phase E) -----------------------------------------------------------------
+
+    private static UUID key(HttpServletRequest request) {
+        var keys = Collections.list(request.getHeaders("Idempotency-Key"));
+        if (keys.size() != 1) throw new Malformed();
+        return uuid(keys.getFirst());
+    }
+
+    private static long kobo(JsonNode data, String field) {
+        var amount = data.get(field);
+        if (amount == null || !amount.isIntegralNumber() || !amount.canConvertToLong()) throw new Malformed();
+        return amount.asLong();
+    }
+
+    @GetMapping(SAVINGS)
+    SavingsLoans.Goals goals(HttpServletRequest request) {
+        noBody(request);
+        return money.goals(signedIn(token(request)));
+    }
+
+    @PostMapping(SAVINGS)
+    ResponseEntity<Map<String, Object>> createGoal(HttpServletRequest request) {
+        String token = authorizedWrite(request);
+        var data = body(request, Set.of("name", "targetKobo"), Set.of("targetDate"));
+        java.time.LocalDate date = null;
+        if (data.has("targetDate") && !data.get("targetDate").isNull()) {
+            try {
+                date = java.time.LocalDate.parse(text(data, "targetDate"));
+            } catch (java.time.format.DateTimeParseException e) {
+                throw new Malformed();
+            }
+        }
+        UUID id = money.createGoal(token, text(data, "name"), kobo(data, "targetKobo"), date);
+        return ResponseEntity.status(201).body(Map.of("id", id));
+    }
+
+    @PostMapping(SAVINGS + "/{id}/{direction}")
+    ResponseEntity<Map<String, Object>> moveSavings(@PathVariable String id, @PathVariable String direction,
+                                                    HttpServletRequest request) {
+        String token = authorizedWrite(request);
+        if ("close".equals(direction)) {
+            noBody(request);
+            money.closeGoal(token, uuid(id));
+            return ResponseEntity.ok(Map.of("status", "CLOSED"));
+        }
+        if (!"deposits".equals(direction) && !"withdrawals".equals(direction)) throw new NotFound();
+        var data = body(request, Set.of("amountKobo"));
+        var result = money.moveSavings(token, uuid(id), key(request), kobo(data, "amountKobo"), "deposits".equals(direction));
+        return ResponseEntity.status(result.replay() ? 200 : 201).body(Map.of("movementId", result.id()));
+    }
+
+    @GetMapping(SAVINGS + "/{id}/history")
+    SavingsLoans.History goalHistory(@PathVariable String id, HttpServletRequest request) {
+        noBody(request);
+        return money.goalHistory(signedIn(token(request)), uuid(id));
+    }
+
+    @PostMapping(LOAN_QUOTES)
+    ResponseEntity<SavingsLoans.Quote> loanQuote(HttpServletRequest request) {
+        String token = authorizedWrite(request);
+        var data = body(request, Set.of("principalKobo", "months"));
+        var months = data.get("months");
+        if (!months.isInt()) throw new Malformed();
+        return ResponseEntity.status(201).body(money.quote(token, kobo(data, "principalKobo"), months.asInt()));
+    }
+
+    @PostMapping(LOAN_QUOTES + "/{id}/accept")
+    ResponseEntity<Map<String, Object>> acceptLoan(@PathVariable String id, HttpServletRequest request) {
+        noBody(request);
+        String token = authorizedWrite(request);
+        var result = money.accept(token, uuid(id), key(request));
+        return ResponseEntity.status(result.replay() ? 200 : 201).body(Map.of("loanId", result.id()));
+    }
+
+    @GetMapping(LOANS)
+    SavingsLoans.Loans loans(HttpServletRequest request) {
+        noBody(request);
+        return money.loans(signedIn(token(request)));
+    }
+
+    @PostMapping(LOANS + "/{id}/repayments")
+    ResponseEntity<Map<String, Object>> repay(@PathVariable String id, HttpServletRequest request) {
+        String token = authorizedWrite(request);
+        var data = body(request, Set.of("amountKobo"));
+        var result = money.repay(token, uuid(id), key(request), kobo(data, "amountKobo"));
+        return ResponseEntity.status(result.replay() ? 200 : 201).body(Map.of("movementId", result.id()));
+    }
+
     // ---- errors --------------------------------------------------------------------------------
 
     static final class LoginFailed extends RuntimeException {}
@@ -530,7 +625,7 @@ class CustomerApi {
 
     @ExceptionHandler({Unauthenticated.class, NotFound.class, Forbidden.class, CustomerPreAuth.Forbidden.class,
             Malformed.class, TooLarge.class, Limited.class, LoginFailed.class, PasswordScreen.Rejected.class,
-            RegisteredTransfers.IntentExpired.class, IllegalArgumentException.class, IllegalStateException.class,
+            RegisteredTransfers.IntentExpired.class, SavingsLoans.Ineligible.class, IllegalArgumentException.class, IllegalStateException.class,
             PasswordWork.Busy.class, DataAccessException.class, TransactionException.class})
     ResponseEntity<Map<String, Object>> error(RuntimeException error, HttpServletResponse response) {
         var body = new LinkedHashMap<String, Object>();
@@ -545,6 +640,13 @@ class CustomerApi {
                 case "ZKOPN" -> { status = 409; code = "APPLICATION_OPEN"; }
                 case "ZKSLF" -> { status = 422; code = "SELF_TRANSFER"; }
                 case "ZKLIM" -> { status = 429; code = "RATE_LIMITED"; }
+                case "ZKFND" -> { status = 422; code = "INSUFFICIENT_FUNDS"; }
+                case "ZKCLS" -> { status = 422; code = "NOT_AVAILABLE"; }
+                case "ZKEMP" -> { status = 422; code = "GOAL_NOT_EMPTY"; }
+                case "ZKOVR" -> { status = 422; code = "OVERPAYMENT"; }
+                case "ZKOUT" -> { status = 409; code = "LOAN_OUTSTANDING"; }
+                case "ZKTIR" -> { status = 422; code = "TIER_REQUIRED"; }
+                case "ZKEXP" -> { status = 422; code = "INTENT_EXPIRED"; }
                 default -> { status = 422; code = "INVALID_INPUT"; }
             }
             body.put("code", code);
@@ -556,6 +658,11 @@ class CustomerApi {
             case Unauthenticated e -> { status = 401; code = "UNAUTHENTICATED"; }
             case NotFound e -> { status = 404; code = "NOT_FOUND"; }
             case RegisteredTransfers.IntentExpired e -> { status = 422; code = "INTENT_EXPIRED"; }
+            case SavingsLoans.Ineligible e -> {
+                status = 422;
+                code = "LOAN_INELIGIBLE";
+                body.put("reason", e.reason);
+            }
             case LoginFailed e -> { status = 401; code = "LOGIN_FAILED"; }
             case Forbidden e -> { status = 403; code = "FORBIDDEN"; }
             case CustomerPreAuth.Forbidden e -> { status = 403; code = "FORBIDDEN"; }

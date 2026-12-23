@@ -11,6 +11,8 @@ public class Guard {
                 String path=p.toString().replace('\\','/');
                 if(path.matches(".*/(build|target|node_modules|[.]git|[.]venv|[.]next)/.*"))continue;
                 if(name.startsWith(".env") && !name.equals(".env.example"))continue;
+                // The git-ignored local credentials folder (database passwords, simulator keys). Keys anywhere else still fail.
+                if(path.startsWith("./infra/.secrets/"))continue;
                 if(name.matches(".*[.](pem|key|p12|jks)") ||
                     (name.matches(".*[.](java|md|js|mjs|cjs|json|yml|yaml|xml|html|css|example|sql|py|go|ts|tsx|txt)") &&
                      secret.matcher(Files.readString(p)).find())){

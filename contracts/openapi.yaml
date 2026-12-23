@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZubeKobo local banking simulation
-  version: 1.6.0
+  version: 1.7.0
   description: All operations use no-store and return X-Trace-Id. Only history accepts query parameters. Only transfer submission, customer registration and customer login accept a body. Customer operations need zubekobo.customers.enabled and a provisioned database.
 servers:
   - url: http://127.0.0.1:8080/api/v1
@@ -684,6 +684,214 @@ paths:
         '200': {description: Bill, content: {application/json: {schema: {$ref: '#/components/schemas/BillReceipt'}}}}
         '401': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
+  /customer/savings:
+    get:
+      operationId: listGoals
+      tags: [customer, money]
+      description: Phase E. The caller's savings goals with balance and progress. Saving never counts against the daily limit.
+      security:
+        - customerSession: []
+      responses:
+        '200': {description: Goals, content: {application/json: {schema: {$ref: '#/components/schemas/Goals'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createGoal
+      tags: [customer, money]
+      description: Create a goal with its own savings account. At most ten open goals.
+      security:
+        - customerSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, targetKobo]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 40}
+                targetKobo: {type: integer, format: int64, minimum: 1}
+                targetDate: {type: [string, 'null'], format: date}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, required: [id], properties: {id: {$ref: '#/components/schemas/Id'}}}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /customer/savings/{id}/deposits:
+    post:
+      operationId: depositToGoal
+      tags: [customer, money]
+      description: Wallet to goal. Needs available funds (posted minus holds). 422 INSUFFICIENT_FUNDS or NOT_AVAILABLE when closed.
+      security:
+        - customerSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {$ref: '#/components/schemas/Id'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [amountKobo], properties: {amountKobo: {type: integer, format: int64, minimum: 1}}}
+      responses:
+        '200': {description: Replay of the same request}
+        '201': {description: Moved, content: {application/json: {schema: {type: object, required: [movementId], properties: {movementId: {$ref: '#/components/schemas/Id'}}}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /customer/savings/{id}/withdrawals:
+    post:
+      operationId: withdrawFromGoal
+      tags: [customer, money]
+      description: Goal to wallet. 422 INSUFFICIENT_FUNDS beyond the goal balance.
+      security:
+        - customerSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {$ref: '#/components/schemas/Id'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [amountKobo], properties: {amountKobo: {type: integer, format: int64, minimum: 1}}}
+      responses:
+        '200': {description: Replay of the same request}
+        '201': {description: Moved, content: {application/json: {schema: {type: object, required: [movementId], properties: {movementId: {$ref: '#/components/schemas/Id'}}}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /customer/savings/{id}/close:
+    post:
+      operationId: closeGoal
+      tags: [customer, money]
+      description: Close an empty goal. 422 GOAL_NOT_EMPTY otherwise. No body.
+      security:
+        - customerSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      responses:
+        '200': {description: Closed}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /customer/savings/{id}/history:
+    get:
+      operationId: goalHistory
+      tags: [customer, money]
+      description: The goal's deposits and withdrawals, newest first.
+      security:
+        - customerSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200': {description: Movements}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /customer/loan-quotes:
+    post:
+      operationId: quoteLoan
+      tags: [customer, money]
+      description: Fictional, fee-free loan quote with the full Lagos-dated schedule. Tier 2 or higher, ₦5,000 to ₦100,000, 1 to 6 months, one loan at a time. 422 LOAN_INELIGIBLE with a reason otherwise. Ten minutes.
+      security:
+        - customerSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [principalKobo, months], properties: {principalKobo: {type: integer, format: int64}, months: {type: integer, minimum: 1, maximum: 6}}}
+      responses:
+        '201': {description: Quote, content: {application/json: {schema: {$ref: '#/components/schemas/LoanQuote'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /customer/loan-quotes/{id}/accept:
+    post:
+      operationId: acceptLoan
+      tags: [customer, money]
+      description: Accept once. One disbursement to the wallet. 409 when the quote is already accepted or a loan is outstanding. No body.
+      security:
+        - customerSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {$ref: '#/components/schemas/Id'}
+      responses:
+        '200': {description: Replay}
+        '201': {description: Disbursed, content: {application/json: {schema: {type: object, required: [loanId], properties: {loanId: {$ref: '#/components/schemas/Id'}}}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /customer/loans:
+    get:
+      operationId: listLoans
+      tags: [customer, money]
+      description: The active loan, if any, and past loans, with installment states in the Lagos calendar (PAID, OVERDUE, DUE, UPCOMING).
+      security:
+        - customerSession: []
+      responses:
+        '200': {description: Loans, content: {application/json: {schema: {$ref: '#/components/schemas/Loans'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+  /customer/loans/{id}/repayments:
+    post:
+      operationId: repayLoan
+      tags: [customer, money]
+      description: Wallet to lender, allocated oldest installment first. Closes at zero. 422 OVERPAYMENT, INSUFFICIENT_FUNDS or NOT_AVAILABLE. Never automatic.
+      security:
+        - customerSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {$ref: '#/components/schemas/Id'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [amountKobo], properties: {amountKobo: {type: integer, format: int64, minimum: 1}}}
+      responses:
+        '200': {description: Replay of the same request}
+        '201': {description: Moved, content: {application/json: {schema: {type: object, required: [movementId], properties: {movementId: {$ref: '#/components/schemas/Id'}}}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
 components:
   parameters:
     Origin:
@@ -819,6 +1027,57 @@ components:
         token: {type: [string, 'null'], pattern: '^SIM-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-NOT-VALID$', description: Only when POSTED. Unusable}
         createdAt: {type: string, format: date-time}
         settledAt: {type: [string, 'null'], format: date-time}
+    Goals:
+      type: object
+      required: [goals]
+      properties:
+        goals:
+          type: array
+          items:
+            type: object
+            required: [id, name, targetKobo, balanceKobo, progressPercent, reached, status, createdAt]
+            properties:
+              id: {$ref: '#/components/schemas/Id'}
+              name: {type: string}
+              targetKobo: {type: integer, format: int64}
+              targetDate: {type: [string, 'null'], format: date}
+              balanceKobo: {type: integer, format: int64}
+              progressPercent: {type: integer, minimum: 0, maximum: 100}
+              reached: {type: boolean}
+              status: {type: string, enum: [OPEN, CLOSED]}
+              createdAt: {type: string, format: date-time}
+    LoanQuote:
+      type: object
+      required: [id, principalKobo, feeKobo, totalKobo, months, installments, expiresAt]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        principalKobo: {type: integer, format: int64}
+        feeKobo: {type: integer, const: 0}
+        totalKobo: {type: integer, format: int64}
+        months: {type: integer}
+        installments: {type: array, items: {type: object, required: [number, dueDate, amountKobo], properties: {number: {type: integer}, dueDate: {type: string, format: date}, amountKobo: {type: integer, format: int64}}}}
+        expiresAt: {type: string, format: date-time}
+    Loans:
+      type: object
+      required: [past]
+      properties:
+        active: {oneOf: [{$ref: '#/components/schemas/Loan'}, {type: 'null'}]}
+        past: {type: array, items: {$ref: '#/components/schemas/Loan'}}
+    Loan:
+      type: object
+      required: [id, status, principalKobo, totalKobo, paidKobo, outstandingKobo, months, acceptedAt, installments]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        status: {type: string, enum: [ACTIVE, CLOSED]}
+        principalKobo: {type: integer, format: int64}
+        totalKobo: {type: integer, format: int64}
+        paidKobo: {type: integer, format: int64}
+        outstandingKobo: {type: integer, format: int64}
+        months: {type: integer}
+        acceptedAt: {type: string, format: date-time}
+        closedAt: {type: [string, 'null'], format: date-time}
+        nextDue: {type: [object, 'null'], properties: {dueDate: {type: string, format: date}, amountKobo: {type: integer, format: int64}, state: {type: string}}}
+        installments: {type: array, items: {type: object, required: [number, dueDate, amountKobo, paidKobo, state], properties: {number: {type: integer}, dueDate: {type: string, format: date}, amountKobo: {type: integer, format: int64}, paidKobo: {type: integer, format: int64}, state: {type: string, enum: [PAID, OVERDUE, DUE, UPCOMING]}}}}
     CustomerPreAuth:
       type: object
       required: [csrfToken, expiresInSeconds]

@@ -33,7 +33,7 @@ final class RegisteredProvisioning {
             new Script("login-verifier-role.sql"), new Script("session-issuer-role.sql"),
             new Script("session-activity-grants.sql"), new Script("signup-throttle-grants.sql"),
             new Script("verify-roles.sql"), new Migrate("verify"),
-            new Script("payments-roles.sql"), new Script("bills-roles.sql"), new Migrate("payments"),
+            new Script("payments-roles.sql"), new Script("bills-roles.sql"), new Script("savings-grants.sql"), new Migrate("payments"),
             new Script("portal-roles.sql"), new Script("portal-payments-grants.sql"), new Migrate("portal"),
             new Script("customer-app-role.sql"), new Script("customer-app-grants.sql"));
 

@@ -33,7 +33,7 @@ class OpeningGrantTests {
                     var migrations = Flyway.configure().dataSource(db.getJdbcUrl(), db.getUsername(), db.getPassword())
                             .initSql("SET ROLE zk_" + schema + "_owner").defaultSchema(schema)
                             .createSchemas(false).locations("classpath:db/" + schema).cleanDisabled(true).load();
-                    assertThat(migrations.migrate().migrationsExecuted).isEqualTo(schema.equals("finance") ? 3 : 6);
+                    assertThat(migrations.migrate().migrationsExecuted).isEqualTo(schema.equals("finance") ? 4 : 6);
                     migrations.validate();
                 }
                 UUID a = UUID.randomUUID(), b = UUID.randomUUID();

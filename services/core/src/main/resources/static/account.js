@@ -8,7 +8,7 @@
   const state = {csrf: null, hidden: false, balance: null, lastActivity: 0, pending: null,
     limits: null, review: null, cursor: null, signup: null, generation: 0,
     verification: null, fixtureSignature: null, camera: null, captured: false, reviewTimer: null,
-    billCatalogue: null, billReview: null, billTimer: null};
+    billCatalogue: null, billReview: null, billTimer: null, loan: null, quote: null};
 
   const reasons = {
     TOO_SHORT: 'Your password needs at least 15 characters.',
@@ -118,6 +118,8 @@
       await loadActivity(true);
       await loadHistory();
       await loadBills();
+      await loadGoals();
+      await loadLoans();
     } catch { say('We could not refresh your wallet. Check the local server and try again.'); }
   }
 
@@ -526,6 +528,197 @@
     await refreshMoney();
   }));
 
+  // ---- Savings goals and loans (phase E) ---------------------------------------------------------
+
+  const moneyErrors = {
+    INSUFFICIENT_FUNDS: 'There is not enough available for that. Money on hold or in savings is not available to spend.',
+    GOAL_NOT_EMPTY: 'Withdraw everything from the goal before closing it.',
+    NOT_AVAILABLE: 'That goal or loan is already closed.',
+    OVERPAYMENT: 'That is more than you owe. Enter the outstanding amount or less.',
+    LOAN_OUTSTANDING: 'You already have a loan to repay first.',
+    TIER_REQUIRED: 'Loans need Tier 2 · Plus or higher. Upgrade in the verification card above.'
+  };
+  const ineligibleText = {
+    TIER_REQUIRED: 'Loans need Tier 2 · Plus or higher. Upgrade in the verification card above.',
+    LOAN_OUTSTANDING: 'You already have a loan. Repay it before borrowing again.',
+    AMOUNT_OUT_OF_RANGE: 'Choose an amount between ₦5,000 and ₦100,000.',
+    TERM_OUT_OF_RANGE: 'Choose between 1 and 6 months.'
+  };
+  const lagosDate = new Intl.DateTimeFormat('en-NG', {timeZone: 'Africa/Lagos', dateStyle: 'medium'});
+  const dateOnly = text => lagosDate.format(new Date(text + 'T12:00:00+01:00'));
+
+  function moneyError(result, fallback) {
+    const code = result && result.data && result.data.code;
+    return moneyErrors[code] || explain(result, fallback);
+  }
+
+  async function loadGoals() {
+    const generation = state.generation;
+    const result = await call('savings').catch(() => null);
+    if (generation !== state.generation || !result || result.status !== 200) return;
+    $('goals').replaceChildren(...result.data.goals.filter(g => g.status === 'OPEN').map(goal => {
+      const box = document.createElement('div');
+      box.className = 'goal' + (goal.reached ? ' reached' : '');
+      const head = document.createElement('div');
+      head.className = 'line';
+      const name = document.createElement('strong');
+      name.textContent = goal.name;
+      const amounts = document.createElement('small');
+      amounts.textContent = money(goal.balanceKobo) + ' of ' + money(goal.targetKobo) + ' · ' + goal.progressPercent + '%';
+      head.append(name, amounts);
+      const bar = document.createElement('div');
+      bar.className = 'bar';
+      bar.setAttribute('role', 'progressbar');
+      bar.setAttribute('aria-label', goal.name + ' progress');
+      bar.setAttribute('aria-valuenow', String(goal.progressPercent));
+      bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100');
+      const fill = document.createElement('span');
+      fill.style.width = goal.progressPercent + '%';
+      bar.append(fill);
+      const actions = document.createElement('div');
+      actions.className = 'goalActions';
+      const input = document.createElement('input');
+      input.inputMode = 'decimal'; input.placeholder = 'Amount'; input.setAttribute('aria-label', 'Amount for ' + goal.name);
+      const add = document.createElement('button'); add.type = 'button'; add.textContent = 'Add';
+      const take = document.createElement('button'); take.type = 'button'; take.textContent = 'Withdraw';
+      const close = document.createElement('button'); close.type = 'button'; close.textContent = 'Close goal';
+      add.addEventListener('click', () => guarded(add, () => moveGoal(goal, input, true)));
+      take.addEventListener('click', () => guarded(take, () => moveGoal(goal, input, false)));
+      close.addEventListener('click', () => guarded(close, async () => {
+        const result = await call('savings/' + goal.id + '/close', {method: 'POST', csrf: state.csrf}).catch(() => null);
+        if (result && result.status === 200) say('Goal closed.', true);
+        else say(moneyError(result, 'We could not close that goal.'));
+        await refreshMoney();
+      }));
+      actions.append(input, add, take, close);
+      box.append(head, bar, actions);
+      if (goal.reached) {
+        const yay = document.createElement('p');
+        yay.className = 'hint';
+        yay.textContent = 'Target reached. Well done! Your money stays here until you choose to withdraw it.';
+        box.append(yay);
+      }
+      return box;
+    }));
+  }
+
+  async function moveGoal(goal, input, deposit) {
+    const amountKobo = toKobo(input.value);
+    if (!amountKobo) { say('Enter an amount in naira, with up to two decimal places.'); return; }
+    // One key per click. A replayed request never moves money twice.
+    const result = await call('savings/' + goal.id + '/' + (deposit ? 'deposits' : 'withdrawals'),
+      {method: 'POST', csrf: state.csrf, key: crypto.randomUUID(), body: {amountKobo}}).catch(() => null);
+    if (result && (result.status === 201 || result.status === 200)) {
+      say((deposit ? 'Added ' : 'Withdrew ') + money(amountKobo) + (deposit ? ' to ' : ' from ') + goal.name + '.', true);
+    } else {
+      say(moneyError(result, 'That savings movement could not be completed.'));
+    }
+    await refreshMoney();
+  }
+
+  $('goalForm').addEventListener('submit', event => {
+    event.preventDefault();
+    guarded($('goalCreate'), async () => {
+      const name = $('goalName').value.trim();
+      const targetKobo = toKobo($('goalTarget').value);
+      if (!name || !targetKobo) { say('Give the goal a name and a target amount.'); return; }
+      const result = await call('savings', {method: 'POST', csrf: state.csrf, body: {name, targetKobo}}).catch(() => null);
+      if (result && result.status === 201) { $('goalForm').reset(); say('Goal created. Add money whenever you like.', true); }
+      else say(moneyError(result, 'We could not create that goal.'));
+      await refreshMoney();
+    });
+  });
+
+  async function loadLoans() {
+    const generation = state.generation;
+    const result = await call('loans').catch(() => null);
+    if (generation !== state.generation || !result || result.status !== 200) return;
+    const loan = result.data.active;
+    state.loan = loan;
+    $('loanActive').hidden = !loan;
+    $('quoteForm').hidden = !!loan;
+    if (!loan) return;
+    $('loanOutstanding').textContent = money(loan.outstandingKobo) + ' of ' + money(loan.totalKobo);
+    $('loanNext').textContent = loan.nextDue
+      ? money(loan.nextDue.amountKobo) + ' by ' + dateOnly(loan.nextDue.dueDate) + (loan.nextDue.state === 'OVERDUE' ? ' · overdue' : '')
+      : '—';
+    $('loanSchedule').replaceChildren(...loan.installments.map(i => {
+      const li = document.createElement('li');
+      li.className = i.state;
+      const word = {PAID: 'Paid', OVERDUE: 'Overdue', DUE: 'Due today', UPCOMING: 'Upcoming'}[i.state] || i.state;
+      li.textContent = dateOnly(i.dueDate) + ' · ' + money(i.amountKobo) + ' · ' + word
+        + (i.paidKobo > 0 && i.paidKobo < i.amountKobo ? ' (' + money(i.paidKobo) + ' paid)' : '');
+      return li;
+    }));
+  }
+
+  $('quoteForm').addEventListener('submit', event => {
+    event.preventDefault();
+    guarded($('quoteSubmit'), async () => {
+      const principalKobo = toKobo($('loanAmount').value);
+      if (!principalKobo) { say('Enter an amount in naira.'); return; }
+      const result = await call('loan-quotes', {method: 'POST', csrf: state.csrf,
+        body: {principalKobo, months: Number($('loanMonths').value)}}).catch(() => null);
+      if (!result || result.status !== 201) {
+        const reason = result && result.data && result.data.reason;
+        say(ineligibleText[reason] || moneyError(result, 'We could not prepare a repayment plan.'));
+        return;
+      }
+      state.quote = result.data;
+      $('quotePrincipal').textContent = money(result.data.principalKobo);
+      $('quoteTotal').textContent = money(result.data.totalKobo);
+      $('quoteSchedule').replaceChildren(...result.data.installments.map(i => {
+        const li = document.createElement('li');
+        li.textContent = dateOnly(i.dueDate) + ' · ' + money(i.amountKobo);
+        return li;
+      }));
+      say('');
+      $('quoteDialog').showModal();
+      $('quoteTitle').focus();
+    });
+  });
+  $('quoteCancel').addEventListener('click', () => { $('quoteDialog').close(); state.quote = null; });
+  $('quoteAccept').addEventListener('click', () => guarded($('quoteAccept'), async () => {
+    $('quoteDialog').close();
+    if (!state.quote) return;
+    const quote = state.quote;
+    state.quote = null;
+    const key = crypto.randomUUID();
+    let result = await call('loan-quotes/' + quote.id + '/accept', {method: 'POST', csrf: state.csrf, key}).catch(() => null);
+    if (!result || result.status >= 500) {
+      result = await call('loan-quotes/' + quote.id + '/accept', {method: 'POST', csrf: state.csrf, key}).catch(() => null);
+    }
+    if (result && (result.status === 201 || result.status === 200)) {
+      $('quoteForm').reset();
+      say(money(quote.principalKobo) + ' is now in your wallet. Your first payment is due ' + dateOnly(quote.installments[0].dueDate) + '.', true);
+    } else {
+      say(moneyError(result, 'We could not open that loan.'));
+    }
+    await refreshMoney();
+  }));
+
+  $('repayForm').addEventListener('submit', event => {
+    event.preventDefault();
+    guarded($('repaySubmit'), async () => {
+      if (!state.loan) return;
+      const amountKobo = toKobo($('repayAmount').value);
+      if (!amountKobo) { say('Enter an amount in naira.'); return; }
+      const key = crypto.randomUUID();
+      let result = await call('loans/' + state.loan.id + '/repayments', {method: 'POST', csrf: state.csrf, key, body: {amountKobo}}).catch(() => null);
+      if (!result || result.status >= 500) {
+        result = await call('loans/' + state.loan.id + '/repayments', {method: 'POST', csrf: state.csrf, key, body: {amountKobo}}).catch(() => null);
+      }
+      if (result && (result.status === 201 || result.status === 200)) {
+        $('repayForm').reset();
+        const closed = amountKobo === state.loan.outstandingKobo;
+        say(closed ? 'Loan fully repaid. Well done!' : 'Repaid ' + money(amountKobo) + '. Thank you.', true);
+      } else {
+        say(moneyError(result, 'That repayment could not be completed.'));
+      }
+      await refreshMoney();
+    });
+  });
+
   $('sendForm').addEventListener('submit', event => {
     event.preventDefault();
     guarded($('reviewSubmit'), async () => {
@@ -728,6 +921,7 @@
     $('notices').replaceChildren(); $('history').replaceChildren();
     if (state.billTimer) { clearInterval(state.billTimer); state.billTimer = null; }
     state.billCatalogue = null; $('billEntries').replaceChildren(); $('meter').replaceChildren();
+    state.loan = null; state.quote = null; $('goals').replaceChildren(); $('loanSchedule').replaceChildren();
     try { await call('logout', {method: 'POST', csrf: state.csrf}); } catch { /* signed out locally below */ }
     state.csrf = null; state.balance = null; state.limits = null; state.pending = null;
     $('entries').replaceChildren(); $('fixtures').replaceChildren(); $('retryConfirm').hidden = true;

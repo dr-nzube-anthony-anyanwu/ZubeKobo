@@ -80,3 +80,12 @@ select:focus-visible{outline:3px solid #368ae7;outline-offset:3px}
 #billEmpty{padding:16px 0;border-top:1px solid #edf0ee}
 #billReceiptToken{display:block;padding:10px;background:#f1f6f3;border-radius:8px;font-size:13px}
 @media print{body.printing-bill main{display:none}}
+
+.goal{border-top:1px solid #e4ece7;padding:14px 0}.goal .line{gap:8px}
+.bar{height:10px;border-radius:6px;background:#eef3f0;overflow:hidden;margin:8px 0}.bar span{display:block;height:100%;background:#09584a}
+.goal.reached .bar span{background:#7cc24a}.goalActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.goalActions input{flex:1;min-width:110px;padding:9px 12px;border:1px solid #ccd9d4;border-radius:10px;font:inherit}
+.goalActions button{padding:9px 12px;font-size:14px}
+.schedule{padding-left:20px;margin:12px 0;font-size:14px}.schedule li{margin:4px 0}
+.schedule .OVERDUE{color:#8a1f1f;font-weight:700}.schedule .PAID{color:#16513f;text-decoration:line-through}
+#goalForm,#quoteForm,#repayForm{margin-top:12px}

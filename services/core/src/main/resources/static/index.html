@@ -142,6 +142,43 @@
 <p id="billEmpty">No bill payments yet.</p>
 </section>
 </div>
+<div class="columns lower">
+<section class="panel" id="savingsPanel" aria-labelledby="savingsTitle">
+<h3 id="savingsTitle">Savings goals</h3>
+<p class="hint">Move money into a goal to keep it apart from spending. Saving never counts against your daily payment limit.</p>
+<div id="goals"></div>
+<form id="goalForm" novalidate>
+<label for="goalName">New goal name</label>
+<input id="goalName" maxlength="40" autocomplete="off" placeholder="For example, school fees">
+<label for="goalTarget">Target in naira</label>
+<input id="goalTarget" inputmode="decimal" maxlength="14" autocomplete="off" placeholder="0.00">
+<button class="primary" id="goalCreate">Create goal</button>
+</form>
+</section>
+<section class="panel" id="loansPanel" aria-labelledby="loansTitle">
+<h3 id="loansTitle">Loans</h3>
+<p class="hint">Simulated, fee-free loans for Tier 2 and above. Nothing is ever taken from your wallet automatically.</p>
+<div id="loanActive" hidden>
+<dl class="limits">
+<dt>Outstanding</dt><dd id="loanOutstanding">—</dd>
+<dt>Next payment</dt><dd id="loanNext">—</dd>
+</dl>
+<ol id="loanSchedule" class="schedule"></ol>
+<form id="repayForm" novalidate>
+<label for="repayAmount">Repay in naira</label>
+<input id="repayAmount" inputmode="decimal" maxlength="14" autocomplete="off" placeholder="0.00">
+<button class="primary" id="repaySubmit">Repay</button>
+</form>
+</div>
+<form id="quoteForm" novalidate>
+<label for="loanAmount">Borrow in naira (₦5,000 to ₦100,000)</label>
+<input id="loanAmount" inputmode="decimal" maxlength="14" autocomplete="off" placeholder="0.00">
+<label for="loanMonths">Months to repay</label>
+<select id="loanMonths"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select>
+<button class="primary" id="quoteSubmit">See my repayment plan →</button>
+</form>
+</section>
+</div>
 <section class="panel activity" aria-labelledby="activityTitle">
 <div class="line"><h3 id="activityTitle">Activity</h3><button id="printStatement">Print statement</button></div>
 <div id="entries"></div>
@@ -180,6 +217,15 @@
 <small>Simulated token · not valid for any meter</small><code id="billReceiptToken"></code>
 <p class="small">No real money moved</p>
 <button class="primary" id="billReceiptDone">Done</button><button id="billReceiptPrint">Print receipt</button>
+</dialog>
+<dialog id="quoteDialog" aria-labelledby="quoteTitle">
+<h3 id="quoteTitle" tabindex="-1">Your repayment plan</h3>
+<p>You receive</p><h2 id="quotePrincipal"></h2>
+<p>Fee ₦0.00 · Total to repay <strong id="quoteTotal"></strong></p>
+<ol id="quoteSchedule" class="schedule"></ol>
+<p class="small">Simulation only · Fictional loan, no credit check. Repay any time, oldest installment first. This plan expires in 10 minutes.</p>
+<button class="primary" id="quoteAccept">Accept and receive the money</button>
+<button id="quoteCancel">Cancel</button>
 </dialog>
 <dialog id="receiptDialog" aria-labelledby="receiptTitle">
 <strong class="receiptBrand">ZubeKobo · Simulated receipt</strong>

@@ -9,7 +9,8 @@ import tools.jackson.databind.JsonNode;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Phase C: Verify Tier 2 and Tier 3, simulated review, history and notices. T26 and N08. */
-@TestPropertySource(properties = {"zubekobo.verify.review-delay-seconds=0", "zubekobo.verify.review-poll-ms=200"})
+// A short but real review delay, so "only one open application" is tested while one is certainly open.
+@TestPropertySource(properties = {"zubekobo.verify.review-delay-seconds=2", "zubekobo.verify.review-poll-ms=200"})
 class VerifyUpgradeHttpTests extends CustomerHttpTest {
 
     HttpResponse<String> apply(Session s, String target, String fixture, String extra, UUID key) throws Exception {
@@ -33,7 +34,7 @@ class VerifyUpgradeHttpTests extends CustomerHttpTest {
 
     /** Waits for the simulated reviewer to decide an application that is in review. */
     JsonNode decided(Session s, UUID key, String target, String fixture, String extra) throws Exception {
-        for (int i = 0; i < 100; i++) {
+        for (int i = 0; i < 150; i++) {
             var r = apply(s, target, fixture, extra, key);
             var data = read(r);
             if (!"IN_REVIEW".equals(data.get("outcome").asString())) return data;
@@ -90,10 +91,11 @@ class VerifyUpgradeHttpTests extends CustomerHttpTest {
 
         var stale = UUID.randomUUID();
         var submitted = apply(bayo, "TIER_3", "DEMO-ADDR-01", "DEMO-BILL-02", stale);
-        assertThat(outcome(submitted)).isIn("IN_REVIEW", "REJECTED");
+        assertThat(outcome(submitted)).isEqualTo("IN_REVIEW");
         // Only one open application at a time.
         var second = apply(bayo, "TIER_3", "DEMO-ADDR-01", "DEMO-BILL-01", UUID.randomUUID());
-        assertThat(second.statusCode()).isIn(409, 200);
+        assertThat(second.statusCode()).isEqualTo(409);
+        assertThat(read(second).get("code").asString()).isEqualTo("APPLICATION_OPEN");
         var rejected = decided(bayo, stale, "TIER_3", "DEMO-ADDR-01", "DEMO-BILL-02");
         assertThat(rejected.get("outcome").asString()).isEqualTo("REJECTED");
         assertThat(rejected.get("reason").asString()).isEqualTo("STALE_DOCUMENT");
