@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: ZubeKobo local banking simulation
-  version: 1.8.0
-  description: All operations use no-store and return X-Trace-Id. Only history and the Command overview, activity and audit reads accept query parameters. Only transfer submission, customer registration and customer login accept a body. Customer operations need zubekobo.customers.enabled and a provisioned database. Command operations need zubekobo.command.enabled.
+  version: 1.9.0
+  description: All operations use no-store and return X-Trace-Id. Only history, the customer statements and the Command overview, activity and audit reads accept query parameters. Only transfer submission, customer registration and customer login accept a body. Customer operations need zubekobo.customers.enabled and a provisioned database. Command operations need zubekobo.command.enabled.
 servers:
   - url: http://127.0.0.1:8080/api/v1
 security:
@@ -892,6 +892,151 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
+  /customer/statement:
+    get:
+      operationId: customerStatement
+      tags: [customer, money]
+      description: Everything that touched the wallet, newest first, built from the wallet's own ledger lines. deltaKobo is the posted change (zero for DECLINED, PENDING and FAILED), so posted deltas sum to the balance. q is an exact naira amount such as 5,000 or ₦5000.50, otherwise a literal text search on title, detail and reference. Dates are Lagos calendar days, both inclusive.
+      security:
+        - customerSession: []
+      parameters:
+        - {name: group, in: query, required: false, schema: {enum: [TRANSFERS, BILLS, SAVINGS, LOANS]}}
+        - {name: q, in: query, required: false, schema: {type: string, maxLength: 40}}
+        - {name: from, in: query, required: false, schema: {type: string, format: date}}
+        - {name: to, in: query, required: false, schema: {type: string, format: date}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 50, default: 20}}
+        - {name: cursor, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: Page of statement lines
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  nextCursor: {type: [string, 'null']}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, kind, status, amountKobo, deltaKobo, title, at]
+                      properties:
+                        id: {$ref: '#/components/schemas/Id'}
+                        kind: {enum: [OPENING, TRANSFER_OUT, TRANSFER_IN, BILL, SAVINGS_DEPOSIT, SAVINGS_WITHDRAWAL, LOAN_DISBURSEMENT, LOAN_REPAYMENT]}
+                        status: {enum: [POSTED, DECLINED, PENDING, FAILED]}
+                        amountKobo: {type: integer, format: int64, minimum: 1}
+                        deltaKobo: {type: integer, format: int64}
+                        title: {type: string}
+                        detail: {type: [string, 'null']}
+                        reference: {type: [string, 'null']}
+                        at: {type: string, format: date-time}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+  /customer/statement/period:
+    get:
+      operationId: customerStatementPeriod
+      tags: [customer, money]
+      description: A statement for Lagos days from..to inclusive, at most one year. Opening and closing balances from posted lines only, lines oldest first, at most 1,000 (truncated says when more exist). The page prints it or saves it as CSV, always labelled as a simulation and not an official statement.
+      security:
+        - customerSession: []
+      parameters:
+        - {name: from, in: query, required: true, schema: {type: string, format: date}}
+        - {name: to, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        '200': {description: Period statement with from, to, timeZone, displayName, walletReference, openingKobo, closingKobo, truncated, lines and generatedAt}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+  /customer/beneficiaries:
+    get:
+      operationId: listBeneficiaries
+      tags: [customer, money]
+      description: The caller's saved recipients with the recipient's current display name and the full reference they saved.
+      security:
+        - customerSession: []
+      responses:
+        '200': {description: Saved recipients, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {type: object, required: [id, nickname, name, reference], properties: {id: {$ref: '#/components/schemas/Id'}, nickname: {type: string}, name: {type: string}, reference: {type: string}}}}}}}}}
+        '401': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: saveBeneficiary
+      tags: [customer, money]
+      description: Save a wallet reference under a nickname (1–30 characters). 404 for an unknown wallet, 422 SELF_TRANSFER for your own, 429 at 50 saved. Saving one already saved returns 200 with the existing id. A reused key with other details is 409. Moves no money; sending still needs review and confirmation.
+      security:
+        - customerSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+        - {name: Idempotency-Key, in: header, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [reference, nickname], properties: {reference: {type: string, maxLength: 40}, nickname: {type: string, maxLength: 30}}}
+      responses:
+        '200': {description: Already saved or a replay}
+        '201': {description: Saved, content: {application/json: {schema: {type: object, required: [id], properties: {id: {$ref: '#/components/schemas/Id'}}}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /customer/beneficiaries/{id}/remove:
+    post:
+      operationId: removeBeneficiary
+      tags: [customer, money]
+      description: Removes one of your saved recipients. The record is kept with a removal time. 404 for anyone else's or an already removed entry.
+      security:
+        - customerSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      responses:
+        '204': {description: Removed}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /customer/inbox:
+    get:
+      operationId: customerInbox
+      tags: [customer]
+      description: Newest 50 messages (TRANSFER_RECEIVED, BILL_PAID, BILL_FAILED from payments; APPROVED and REJECTED from Verify) with read state, the unread count, and reminders (LOAN_DUE, LOAN_OVERDUE) for unpaid installments due within seven Lagos days. Reminders have no id and go once paid.
+      security:
+        - customerSession: []
+      responses:
+        '200': {description: Inbox with unread, items and reminders}
+        '401': {$ref: '#/components/responses/Error'}
+  /customer/inbox/{id}/read:
+    post:
+      operationId: readInboxMessage
+      tags: [customer]
+      description: Marks one of your messages read, whichever source it came from. Reading a Verify message also clears its dashboard notice. 404 for anyone else's.
+      security:
+        - customerSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      responses:
+        '204': {description: Read}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /customer/inbox/read-all:
+    post:
+      operationId: readAllInbox
+      tags: [customer]
+      security:
+        - customerSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      responses:
+        '200': {description: Number changed, content: {application/json: {schema: {type: object, required: [changed], properties: {changed: {type: integer, minimum: 0}}}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
   /command/enrollment/start:
     post:
       operationId: startStaffEnrollment
@@ -1072,6 +1217,7 @@ paths:
         - staffSession: []
       parameters:
         - {name: before, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: group, in: query, required: false, schema: {enum: [CUSTOMERS, TRANSFERS, BILLS, SAVINGS, LOANS, VERIFICATION]}}
       responses:
         '200': {description: Activity page}
         '401': {$ref: '#/components/responses/Error'}

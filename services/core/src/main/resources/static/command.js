@@ -268,7 +268,8 @@
 
   async function activity(generation) {
     if (!state.permissions.includes('OVERVIEW_READ')) return;
-    const result = await api('GET', '/activity');
+    const group = $('activityGroup').value;
+    const result = await api('GET', '/activity' + (group ? '?group=' + group : ''));
     if (generation !== state.generation || result.status !== 200) return;
     const items = result.data.items;
     $('activityEmpty').hidden = items.length > 0;
@@ -386,6 +387,7 @@
     }));
   }
   $('refresh').addEventListener('click', guarded($('refresh'), load));
+  $('activityGroup').addEventListener('change', () => activity(state.generation));
 
   // ---- start ---------------------------------------------------------------------------------------
 

@@ -185,6 +185,11 @@ class CommandHttpTests extends CustomerHttpTest {
         assertThat(staffGet(C + "/overview?range=year", owner.cookie()).statusCode()).isEqualTo(400);
         var activity = read(staffGet(C + "/activity", owner.cookie())).get("items");
         assertThat(activity.toString()).contains("c_***").doesNotContain("c_cmd_bisi").doesNotContain("Bisi");
+        var verifyOnly = read(staffGet(C + "/activity?group=VERIFICATION", owner.cookie())).get("items");
+        assertThat(verifyOnly.size()).isPositive();
+        verifyOnly.forEach(i -> assertThat(i.get("kind").asString()).startsWith("VERIFY_"));
+        assertThat(read(staffGet(C + "/activity?group=BILLS", owner.cookie())).get("items").size()).isZero();
+        assertThat(staffGet(C + "/activity?group=STOCKS", owner.cookie()).statusCode()).isEqualTo(400);
         assertThat(staffGet(C + "/reviews", owner.cookie()).statusCode()).isEqualTo(403);
         assertThat(auditCount("outcome='DENIED' AND reason='MISSING_PERMISSION' AND permission='VERIFY_REVIEW'"))
                 .isOne();

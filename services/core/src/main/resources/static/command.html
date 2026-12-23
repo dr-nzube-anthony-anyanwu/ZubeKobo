@@ -113,6 +113,13 @@
       <section class="panel lowerPanel" aria-labelledby="activityTitle">
         <h2 id="activityTitle">Activity</h2>
         <p>Newest first. Customer names are masked.</p>
+        <label for="activityGroup" class="small">Show</label>
+        <select id="activityGroup">
+          <option value="">Everything</option><option value="CUSTOMERS">New customers</option>
+          <option value="TRANSFERS">Transfers</option><option value="BILLS">Bills</option>
+          <option value="SAVINGS">Savings</option><option value="LOANS">Loans</option>
+          <option value="VERIFICATION">Verification</option>
+        </select>
         <ol id="activity" class="feed"></ol>
         <p id="activityEmpty" class="empty" hidden>No activity yet.</p>
       </section>

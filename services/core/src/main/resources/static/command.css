@@ -26,3 +26,4 @@
 .steps{padding-left:20px;margin:14px 0 0;color:#526863;font-size:15px}
 #stepUp form{text-align:left}
 @media(max-width:780px){nav .identity{flex-wrap:wrap;justify-content:flex-end;gap:6px}.sim{font-size:11px!important}.review select{flex:1 1 100%}.split{grid-template-columns:1fr;gap:0}.codeList{columns:1}}
+#activityGroup{font:inherit;padding:8px 10px;border-radius:10px;border:1px solid #ccd9d4;margin:6px 0 0;display:block}

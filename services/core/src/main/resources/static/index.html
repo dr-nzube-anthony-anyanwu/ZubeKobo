@@ -55,7 +55,14 @@
 </section>
 
 <section id="dashboard" class="view" hidden>
-<div class="line welcome"><div><h1 id="greeting">Welcome</h1><p>Here’s your wallet at a glance.</p></div></div>
+<div class="line welcome"><div><h1 id="greeting">Welcome</h1><p>Here’s your wallet at a glance.</p></div>
+<button id="inboxButton" aria-expanded="false" aria-controls="inbox">Inbox <span id="inboxCount" class="count" hidden></span></button></div>
+<section class="panel inbox" id="inbox" hidden aria-labelledby="inboxTitle">
+<div class="line"><h3 id="inboxTitle">Inbox</h3><button id="readAll">Mark all as read</button></div>
+<ul id="reminders" class="messages"></ul>
+<ul id="messages" class="messages"></ul>
+<p id="inboxEmpty" class="small">Nothing here yet. Money you receive, bill results and verification decisions appear here.</p>
+</section>
 <div class="columns">
 <section class="wallet" aria-labelledby="balanceLabel">
 <svg aria-hidden="true" viewBox="0 0 300 300"><defs><pattern id="stripe" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V12" stroke="#c5ff9a" stroke-width="3"/></pattern></defs><circle cx="215" cy="156" r="143" fill="url(#stripe)"/><circle cx="208" cy="155" r="105" fill="#0b5147"/><circle cx="215" cy="156" r="87" fill="url(#stripe)"/></svg>
@@ -102,6 +109,8 @@
 <section class="panel" aria-labelledby="sendTitle">
 <h3 id="sendTitle">Send money</h3>
 <form id="sendForm" novalidate>
+<div id="savedPick" hidden><label for="savedRecipient">Saved recipient</label>
+<select id="savedRecipient"><option value="">Choose a saved recipient…</option></select></div>
 <label for="recipient">Recipient wallet reference</label>
 <input id="recipient" maxlength="40" autocomplete="off" spellcheck="false" placeholder="ZK-…" required>
 <label for="amount">Amount in naira</label>
@@ -110,6 +119,16 @@
 <button class="primary" id="reviewSubmit">Review transfer →</button>
 <button type="button" id="retryConfirm" hidden>Retry safely</button>
 </form>
+<details id="recipientsBox"><summary>Saved recipients</summary>
+<ul id="recipientList" class="messages"></ul>
+<form id="recipientForm" novalidate>
+<label for="saveReference">Wallet reference</label>
+<input id="saveReference" maxlength="40" autocomplete="off" spellcheck="false" placeholder="ZK-…">
+<label for="saveNickname">Name to remember them by</label>
+<input id="saveNickname" maxlength="30" autocomplete="off" placeholder="For example, Mum">
+<button id="saveRecipient">Save recipient</button>
+</form>
+</details>
 </section>
 <section class="panel" aria-labelledby="limitsTitle">
 <div class="line"><h3 id="limitsTitle">Your limits</h3><span class="tier" id="tierBadge">—</span></div>
@@ -180,11 +199,22 @@
 </section>
 </div>
 <section class="panel activity" aria-labelledby="activityTitle">
-<div class="line"><h3 id="activityTitle">Activity</h3><button id="printStatement">Print statement</button></div>
+<div class="line"><h3 id="activityTitle">Statement</h3>
+<div class="actions small-actions"><button id="printStatement">Print statement</button><button id="downloadStatement">Download CSV</button></div></div>
+<p class="small">Everything that touched your wallet: transfers, bills, savings and loans. Choose dates to print or download a statement for that period.</p>
+<form id="filterForm" class="filters" novalidate>
+<div><label for="filterGroup">Show</label>
+<select id="filterGroup"><option value="">Everything</option><option value="TRANSFERS">Transfers</option><option value="BILLS">Bills</option><option value="SAVINGS">Savings</option><option value="LOANS">Loans</option></select></div>
+<div><label for="filterText">Search name or amount</label><input id="filterText" maxlength="40" autocomplete="off" placeholder="Name, reference or ₦ amount"></div>
+<div><label for="filterFrom">From</label><input id="filterFrom" type="date"></div>
+<div><label for="filterTo">To</label><input id="filterTo" type="date"></div>
+<div class="filterButtons"><button id="applyFilters">Apply</button><button type="button" id="clearFilters">Clear</button></div>
+</form>
 <div id="entries"></div>
-<p id="empty">No transfers yet. Your ₦100,000.00 opening credit is ready to use.</p>
-<button id="more" hidden>Show older activity</button>
+<p id="empty">Nothing matches yet.</p>
+<button id="more" hidden>Show older items</button>
 </section>
+<section id="printable" class="printable" aria-label="Printable statement"></section>
 </section>
 <p class="notice">Simulation only · No real money moves. All names and amounts are fictional.</p>
 <footer>ZubeKobo &nbsp; / &nbsp; Every kobo accounted for.</footer>

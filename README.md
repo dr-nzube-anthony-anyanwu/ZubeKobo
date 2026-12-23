@@ -72,9 +72,15 @@ java -jar target/postgres/core-0.0.1-SNAPSHOT.jar --spring.profiles.active=local
 
 Open [127.0.0.1:8080](http://127.0.0.1:8080). Choose **Create account** and use a made-up display name, a username of 3–32 letters, numbers or underscores, and a password of at least 15 characters that is not common and does not contain your names. You are signed in to your own wallet with ₦100,000.00. Sign out, then log in again: the same wallet reference and balance return. **Try demo** still opens the Ada and Emeka wallet. See [setup details and recovery](guides/POSTGRES.md#customer-accounts).
 
+### Statement, saved recipients and inbox
+
+**Statement** lists everything that touched your wallet, newest first: the opening credit, transfers, bills, savings and loans. Filter by type, search by name, reference or a naira amount such as 5,000, and pick dates. Transfers and bills open their receipts. Pending, failed and declined items show their status and never change your balance. **Print statement** and **Download CSV** cover the dates you chose, or this month so far, with opening and closing balances. Both say clearly that this is a simulation and not an official bank statement.
+
+Under **Send money**, **Saved recipients** keeps up to 50 wallet references under names you choose. Pick one and you still review and confirm every payment. **Inbox** at the top shows money received, bill results and verification decisions, with a count of unread messages, plus reminders for loan repayments due within seven days. Phase G adds payments V4, verify V4 and command V2, so run the setup script again with the core stopped.
+
 ### Send money between accounts
 
-New accounts start **Unverified** and can receive but not send. Choose **Run simulated check** with sample identity A to reach **Tier 1 · Basic**: up to ₦25,000 per payment and ₦50,000 per Lagos day. Samples B and C show rejections. Create a second account in another browser profile, copy its wallet reference, then **Send money**. Review the recipient's name and amount, confirm and open the receipt. Both accounts see only their own side in **Activity**. Your limits panel shows what you can still send today. If a reply is lost, **Retry safely** reuses the same request key, so a payment never happens twice.
+New accounts start **Unverified** and can receive but not send. Choose **Run simulated check** with sample identity A to reach **Tier 1 · Basic**: up to ₦25,000 per payment and ₦50,000 per Lagos day. Samples B and C show rejections. Create a second account in another browser profile, copy its wallet reference, then **Send money**. Review the recipient's name and amount, confirm and open the receipt. Both accounts see only their own side in their **Statement**. Your limits panel shows what you can still send today. If a reply is lost, **Retry safely** reuses the same request key, so a payment never happens twice.
 
 ### Pay a bill
 
@@ -146,6 +152,7 @@ Run each command from the directory shown. The [installation guide](guides/INSTA
 | Root | `node scripts/core-browser-check.cjs` | [Chrome wallet checks](guides/POSTGRES.md) with the local core running |
 | Root | `node scripts/account-browser-check.cjs` | Chrome account journey at 1440, 768 and 360 px with customers enabled. Creates one fictional account per run |
 | Root | `node scripts/command-browser-check.cjs` | Phase F with customers and Command enabled and a fresh owner granted VERIFY_REVIEW: enrollment from the link in `ENROLL_FILE`, single-use link, password then code, masked overview, staff Tier 3 approval, audit and sign-out. Acts as the authenticator. Use a throwaway database, because the owner can enroll only once |
+| Root | `node scripts/statement-browser-check.cjs` | Phase G: save a recipient, send from the list, the unified statement with filters and search, print layout and CSV download, the recipient's inbox and marking read. Creates two accounts |
 | Root | `node scripts/savings-loans-browser-check.cjs` | Phase E through the real pages: Tier 2 via samples, a savings goal at 20%, a withdrawal, close refused, a ₦30,000 three-month loan, overpayment refused and repayment to zero |
 | Root | `node scripts/bill-browser-check.cjs` | Phase D end to end with the real Go simulator, which the script starts and crashes itself. Needs `ZK_PAY_BIN`, `ZK_PAY_SECRETS` and `ZK_PAY_STATE` and the core with bills enabled |
 | Root | `node scripts/verify-browser-check.cjs` | Chrome phase C journey with a synthetic fake camera: capture, retake and erase, denied-camera fallback, Tier 2 and 3, simulated review, notices and history. Checks that no request carries image data. Creates two accounts. Takes about two minutes because of the review wait |

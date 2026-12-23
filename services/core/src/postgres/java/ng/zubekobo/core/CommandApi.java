@@ -399,11 +399,15 @@ class CommandApi {
     }
 
     @GetMapping(ACTIVITY)
-    Map<String, Object> activity(HttpServletRequest request, @RequestParam(required = false) String before) {
+    Map<String, Object> activity(HttpServletRequest request, @RequestParam(required = false) String before,
+                                 @RequestParam(required = false) String group) {
         CustomerApi.noBody(request);
         var cursor = before(before);
+        if (group != null && !Set.of("CUSTOMERS", "TRANSFERS", "BILLS", "SAVINGS", "LOANS", "VERIFICATION").contains(group)) {
+            throw new CustomerApi.Malformed();
+        }
         String token = gate(request, "OVERVIEW_READ", "COMMAND_ACTIVITY");
-        var items = db.command.query("SELECT * FROM command.activity(?,?,20)", (row, n) -> {
+        var items = db.command.query("SELECT * FROM command.activity(?,?,?,20)", (row, n) -> {
             var item = new LinkedHashMap<String, Object>();
             item.put("at", row.getTimestamp("r_at").toInstant());
             item.put("kind", row.getString("r_kind"));
@@ -412,7 +416,7 @@ class CommandApi {
             item.put("amountKobo", row.wasNull() ? null : amount);
             item.put("detail", row.getString("r_detail"));
             return item;
-        }, SessionStore.digest(token), cursor);
+        }, SessionStore.digest(token), cursor, group);
         var body = new LinkedHashMap<String, Object>();
         body.put("items", items);
         body.put("nextBefore", items.size() == 20 ? items.getLast().get("at") : null);

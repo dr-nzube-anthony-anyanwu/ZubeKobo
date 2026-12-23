@@ -116,6 +116,8 @@
       if (limits.status === 200) paintLimits(limits.data);
       if (verification.status === 200) paintSetup(verification.data);
       await loadActivity(true);
+      await loadInbox();
+      await loadRecipients();
       await loadHistory();
       await loadBills();
       await loadGoals();
@@ -312,6 +314,7 @@
         dismiss.disabled = true;
         try { await call('verification/notices/' + notice.id + '/read', {method: 'POST', csrf: state.csrf}); } catch { /* retry next refresh */ }
         card.remove();
+        await loadInbox();
       });
       card.append(text, dismiss);
       box.append(card);
@@ -802,37 +805,287 @@
     window.print();
     document.body.classList.remove('printing-receipt');
   });
-  $('printStatement').addEventListener('click', () => window.print());
+  // ---- Statement, saved recipients and inbox (phase G) ------------------------------------------
 
+  const lagosDay = new Intl.DateTimeFormat('en-CA', {timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit'});
+  const kindLabels = {OPENING: 'Opening credit', TRANSFER_OUT: 'Transfer', TRANSFER_IN: 'Transfer', BILL: 'Bill payment',
+    SAVINGS_DEPOSIT: 'Savings', SAVINGS_WITHDRAWAL: 'Savings', LOAN_DISBURSEMENT: 'Loan', LOAN_REPAYMENT: 'Loan'};
+  const statusLabels = {POSTED: '', DECLINED: 'Declined · no money moved', PENDING: 'Pending · money on hold',
+    FAILED: 'Failed · money returned'};
+
+  function filters() {
+    const params = new URLSearchParams();
+    if ($('filterGroup').value) params.set('group', $('filterGroup').value);
+    if ($('filterText').value.trim()) params.set('q', $('filterText').value.trim());
+    if ($('filterFrom').value) params.set('from', $('filterFrom').value);
+    if ($('filterTo').value) params.set('to', $('filterTo').value);
+    return params;
+  }
+
+  function signed(item) {
+    if (item.status !== 'POSTED') return money(item.amountKobo);
+    return (item.deltaKobo >= 0 ? '+' : '−') + money(Math.abs(item.deltaKobo));
+  }
+
+  async function openLine(item) {
+    if (item.kind === 'TRANSFER_OUT' || item.kind === 'TRANSFER_IN') {
+      if (item.status !== 'POSTED') { say('That payment was declined. No money moved.'); return; }
+      const r = await call('payments/' + item.id);
+      if (r.status === 200) showReceipt(r.data); else say('That receipt is not available right now.');
+    } else if (item.kind === 'BILL') {
+      const r = await call('bills/' + item.id);
+      if (r.status === 200) showBillReceipt(r.data); else say('That bill is not available right now.');
+    }
+  }
+
+  function lineRow(item) {
+    const clickable = item.kind.startsWith('TRANSFER') || item.kind === 'BILL';
+    const row = document.createElement(clickable ? 'button' : 'div');
+    if (clickable) row.type = 'button';
+    row.className = 'line-item ' + (item.status === 'POSTED' ? (item.deltaKobo >= 0 ? 'in' : 'out') : 'declined');
+    const text = document.createElement('span');
+    const title = document.createElement('strong');
+    title.textContent = item.title;
+    const detail = document.createElement('small');
+    detail.textContent = [kindLabels[item.kind], lagosTime.format(new Date(item.at)), statusLabels[item.status]]
+      .filter(Boolean).join(' · ');
+    text.append(title, detail);
+    const amount = document.createElement('strong');
+    amount.textContent = signed(item);
+    row.append(text, amount);
+    if (clickable) row.addEventListener('click', () => guarded(row, () => openLine(item)));
+    return row;
+  }
+
+  // Only the latest statement request may change the list, so Apply and Clear never mix results.
   async function loadActivity(fresh) {
     const generation = state.generation;
+    const run = state.statementRun = (state.statementRun || 0) + 1;
     if (fresh) { state.cursor = null; $('entries').replaceChildren(); }
-    const result = await call('payments?limit=20' + (state.cursor ? '&cursor=' + encodeURIComponent(state.cursor) : ''));
-    if (generation !== state.generation || result.status !== 200) return;
-    result.data.items.forEach(item => {
-      const row = document.createElement('button');
-      row.type = 'button';
-      row.className = item.state === 'DECLINED' ? 'declined' : item.direction === 'IN' ? 'in' : 'out';
-      const text = document.createElement('span');
-      const title = document.createElement('strong');
-      title.textContent = (item.direction === 'IN' ? 'From ' : 'To ') + item.counterparty;
-      const detail = document.createElement('small');
-      detail.textContent = lagosTime.format(new Date(item.at)) + (item.state === 'DECLINED' ? ' · Declined' : '');
-      text.append(title, detail);
-      const amount = document.createElement('strong');
-      amount.textContent = (item.direction === 'IN' ? '+' : '−') + money(item.amountKobo);
-      row.append(text, amount);
-      row.addEventListener('click', () => {
-        if (item.state === 'POSTED') showReceipt(item);
-        else say((declines[item.reason] || (() => 'That payment was declined.'))());
-      });
-      $('entries').append(row);
-    });
+    const params = filters();
+    params.set('limit', '20');
+    if (state.cursor) params.set('cursor', state.cursor);
+    const result = await call('statement?' + params);
+    if (generation !== state.generation || run !== state.statementRun) return;
+    if (result.status === 400) { say('Check the dates and search, then try again.'); return; }
+    if (result.status !== 200) return;
+    result.data.items.forEach(item => $('entries').append(lineRow(item)));
     state.cursor = result.data.nextCursor;
     $('more').hidden = !state.cursor;
     $('empty').hidden = $('entries').childElementCount > 0;
   }
   $('more').addEventListener('click', () => guarded($('more'), () => loadActivity(false)));
+  $('filterForm').addEventListener('submit', event => {
+    event.preventDefault();
+    guarded($('applyFilters'), () => loadActivity(true));
+  });
+  $('clearFilters').addEventListener('click', () => {
+    $('filterForm').reset();
+    guarded($('clearFilters'), () => loadActivity(true));
+  });
+
+  // The period for print and download: the chosen dates, or this month so far.
+  function period() {
+    const today = lagosDay.format(new Date());
+    return {from: $('filterFrom').value || today.slice(0, 8) + '01', to: $('filterTo').value || today};
+  }
+
+  async function loadPeriod() {
+    const {from, to} = period();
+    const result = await call('statement/period?from=' + from + '&to=' + to);
+    if (result.status === 200) return result.data;
+    say(result.status === 400 ? 'Choose a period of at most one year, with the start before the end.'
+      : 'The statement is not available right now.');
+    return null;
+  }
+
+  function cell(tag, text, className) {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    if (className) el.className = className;
+    return el;
+  }
+
+  function paintPrintable(p) {
+    const box = $('printable');
+    const head = document.createElement('div');
+    head.append(cell('strong', 'ZubeKobo · Simulated account statement', 'receiptBrand'),
+      cell('h2', p.displayName), cell('p', 'Wallet ' + p.walletReference),
+      cell('p', 'Period ' + p.from + ' to ' + p.to + ' (Lagos time) · produced ' + lagosTime.format(new Date(p.generatedAt))),
+      cell('p', 'Opening balance ' + money(p.openingKobo) + ' · Closing balance ' + money(p.closingKobo)));
+    const table = document.createElement('table');
+    const header = document.createElement('tr');
+    ['Date', 'Description', 'Status', 'Money in', 'Money out'].forEach(h => header.append(cell('th', h)));
+    table.append(header);
+    p.lines.forEach(l => {
+      const row = document.createElement('tr');
+      row.append(cell('td', lagosTime.format(new Date(l.at))), cell('td', l.title + (l.detail ? ' · ' + l.detail : '')),
+        cell('td', l.status === 'POSTED' ? 'Completed' : statusLabels[l.status]),
+        cell('td', l.deltaKobo > 0 ? money(l.deltaKobo) : ''), cell('td', l.deltaKobo < 0 ? money(-l.deltaKobo) : ''));
+      table.append(row);
+    });
+    const note = cell('p', (p.truncated ? 'Only the first 1,000 items are shown. Choose a shorter period. ' : '')
+      + 'Simulation only. No real money moved. This is not an official bank statement.', 'small');
+    box.replaceChildren(head, table, note);
+  }
+
+  $('printStatement').addEventListener('click', () => guarded($('printStatement'), async () => {
+    const p = await loadPeriod();
+    if (!p) return;
+    paintPrintable(p);
+    document.body.classList.add('printing-statement');
+    window.print();
+    document.body.classList.remove('printing-statement');
+  }));
+
+  // Spreadsheet-safe: a cell that starts with = + - @ or a control character is prefixed with a quote.
+  function csvCell(value) {
+    let text = value === null || value === undefined ? '' : String(value);
+    if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+
+  $('downloadStatement').addEventListener('click', () => guarded($('downloadStatement'), async () => {
+    const p = await loadPeriod();
+    if (!p) return;
+    const toNaira = kobo => (kobo / 100).toFixed(2);
+    const rows = [['ZubeKobo simulated statement. Not an official bank statement. No real money.'],
+      ['Name', p.displayName], ['Wallet', p.walletReference], ['Period (Lagos)', p.from + ' to ' + p.to],
+      ['Opening balance NGN', toNaira(p.openingKobo)], ['Closing balance NGN', toNaira(p.closingKobo)], [],
+      ['Date and time (Lagos)', 'Type', 'Description', 'Detail', 'Status', 'Amount NGN', 'Change to balance NGN', 'Reference']];
+    p.lines.forEach(l => rows.push([lagosTime.format(new Date(l.at)), kindLabels[l.kind], l.title, l.detail || '',
+      l.status, toNaira(l.amountKobo), toNaira(l.deltaKobo), l.reference || '']));
+    const csv = '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'}));
+    link.download = 'zubekobo-statement-' + p.from + '-to-' + p.to + '.csv';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    say('Statement downloaded.', true);
+  }));
+
+  // Saved recipients
+  async function loadRecipients() {
+    const generation = state.generation;
+    const result = await call('beneficiaries');
+    if (generation !== state.generation || result.status !== 200) return;
+    const items = result.data.items;
+    const select = $('savedRecipient');
+    const first = select.options[0];
+    select.replaceChildren(first);
+    $('recipientList').replaceChildren();
+    items.forEach(r => {
+      const option = document.createElement('option');
+      option.value = r.reference;
+      option.textContent = r.nickname + ' · ' + r.name;
+      select.append(option);
+      const li = document.createElement('li');
+      const text = document.createElement('span');
+      text.append(cell('strong', r.nickname), cell('small', r.name + ' · ZK-…' + r.reference.slice(-4)));
+      const use = cell('button', 'Send');
+      use.type = 'button';
+      use.addEventListener('click', () => { $('recipient').value = r.reference; $('amount').focus(); });
+      const remove = cell('button', 'Remove');
+      remove.type = 'button';
+      remove.addEventListener('click', () => guarded(remove, async () => {
+        const done = await call('beneficiaries/' + r.id + '/remove', {method: 'POST', csrf: state.csrf});
+        if (done.status === 204) say('Removed ' + r.nickname + ' from your saved recipients.', true);
+        await loadRecipients();
+      }));
+      li.append(text, use, remove);
+      $('recipientList').append(li);
+    });
+    $('savedPick').hidden = items.length === 0;
+  }
+  $('savedRecipient').addEventListener('change', () => {
+    if ($('savedRecipient').value) { $('recipient').value = $('savedRecipient').value; $('amount').focus(); }
+  });
+  $('recipientForm').addEventListener('submit', event => {
+    event.preventDefault();
+    guarded($('saveRecipient'), async () => {
+      const reference = $('saveReference').value.trim();
+      const nickname = $('saveNickname').value.trim();
+      if (!reference || !nickname) { say('Enter a wallet reference and a name to remember them by.'); return; }
+      if (state.recipientKey?.reference !== reference || state.recipientKey?.nickname !== nickname) {
+        state.recipientKey = {reference, nickname, key: crypto.randomUUID()};
+      }
+      const result = await call('beneficiaries', {method: 'POST', csrf: state.csrf, key: state.recipientKey.key,
+        body: {reference, nickname}});
+      if (result.status === 201 || result.status === 200) {
+        state.recipientKey = null;
+        $('recipientForm').reset();
+        say(result.status === 201 ? 'Saved ' + nickname + '.' : 'That recipient is already saved.', true);
+        await loadRecipients();
+      } else if (result.status === 404) say('No ZubeKobo wallet has that reference. Check it and try again.');
+      else if (result.data?.code === 'SELF_TRANSFER') say('That is your own wallet.');
+      else if (result.data?.code === 'RATE_LIMITED') say('You can keep up to 50 saved recipients. Remove one first.');
+      else say(explain(result, 'Check the reference and the name (up to 30 characters), then try again.'));
+    });
+  });
+
+  // Inbox
+  const messageText = {
+    TRANSFER_RECEIVED: m => 'You received ' + money(m.amountKobo) + ' · ' + m.detail,
+    BILL_PAID: m => 'Bill paid · ' + money(m.amountKobo) + ' · ' + m.detail,
+    BILL_FAILED: m => 'Bill payment failed · ' + money(m.amountKobo) + ' returned to your wallet · ' + m.detail,
+    APPROVED: m => 'Verification approved · now ' + (tierNames[m.detail.split(' · ')[0]] || m.detail),
+    REJECTED: m => 'Verification not approved · ' + (reasonText[m.detail.split(' · ')[1]] || 'please try another sample'),
+    LOAN_DUE: m => 'Loan repayment of ' + money(m.amountKobo) + ' due soon · ' + m.detail,
+    LOAN_OVERDUE: m => 'Loan repayment of ' + money(m.amountKobo) + ' is overdue · ' + m.detail
+  };
+
+  function messageRow(m) {
+    const li = document.createElement('li');
+    li.className = m.read ? 'read' : 'unread';
+    const text = document.createElement('span');
+    text.append(cell('strong', (messageText[m.kind] || (() => m.kind))(m)), cell('small', lagosTime.format(new Date(m.at))));
+    li.append(text);
+    if (m.id && !m.read) {
+      const mark = cell('button', 'Mark as read');
+      mark.type = 'button';
+      mark.addEventListener('click', () => guarded(mark, async () => {
+        await call('inbox/' + m.id + '/read', {method: 'POST', csrf: state.csrf});
+        await loadInbox();
+        await refreshVerification();
+      }));
+      li.append(mark);
+    }
+    return li;
+  }
+
+  async function loadInbox() {
+    const generation = state.generation;
+    const result = await call('inbox');
+    if (generation !== state.generation || result.status !== 200) return;
+    const box = result.data;
+    $('reminders').replaceChildren(...box.reminders.map(messageRow));
+    $('messages').replaceChildren(...box.items.map(messageRow));
+    $('inboxEmpty').hidden = box.items.length + box.reminders.length > 0;
+    const count = box.unread + box.reminders.length;
+    $('inboxCount').textContent = String(count);
+    $('inboxCount').hidden = count === 0;
+    $('inboxButton').setAttribute('aria-label', 'Inbox, ' + count + ' new');
+    $('readAll').hidden = box.unread === 0;
+  }
+
+  async function refreshVerification() {
+    const v = await call('verification');
+    if (v.status === 200) paintSetup(v.data);
+  }
+
+  $('inboxButton').addEventListener('click', () => {
+    const open = $('inbox').hidden;
+    $('inbox').hidden = !open;
+    $('inboxButton').setAttribute('aria-expanded', String(open));
+    if (open) { $('inboxTitle').tabIndex = -1; $('inboxTitle').focus(); }
+  });
+  $('readAll').addEventListener('click', () => guarded($('readAll'), async () => {
+    await call('inbox/read-all', {method: 'POST', csrf: state.csrf});
+    await loadInbox();
+    await refreshVerification();
+  }));
 
   function paintBalance() {
     $('balance').textContent = state.hidden ? '₦ • • • • • •' : naira.format(state.balance / 100);
@@ -925,6 +1178,9 @@
     try { await call('logout', {method: 'POST', csrf: state.csrf}); } catch { /* signed out locally below */ }
     state.csrf = null; state.balance = null; state.limits = null; state.pending = null;
     $('entries').replaceChildren(); $('fixtures').replaceChildren(); $('retryConfirm').hidden = true;
+    $('messages').replaceChildren(); $('reminders').replaceChildren(); $('recipientList').replaceChildren();
+    $('printable').replaceChildren(); $('filterForm').reset(); $('inbox').hidden = true;
+    $('inboxCount').hidden = true; $('savedPick').hidden = true; state.recipientKey = null;
     show('welcome');
     say('You have signed out. Your wallet is saved for next time.', true);
   }));

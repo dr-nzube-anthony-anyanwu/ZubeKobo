@@ -52,7 +52,8 @@ dialog::backdrop{background:#051d19a8}dialog h2{margin:12px 0;font-size:32px;fon
 dialog button{width:100%;margin-top:12px}dialog small{display:block;margin:16px 0 4px}
 .small{font-size:13px}.receiptBrand{display:block;margin-bottom:14px;color:#176653}
 #receiptReference{display:block;padding:10px;font-size:12px;background:#f1f6f3;border-radius:8px}
-@media print{header,main>*:not(#dashboard),#dashboard>*:not(.activity),.activity>.line button,#more,dialog button{display:none!important}
+@media print{header,main>*:not(#dashboard),#dashboard>*:not(.activity),.activity>.line button,.activity .filters,#more,dialog button{display:none!important}
+body.printing-statement main>#dashboard>*:not(#printable){display:none!important}body.printing-statement #printable{display:block!important}
 dialog[open]{position:static;border:0;box-shadow:none}body.printing-receipt main{display:none}}
 .progress{display:flex;gap:6px;padding:0;margin:14px 0 4px;list-style:none;flex-wrap:wrap}
 .progress li{flex:1;min-width:110px;font-size:13px;padding:8px 10px;border-radius:10px;background:#eef3f0;color:#49645d;text-align:center}
@@ -89,3 +90,24 @@ select:focus-visible{outline:3px solid #368ae7;outline-offset:3px}
 .schedule{padding-left:20px;margin:12px 0;font-size:14px}.schedule li{margin:4px 0}
 .schedule .OVERDUE{color:#8a1f1f;font-weight:700}.schedule .PAID{color:#16513f;text-decoration:line-through}
 #goalForm,#quoteForm,#repayForm{margin-top:12px}
+
+.count{display:inline-block;min-width:22px;padding:1px 7px;margin-left:4px;border-radius:11px;background:#09584a;color:white;font-size:13px}
+.inbox{margin-bottom:24px}.messages{list-style:none;padding:0;margin:10px 0 0}
+.messages li{display:flex;gap:12px;align-items:center;border-top:1px solid #e4ece7;padding:12px 2px}
+.messages li span{flex:1;min-width:0}.messages li small{display:block;color:#49645d}
+.messages li.unread strong{color:#0b453b}.messages li.unread{background:#f4fbf1}.messages li.read strong{font-weight:500}
+.messages button{padding:7px 12px;font-size:14px}
+#recipientsBox{margin-top:18px;border-top:1px solid #e4ece7;padding-top:12px}#recipientsBox summary{cursor:pointer;font-weight:600}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;margin:14px 0 6px}
+.filters label{margin:0}.filters>div{display:grid;gap:4px}.filterButtons{display:flex!important;gap:8px}.filterButtons button{flex:1}
+.filters input{padding:11px 12px!important}
+.small-actions{justify-content:flex-end}.small-actions button{min-width:0;padding:8px 12px;font-size:14px}
+#entries .line-item{display:flex;width:100%;gap:12px;align-items:center;border-top:1px solid #e4ece7;padding:14px 4px}
+#entries div.line-item span{flex:1;min-width:0}#entries div.line-item small{display:block;color:#49645d}
+#entries div.line-item strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+#entries .line-item.in strong:last-child{color:#087458}#entries .line-item.declined strong:last-child{color:#8a5a12;text-decoration:line-through}
+.printable{display:none}.printable table{width:100%;border-collapse:collapse;margin:16px 0;font-size:12px}
+.printable th,.printable td{border-bottom:1px solid #ccd9d4;padding:6px 4px;text-align:left;vertical-align:top}
+.printable td:nth-child(4),.printable td:nth-child(5){text-align:right;white-space:nowrap}
+#inboxButton{white-space:nowrap}
+.filters>div{min-width:0}.filters input,.filters select{min-width:0;width:100%}.filterButtons button{min-width:0}

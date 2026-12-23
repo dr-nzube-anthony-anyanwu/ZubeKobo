@@ -142,6 +142,10 @@ Only the dedicated [NOLOGIN reader](../infra/staff-session-role.sql) receives an
 
 [Command V1](../services/core/src/main/resources/db/command/V1__command_reads.sql) is a new schema owned by `zk_command_owner` with column-level reads on identity, verify, payments and staff audit. Its functions re-check the staff session and permission themselves. `zk_command_staff` may only execute them. The runtime login may switch into `zk_staff_auth` and `zk_command_staff` but inherits neither.
 
+### Phase G · statement, saved recipients and inbox
+
+[Payments V4](../services/core/src/main/resources/db/payments/V4__statement_recipients_inbox.sql) adds `statement_lines`, one internal view of every item that touched a customer's wallet, built from the wallet's own ledger lines (opening, transfer, bill and movement entries). The posted changes therefore always sum to the balance. `statement` pages it with a keyset cursor and filters, and `statement_period` adds opening and closing balances. `beneficiary` holds saved recipients, removed by marking, under advisory lock 7404 per customer. `notification` is filled by triggers on posted transfers (for the recipient) and final bill states, and `inbox` adds computed loan reminders. The grant-only [statement-grants.sql](../infra/statement-grants.sql) lets the payments owner read when opening credits were posted. [Verify V4](../services/core/src/main/resources/db/verify/V4__notice_list.sql) lists notices for the inbox. [Command V2](../services/core/src/main/resources/db/command/V2__activity_filter.sql) replaces `command.activity` with a version that takes a type filter.
+
 ## Planned registered and reporting data
 
 Use [the impact map](P1-Ownership.md#repository-impact-map) for V1–V5 dependencies. Additional owner-scoped tables arrive only with their workstreams.

@@ -1,6 +1,6 @@
 # ZubeKobo build sequence
 
-**23 December 2026 · Simulation only · Phases A–F complete · Next: enroll your Command owner, then the later milestones**
+**23 December 2026 · Simulation only · Phases A–G complete · Next: your local phase G upgrade, then the later milestones**
 
 | Where we are | What that means for you |
 |---|---|
@@ -11,7 +11,8 @@
 | **Also available** | Phase D: pay a simulated electricity bill. The Go simulator runs as a real local service. Pending bills hold your money and count against your daily limit, then settle exactly once or release exactly once, even across a provider crash. |
 | **Also available** | Phase E: savings goals with progress, deposits, withdrawals and close-when-empty, and simulated fee-free loans for Tier 2 and above with a Lagos-dated schedule, one disbursement and oldest-first repayments. |
 | **Also available** | Phase F: private [Command](README.md#open-command) for staff. One-time owner setup, password plus authenticator code, read-only overview in Lagos time, masked activity, Tier 3 review by a person with a fresh code, and an append-only staff audit. |
-| **Building next** | The later milestones: AI insights, Next.js, release checks and the mobile app. |
+| **Also available** | Phase G: one statement for transfers, bills, savings and loans, with filters, search, print and CSV download for any period; saved recipients; and an inbox for money received, bill results, verification decisions and loan reminders. Command activity can be filtered by type. |
+| **Building next** | The later milestones: Next.js (M5), AI insights (M4), passkeys with release checks (M6) and the mobile app (M8). |
 
 **How to follow the plan.** Work now moves in [delivery phases](#delivery-phases). Each phase ends with something you can open and use. P stages describe what customers can do, Command stages describe private staff tools and M milestones cover the supporting technology. A phase groups several of them.
 
@@ -25,6 +26,7 @@
 | D · Payments engine | **Complete** 23 Dec 2026 | Holds settle or release correctly, the Go simulator runs as a service and you can pay a simulated electricity bill. Bill holds count towards daily limits. Rest of M3, then P4. |
 | E · Savings and loans | **Complete** 23 Dec 2026 | Savings goals, then loan application, disbursement and repayment. P3 and P5. |
 | F · Staff and Command | **Complete** 23 Dec 2026 | Separate staff login with MFA and the private owner dashboard, including verification reviews and tier analytics. P1.4 and Command 1–5. Authenticator codes stand in for passkeys until a later security milestone. |
+| G · Everyday banking | **Complete** 23 Dec 2026 | Unified statement with filters and search, period statements to print or download, saved recipients and a notifications inbox. Rest of P2 and most of P6. |
 | Later | Planned | AI insights (M4), Next.js (M5), release checks (M6), optional depth (M7) and the [mobile app](docs/Mobile.md) (M8). |
 
 [Delivery phases](#delivery-phases) · [Customer stages](#customer-stages) · [Command stages](#command-stages) · [Engineering milestones](#engineering-milestones) · [Test evidence](#test-evidence) · [Latest handoff](docs/implementation.md#resume-here)
@@ -38,11 +40,11 @@
 | P1.2 · Registration | Internal transaction and restart verified | One fictional profile, unique simulated account reference, individual NGN wallet and one balanced opening credit. Test duplicate requests, rollback and restart. T13–T14. |
 | P1.3 · Customer access | Complete locally (phase A) | Create account, log in, resume a valid session, log out and return safely. Try demo stays separate. T15 local subset. Hosted TLS, proxy-aware limits and shared keys remain for M6. |
 | P1.4 · Staff access | Complete on throwaway databases (phase F) | Local one-time owner bootstrap, single-use invitation, password plus authenticator code, recovery codes that only allow replacing the authenticator, deny-by-default permissions and revocation on the next request. T17. WebAuthn passkeys remain open. |
-| P2 · Personal banking | Core complete locally (phase B). Beneficiaries and downloadable statements remain | Personal dashboard, beneficiaries, recipient review, transaction authorization, customer transfers, receipts and private statements. T16. |
+| P2 · Personal banking | Complete on throwaway databases (phases B and G) | Personal dashboard, beneficiaries, recipient review, transaction authorization, customer transfers, receipts and private statements. T16. |
 | P3 · Savings | Complete locally (phase E). Schedules and interest deferred | Create goals, deposit, withdraw and follow progress without double spending. T20. |
 | P4 · Bill payments | Electricity complete locally (phase D). Airtime, data and TV later | Confirm a fictional electricity meter and fees, track pending payments and get a simulated receipt. Later add airtime, data and TV. T05 and T21. |
 | P5 · Loans | Complete locally (phase E). Fictional eligibility, no penalties or automatic debit | Apply, review a quote, accept, receive one simulated disbursement and track repayments against a schedule. T22. |
-| P6 · Insights | Planned | Search receipts, see unified statements, notifications and financial analytics. Add evidence-based AI explanations after M4. T23. |
+| P6 · Insights | Statements, search and notifications complete on throwaway databases (phase G). Analytics and AI explanations remain | Search receipts, see unified statements, notifications and financial analytics. Add evidence-based AI explanations after M4. T23. |
 
 ## Command stages
 

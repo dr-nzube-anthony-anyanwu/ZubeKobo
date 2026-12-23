@@ -101,3 +101,14 @@ Commit the first submission intent before calling the provider. A crash immediat
 | Audit tampering | Append-only trigger on update, delete and truncate, including for the owner | CommandHttpTests |
 
 **Accepted for now.** The factor is TOTP, not phishing-resistant WebAuthn. The authenticator key is stored readable by the staff functions, because the server must check codes. Both stay open for the release security milestone. A single owner cannot approve high-impact actions, because none exist yet.
+
+## Phase G · statement, saved recipients and inbox (FR04, P2, P6)
+
+| Threat | Control | Evidence |
+|---|---|---|
+| Statement disagreeing with the balance | Built only from the wallet's own ledger lines; pending, failed and declined items carry a zero change | StatementInboxHttpTests, throwaway upgrade comparison |
+| Reading another customer's history or saved recipients | Every function resolves the customer from the session digest; ids from someone else give 404 | StatementInboxHttpTests |
+| Search used as a pattern attack | Text is length-limited and `%`, `_` and `\` are escaped, so search is literal | StatementInboxHttpTests |
+| Spreadsheet formula injection from names in CSV | Cells starting with = + - @ or a control character are prefixed with a quote; every cell is quoted | statement-browser-check |
+| Forged notifications or recipients | Customers have no table privileges; only owner-defined triggers and functions write | StatementInboxHttpTests |
+| Saved recipient used to skip review | Choosing a saved recipient only fills the reference; review and confirmation are unchanged | statement-browser-check |

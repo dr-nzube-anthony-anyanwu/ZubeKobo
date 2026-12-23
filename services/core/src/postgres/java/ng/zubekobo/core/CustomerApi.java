@@ -73,6 +73,10 @@ class CustomerApi {
     private static final String SAVINGS = BASE + "/savings";
     private static final String LOAN_QUOTES = BASE + "/loan-quotes";
     private static final String LOANS = BASE + "/loans";
+    private static final String STATEMENT = BASE + "/statement";
+    private static final String PERIOD = STATEMENT + "/period";
+    private static final String RECIPIENTS = BASE + "/beneficiaries";
+    private static final String INBOX = BASE + "/inbox";
     private static final String[] PAGES = {"/", "/index.html", "/account.css", "/account.js"};
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
     private static final JsonMapper JSON = JsonMapper.builder()
@@ -107,6 +111,7 @@ class CustomerApi {
     private final CustomerSignup signup;
     private final VerifyService verify;
     private final RegisteredTransfers transfers;
+    private final CustomerRecords records;
     private final org.springframework.beans.factory.ObjectProvider<BillService> bills;
     private final SavingsLoans money;
     private final SecretKeySpec csrfKey;
@@ -135,6 +140,7 @@ class CustomerApi {
         signup = new CustomerSignup(db.sql, db.transactions, key);
         verify = new VerifyService(db);
         transfers = new RegisteredTransfers(db);
+        records = new CustomerRecords(db);
         csrfKey = new SecretKeySpec(key, "HmacSHA256");
     }
 
@@ -152,10 +158,12 @@ class CustomerApi {
                         .requestMatchers(HttpMethod.POST, PREAUTH, REGISTER, LOGIN, LOGOUT, ACTIVITY, APPLICATIONS,
                                 INTENTS, INTENTS + "/*/confirm", VERIFICATION + "/notices/*/read", BILL_INTENTS,
                                 BILL_INTENTS + "/*/confirm", SAVINGS, SAVINGS + "/*/deposits", SAVINGS + "/*/withdrawals",
-                                SAVINGS + "/*/close", LOAN_QUOTES, LOAN_QUOTES + "/*/accept", LOANS + "/*/repayments")
+                                SAVINGS + "/*/close", LOAN_QUOTES, LOAN_QUOTES + "/*/accept", LOANS + "/*/repayments",
+                                RECIPIENTS, RECIPIENTS + "/*/remove", INBOX + "/*/read", INBOX + "/read-all")
                                 .permitAll()
                         .requestMatchers(HttpMethod.GET, ME, LIMITS, VERIFICATION, HISTORY, PAYMENTS, PAYMENTS + "/*",
-                                BILLERS, BILLS, BILLS + "/*", SAVINGS, SAVINGS + "/*/history", LOANS).permitAll()
+                                BILLERS, BILLS, BILLS + "/*", SAVINGS, SAVINGS + "/*/history", LOANS, STATEMENT, PERIOD,
+                                RECIPIENTS, INBOX).permitAll()
                         .anyRequest().denyAll())
                 .build();
     }
@@ -190,9 +198,10 @@ class CustomerApi {
             var origins = Collections.list(request.getHeaders("Origin"));
             if (origins.size() != 1 || !origin.equals(origins.getFirst())) throw new Forbidden();
         }
-        // Only the payment history accepts query parameters.
-        if (request.getQueryString() != null && !(PAYMENTS.equals(request.getRequestURI())
-                && "GET".equals(request.getMethod()))) throw new Malformed();
+        // Only the payment history and the statements accept query parameters.
+        String path = request.getRequestURI();
+        if (request.getQueryString() != null && !("GET".equals(request.getMethod())
+                && (PAYMENTS.equals(path) || STATEMENT.equals(path) || PERIOD.equals(path)))) throw new Malformed();
     }
 
     static UUID uuid(String text) {
@@ -608,6 +617,91 @@ class CustomerApi {
         var data = body(request, Set.of("amountKobo"));
         var result = money.repay(token, uuid(id), key(request), kobo(data, "amountKobo"));
         return ResponseEntity.status(result.replay() ? 200 : 201).body(Map.of("movementId", result.id()));
+    }
+
+    // ---- statement, saved recipients and inbox (phase G) -------------------------------------------
+
+    private static java.util.Map<String, String> query(HttpServletRequest request, Set<String> allowed) {
+        var values = new java.util.HashMap<String, String>();
+        request.getParameterMap().forEach((name, given) -> {
+            if (given.length != 1 || !allowed.contains(name)) throw new Malformed();
+            values.put(name, given[0]);
+        });
+        return values;
+    }
+
+    private static java.time.LocalDate day(String text) {
+        if (text == null) return null;
+        try {
+            return java.time.LocalDate.parse(text);
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new Malformed();
+        }
+    }
+
+    @GetMapping(STATEMENT)
+    CustomerRecords.Page statement(HttpServletRequest request) {
+        noBody(request);
+        String token = signedIn(token(request));
+        var q = query(request, Set.of("cursor", "limit", "group", "from", "to", "q"));
+        String limit = q.get("limit");
+        if (limit != null && !limit.matches("[1-9]|[1-4][0-9]|50")) throw new Malformed();
+        String group = q.get("group");
+        if (group != null && !Set.of("TRANSFERS", "BILLS", "SAVINGS", "LOANS").contains(group)) throw new Malformed();
+        return records.statement(token, q.get("cursor"), group, day(q.get("from")), day(q.get("to")), q.get("q"),
+                limit == null ? 20 : Integer.parseInt(limit));
+    }
+
+    @GetMapping(PERIOD)
+    CustomerRecords.Period period(HttpServletRequest request) {
+        noBody(request);
+        String token = signedIn(token(request));
+        var q = query(request, Set.of("from", "to"));
+        var from = day(q.get("from"));
+        var to = day(q.get("to"));
+        if (from == null || to == null) throw new Malformed();
+        return records.period(token, from, to);
+    }
+
+    @GetMapping(RECIPIENTS)
+    Map<String, Object> recipients(HttpServletRequest request) {
+        noBody(request);
+        return Map.of("items", records.recipients(signedIn(token(request))));
+    }
+
+    @PostMapping(RECIPIENTS)
+    ResponseEntity<Map<String, Object>> saveRecipient(HttpServletRequest request) {
+        var data = body(request, Set.of("reference", "nickname"));
+        String token = authorizedWrite(request);
+        var saved = records.save(token, key(request), text(data, "reference"), text(data, "nickname"));
+        return ResponseEntity.status(saved.replay() ? 200 : 201).body(Map.of("id", saved.id()));
+    }
+
+    @PostMapping(RECIPIENTS + "/{id}/remove")
+    ResponseEntity<Void> removeRecipient(@PathVariable String id, HttpServletRequest request) {
+        noBody(request);
+        records.remove(authorizedWrite(request), uuid(id));
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping(INBOX)
+    CustomerRecords.Inbox inbox(HttpServletRequest request) {
+        noBody(request);
+        return records.inbox(signedIn(token(request)));
+    }
+
+    @PostMapping(INBOX + "/{id}/read")
+    ResponseEntity<Void> readMessage(@PathVariable String id, HttpServletRequest request) {
+        noBody(request);
+        if ("read-all".equals(id)) throw new Malformed();
+        records.read(authorizedWrite(request), uuid(id));
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping(INBOX + "/read-all")
+    Map<String, Object> readAll(HttpServletRequest request) {
+        noBody(request);
+        return Map.of("changed", records.readAll(authorizedWrite(request)));
     }
 
     // ---- errors --------------------------------------------------------------------------------

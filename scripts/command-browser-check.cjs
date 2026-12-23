@@ -105,6 +105,13 @@ async function run() {
     for (const part of ['Registered customers', 'Active customers', 'Posted transfers', 'Unresolved bill payments',
       'Waiting for Tier 3 review', 'Ledger check', 'Balanced']) assert.ok(cards.includes(part), part);
     assert.ok(!cards.includes('Kemi') && !(await page.textContent('#activity')).includes('kemi_' + tag), 'customers masked');
+    await page.selectOption('#activityGroup', 'VERIFICATION');
+    await page.waitForFunction(() => {
+      const t = document.getElementById('activity').textContent;
+      return t.includes('Verification') && !t.includes('Joined ZubeKobo');
+    });
+    await page.selectOption('#activityGroup', '');
+    await page.waitForFunction(() => document.getElementById('activity').textContent.includes('Joined ZubeKobo'));
     await page.click('[data-range="today"]');
     await page.waitForFunction(() => document.getElementById('asOf').textContent.includes('Today, Lagos time'));
     await page.screenshot({path: 'build/command-overview-1440.png', fullPage: true});
