@@ -123,3 +123,12 @@ Commit the first submission intent before calling the provider. A crash immediat
 | The client decides money or shows invented figures | The pages only display Java replies; the dashboard figures are checked against the API in Chrome. Homepage numbers are a labelled example kept in `sample.ts`, never mixed with session data | web-browser-check |
 | Staff routes exposed to customers | Command is not linked from the new pages and keeps its own chains | Homepage link audit in web-browser-check |
 | Supply chain of npm packages | Exact versions and a committed lockfile, `npm ci`, `npm audit` reported 0 vulnerabilities at install, build-time only (nothing from npm runs on the server) | web/package-lock.json |
+
+## M5 slice 2 · Send money in the new pages (T01, T08)
+
+| Threat | Control | Evidence |
+|---|---|---|
+| A lost reply leads to paying twice | One Idempotency-Key per confirmation, kept until a definite answer; Retry safely resends the same key and Java replays the original decision | send-browser-check drops the reply after Java posts: same key twice, one payment |
+| The page decides or invents an outcome | The receipt is Java's reply; no answer shows "We're checking the payment", never success or failure | send-browser-check |
+| Paying the wrong person | Review shows the recipient's name from Java and a masked reference before Confirm; saved recipients only fill the reference | send-browser-check |
+| Reading someone else's receipt | `/payments/{id}` answers only the sender or recipient; the page shows not found otherwise | send-browser-check |

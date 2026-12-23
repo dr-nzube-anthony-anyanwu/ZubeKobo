@@ -12,6 +12,13 @@ export type Loans = Schemas["Loans"];
 export type Loan = Schemas["Loan"];
 export type Inbox = Schemas["Inbox"];
 export type Problem = Schemas["Problem"];
+export type TransferReview = Schemas["TransferReview"];
+export type Receipt = Schemas["RegisteredReceipt"];
+export type Recipients =
+  paths["/customer/beneficiaries"]["get"]["responses"]["200"]["content"]["application/json"];
+export type Recipient = Recipients["items"][number];
+export type Payments =
+  paths["/customer/payments"]["get"]["responses"]["200"]["content"]["application/json"];
 export type Statement =
   paths["/customer/statement"]["get"]["responses"]["200"]["content"]["application/json"];
 export type StatementLine = Statement["items"][number];

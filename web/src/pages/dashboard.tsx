@@ -1,13 +1,13 @@
-import Head from "next/head";
-import { useRouter } from "next/router";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AppShell, destinations } from "@/components/AppShell";
+import Link from "next/link";
+import { useCallback, useState } from "react";
+import { AppShell, DestinationLink, visibleDestinations } from "@/components/AppShell";
 import { Weave } from "@/components/Brand";
-import { Button, PlainLinkButton } from "@/components/Button";
+import { PlainLinkButton } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { Status } from "@/components/Status";
-import { call, type Goals, type Inbox, type Limits, type Loans, type Me, type Statement, type StatementLine } from "@/lib/api";
+import { call, type Goals, type Limits, type Loans, type Me, type Statement, type StatementLine } from "@/lib/api";
 import { formatDate, formatDateTime, formatDelta, formatKobo } from "@/lib/money";
+import { useSession } from "@/lib/useSession";
 import { useStatus } from "@/lib/useStatus";
 
 const tierNames: Record<Limits["tier"], string> = {
@@ -28,118 +28,31 @@ type Data = {
   goals: Goals["goals"] | null;
   loans: Loans | null;
   lines: StatementLine[] | null;
-  inbox: Inbox | null;
-  bills: boolean;
 };
 
-type Phase = "loading" | "ready" | "offline";
-
 export default function Dashboard() {
-  const router = useRouter();
   const status = useStatus();
-  const [phase, setPhase] = useState<Phase>("loading");
-  const [me, setMe] = useState<Me | null>(null);
-  const [data, setData] = useState<Data>({ limits: null, goals: null, loans: null, lines: null, inbox: null, bills: false });
+  const [data, setData] = useState<Data>({ limits: null, goals: null, loans: null, lines: null });
   const [hidden, setHidden] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const csrf = useRef<string | null>(null);
-  const lastActivity = useRef(0);
-  // A newer load or a sign-out makes older replies stale, so they never overwrite newer state.
-  const generation = useRef(0);
 
-  const ended = useCallback(() => {
-    csrf.current = null;
-    router.replace("/login?notice=ended");
-  }, [router]);
-
-  const load = useCallback(async () => {
-    const mine = ++generation.current;
-    try {
-      const self = await call<Me>("me");
-      if (mine !== generation.current) return;
-      if (self.status === 401) {
-        // Signed in a moment ago on this page: say the session ended. Otherwise just ask to sign in.
-        if (csrf.current) ended();
-        else router.replace("/login");
-        return;
-      }
-      if (self.status !== 200 || !self.data) {
-        setPhase("offline");
-        return;
-      }
-      csrf.current = self.data.csrfToken;
-      setMe(self.data);
-      setPhase("ready");
-      const [limits, savings, loans, statement, inbox, billers] = await Promise.all([
-        call<Limits>("limits"),
-        call<Goals>("savings"),
-        call<Loans>("loans"),
-        call<Statement>("statement?limit=5"),
-        call<Inbox>("inbox"),
-        call<unknown>("billers"),
-      ]);
-      if (mine !== generation.current) return;
-      if ([limits, savings, loans, statement, inbox].some((r) => r.status === 401)) {
-        ended();
-        return;
-      }
-      setData({
-        limits: limits.status === 200 ? limits.data : null,
-        goals: savings.status === 200 && savings.data ? savings.data.goals.filter((g) => g.status === "OPEN") : null,
-        loans: loans.status === 200 ? loans.data : null,
-        lines: statement.status === 200 && statement.data ? statement.data.items : null,
-        inbox: inbox.status === 200 ? inbox.data : null,
-        bills: billers.status === 200,
-      });
-    } catch {
-      if (mine === generation.current) setPhase("offline");
-    }
-  }, [router, ended]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  // Only real interaction keeps a login alive, at most once every five minutes (as the current pages).
-  useEffect(() => {
-    async function activity(event: Event) {
-      if (event.target instanceof Element && event.target.closest("[data-signout]")) return;
-      if (!csrf.current || Date.now() - lastActivity.current < 300_000) return;
-      lastActivity.current = Date.now();
-      const mine = generation.current;
-      try {
-        const result = await call("activity", { method: "POST", csrf: csrf.current });
-        if (mine !== generation.current) return;
-        if (result.status === 401 || result.status === 403) ended();
-      } catch {
-        /* offline: try again on the next interaction */
-      }
-    }
-    function visible() {
-      if (!document.hidden) load();
-    }
-    document.addEventListener("click", activity, { passive: true });
-    document.addEventListener("keydown", activity, { passive: true });
-    document.addEventListener("visibilitychange", visible);
-    return () => {
-      document.removeEventListener("click", activity);
-      document.removeEventListener("keydown", activity);
-      document.removeEventListener("visibilitychange", visible);
-    };
-  }, [load, ended]);
-
-  async function signOut() {
-    if (busy) return;
-    setBusy(true);
-    generation.current++;
-    try {
-      await call("logout", { method: "POST", csrf: csrf.current });
-    } catch {
-      /* signed out locally below */
-    }
-    csrf.current = null;
-    router.replace("/login?notice=signedout");
-  }
+  // Everything on this screen is a Java reply, re-read whenever /me is (load, return to the tab).
+  const loadCards = useCallback(async (_me: Me, isCurrent: () => boolean) => {
+    const [limits, savings, loans, statement] = await Promise.all([
+      call<Limits>("limits"),
+      call<Goals>("savings"),
+      call<Loans>("loans"),
+      call<Statement>("statement?limit=5"),
+    ]);
+    if (!isCurrent()) return;
+    setData({
+      limits: limits.status === 200 ? limits.data : null,
+      goals: savings.status === 200 && savings.data ? savings.data.goals.filter((g) => g.status === "OPEN") : null,
+      loans: loans.status === 200 ? loans.data : null,
+      lines: statement.status === 200 && statement.data ? statement.data.items : null,
+    });
+  }, []);
+  const session = useSession(loadCards);
+  const me = session.me;
 
   async function copyReference() {
     if (!me) return;
@@ -151,50 +64,11 @@ export default function Dashboard() {
     }
   }
 
-  const unread = data.inbox ? data.inbox.unread + data.inbox.reminders.length : 0;
   const held = me ? me.wallet.postedKobo - me.wallet.availableKobo : 0;
 
   return (
-    <>
-      <Head>
-        <title>{me ? "Home · ZubeKobo" : "Your wallet · ZubeKobo"}</title>
-      </Head>
-      <AppShell
-        bills={data.bills}
-        top={
-          me ? (
-            <>
-              <a
-                href="/#inbox"
-                className="relative inline-flex size-11 items-center justify-center rounded-full border border-line bg-card"
-                aria-label={unread ? `Inbox, ${unread} new` : "Inbox"}
-              >
-                <Icon name="bell" />
-                {unread ? (
-                  <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-on-accent" aria-hidden="true">
-                    {unread}
-                  </span>
-                ) : null}
-              </a>
-              <Button variant="outline" size="sm" onClick={signOut} disabled={busy} data-signout>
-                <Icon name="logout" /> Sign out
-              </Button>
-            </>
-          ) : null
-        }
-      >
-        <main id="main" className="mx-auto grid w-full max-w-[1080px] gap-6 px-[5%] py-8 lg:px-10">
-          {phase === "loading" ? <Loading /> : null}
-          {phase === "offline" ? (
-            <section className="rounded-[var(--radius-panel)] border border-line bg-card p-8 text-center">
-              <h1 className="m-0 text-3xl">We can’t reach ZubeKobo</h1>
-              <p className="mx-auto mt-3 max-w-[42ch] text-muted">Check that the local server is running, then try again. Your wallet is safe.</p>
-              <Button className="mt-4" onClick={() => { setPhase("loading"); load(); }}>
-                Try again
-              </Button>
-            </section>
-          ) : null}
-          {phase === "ready" && me ? (
+    <AppShell session={session} current="home" title="Home">
+      {me ? (
             <>
               <div className="animate-rise">
                 <h1 className="m-0 text-[clamp(30px,4vw,42px)] font-extrabold" data-testid="greeting">
@@ -246,16 +120,16 @@ export default function Dashboard() {
                     What would you like to do?
                   </h2>
                   <ul className="m-0 mt-4 grid list-none grid-cols-2 gap-3 p-0">
-                    {destinations
-                      .filter((d) => d.href !== "/#statement" && (data.bills || d.href !== "/#bills"))
+                    {visibleDestinations(session.bills)
+                      .filter((d) => d.key !== "home" && d.key !== "statement")
                       .map((d) => (
-                        <li key={d.href}>
-                          <a href={d.href} className="flex min-h-[88px] flex-col justify-between gap-2 rounded-2xl bg-soft p-4 font-semibold text-ink transition hover:-translate-y-0.5 hover:shadow-[0_8px_22px_#001e1b1f]">
+                        <li key={d.key}>
+                          <DestinationLink d={d} className="flex min-h-[88px] flex-col justify-between gap-2 rounded-2xl bg-soft p-4 font-semibold text-ink transition hover:-translate-y-0.5 hover:shadow-[0_8px_22px_#001e1b1f]">
                             <span className="grid size-10 place-items-center rounded-xl bg-card text-emerald">
                               <Icon name={d.icon} />
                             </span>
                             {d.label}
-                          </a>
+                          </DestinationLink>
                         </li>
                       ))}
                   </ul>
@@ -272,10 +146,8 @@ export default function Dashboard() {
                 <ActivityCard lines={data.lines} hidden={hidden} />
               </div>
             </>
-          ) : null}
-        </main>
-      </AppShell>
-    </>
+      ) : null}
+    </AppShell>
   );
 }
 
@@ -412,7 +284,15 @@ function ActivityCard({ lines, hidden }: { lines: StatementLine[] | null; hidden
           {lines.map((l) => (
             <li key={l.id} className="flex items-center justify-between gap-3 border-t border-line py-3 first:border-t-0 first:pt-0">
               <div className="min-w-0">
-                <p className="m-0 truncate font-semibold">{l.title}</p>
+                <p className="m-0 truncate font-semibold">
+                  {l.kind === "TRANSFER_OUT" || l.kind === "TRANSFER_IN" ? (
+                    <Link href={`/receipt?id=${l.id}`} className="underline-offset-4 hover:underline" aria-label={`${l.title}, view receipt`}>
+                      {l.title}
+                    </Link>
+                  ) : (
+                    l.title
+                  )}
+                </p>
                 <p className="m-0 text-sm text-muted">
                   {formatDateTime(l.at)}
                   {statusWords[l.status] ? <> · <span className="font-semibold text-warning">{statusWords[l.status]}</span></> : null}
@@ -426,18 +306,5 @@ function ActivityCard({ lines, hidden }: { lines: StatementLine[] | null; hidden
         </ul>
       )}
     </Card>
-  );
-}
-
-function Loading() {
-  return (
-    <div className="grid gap-6" role="status" aria-label="Loading your wallet">
-      <div className="h-10 w-64 animate-shimmer rounded-xl bg-soft" />
-      <div className="grid gap-6 lg:grid-cols-[1.25fr_1fr]">
-        <div className="h-56 animate-shimmer rounded-[var(--radius-panel)] bg-soft" />
-        <div className="h-56 animate-shimmer rounded-[var(--radius-panel)] bg-soft" />
-      </div>
-      <span className="sr-only">Loading your wallet…</span>
-    </div>
   );
 }

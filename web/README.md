@@ -1,6 +1,6 @@
 # ZubeKobo web (M5)
 
-The new customer pages, built with Next.js 16 (Pages Router), React 19, TypeScript and Tailwind CSS 4, in the ZubeKobo brand (see [ZubeKobo-Brand](../ZubeKobo-Brand/ZubeKobo-Brand.md)). This first slice has the homepage, sign-up, sign-in and the dashboard. The other screens still live in the current pages at `/` until each replacement passes its checks.
+The new customer pages, built with Next.js 16 (Pages Router), React 19, TypeScript and Tailwind CSS 4, in the ZubeKobo brand (see [ZubeKobo-Brand](../ZubeKobo-Brand/ZubeKobo-Brand.md)). Slices 1 and 2 have the homepage, sign-up, sign-in, the dashboard, send money and receipts. The other screens still live in the current pages at `/` until each replacement passes its checks.
 
 ## How it runs
 
@@ -19,18 +19,19 @@ The new customer pages, built with Next.js 16 (Pages Router), React 19, TypeScri
 | Command | What it does |
 |---|---|
 | `npm ci` | Install the exact pinned versions from package-lock.json (first time, or after a pull) |
-| `npm run check` | Regenerate API types, type-check and build, then check the export. Restart the core afterwards |
+| `npm run check` | Regenerate API types, run the unit tests, type-check and build, then check the export. Java reads web/out directly, so a refresh shows the new build |
+| `npm test` | Unit tests for money parsing and formatting (Node's built-in runner) |
 | `npm run typecheck` | Type-check only (after one build) |
 
-Then, from the repository root with the core running: `node scripts/web-browser-check.cjs` (creates one fictional account; screenshots in build/screens/m5).
+Then, from the repository root with the core running: `node scripts/web-browser-check.cjs` (one fictional account) and `node scripts/send-browser-check.cjs` (two). Sign-up allows five per hour, so restart the core between batches. Screenshots in build/screens/m5.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `src/pages` | `index` (homepage), `signup`, `login`, `dashboard`, `404` |
-| `src/components` | Brand mark and weave, buttons, fields, status message, header, footer, app shell, sample wallet, payday story |
-| `src/lib` | API client and error wording, money and Lagos date formatting, sign-in helpers, the homepage example |
+| `src/pages` | `index` (homepage), `signup`, `login`, `dashboard`, `send`, `receipt`, `404` |
+| `src/components` | Brand mark and weave, buttons, fields, status message, header, footer, app shell, receipt, sample wallet, payday story |
+| `src/lib` | API client and error wording, the session hook, money parsing and Lagos formatting (with tests), sign-in helpers, the homepage example |
 | `src/styles/globals.css` | Brand and semantic tokens (light, with dark prepared), Tailwind theme, reduced motion |
 | `public/brand` | SVG assets from ZubeKobo-Brand |
 

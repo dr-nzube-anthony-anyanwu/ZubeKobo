@@ -34,3 +34,22 @@ export function formatDate(iso: string): string {
 export function formatDateTime(iso: string): string {
   return lagosDateTime.format(new Date(iso));
 }
+
+const lagosTime = new Intl.DateTimeFormat("en-NG", { timeZone: "Africa/Lagos", timeStyle: "short" });
+
+export function formatTime(iso: string): string {
+  return lagosTime.format(new Date(iso));
+}
+
+/**
+ * Naira text to integer kobo without floating point, exactly as the current pages do:
+ * "20,000.5" → 2000050. Null for anything else (zero, negatives, three decimals, letters).
+ * Java validates the amount again; this only catches typing mistakes early.
+ */
+export function toKobo(text: string): number | null {
+  const clean = text.replace(/[,\s₦]/g, "");
+  const match = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(clean);
+  if (!match) return null;
+  const kobo = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  return Number.isSafeInteger(kobo) && kobo > 0 ? kobo : null;
+}

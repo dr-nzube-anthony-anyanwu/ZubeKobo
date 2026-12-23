@@ -138,3 +138,13 @@ progress.goal::-moz-progress-bar { background: #78ac11; border-radius: 99px; }
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Printing a receipt shows only the receipt card, always with its simulation line. */
+@media print {
+  body { background: #fff; }
+  .no-print { display: none !important; }
+  body * { visibility: hidden; }
+  .print-receipt, .print-receipt * { visibility: visible; }
+  .print-receipt { position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none; box-shadow: none; }
+  .print-receipt header { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

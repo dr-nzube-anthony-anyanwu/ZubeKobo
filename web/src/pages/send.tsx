@@ -1,0 +1,382 @@
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { AppShell } from "@/components/AppShell";
+import { Button, LinkButton, PlainLinkButton } from "@/components/Button";
+import { Field } from "@/components/Field";
+import { Icon } from "@/components/Icon";
+import { Receipt, declineText } from "@/components/Receipt";
+import { Status } from "@/components/Status";
+import {
+  call,
+  explain,
+  type Limits,
+  type Me,
+  type Payments,
+  type Problem,
+  type Receipt as ReceiptData,
+  type Recipient,
+  type Recipients,
+  type TransferReview,
+} from "@/lib/api";
+import { formatDateTime, formatKobo, formatTime, toKobo } from "@/lib/money";
+import { useSession } from "@/lib/useSession";
+import { useStatus } from "@/lib/useStatus";
+
+type Step = { kind: "form" } | { kind: "review"; review: TransferReview } | { kind: "uncertain"; review: TransferReview } | { kind: "result"; receipt: ReceiptData };
+
+const REFERENCE = /^ZK-[0-9A-F]{32}$/;
+
+export default function Send() {
+  const status = useStatus();
+  const [step, setStep] = useState<Step>({ kind: "form" });
+  const [reference, setReference] = useState("");
+  const [amount, setAmount] = useState("");
+  const [limits, setLimits] = useState<Limits | null>(null);
+  const [recipients, setRecipients] = useState<Recipient[]>([]);
+  const [recent, setRecent] = useState<Payments["items"] | null>(null);
+  const [busy, setBusy] = useState(false);
+  // One key per confirmation. A lost reply is retried with the same key, so it cannot pay twice.
+  const pending = useRef<{ intent: string; key: string } | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  const loadSide = useCallback(async (_me: Me, isCurrent: () => boolean) => {
+    const [l, r, p] = await Promise.all([call<Limits>("limits"), call<Recipients>("beneficiaries"), call<Payments>("payments?limit=5")]);
+    if (!isCurrent()) return;
+    setLimits(l.status === 200 ? l.data : null);
+    setRecipients(r.status === 200 && r.data ? r.data.items : []);
+    setRecent(p.status === 200 && p.data ? p.data.items : null);
+  }, []);
+  const session = useSession(loadSide);
+
+  // Each new step moves focus to its heading, so keyboard and screen-reader users follow along.
+  useEffect(() => {
+    if (step.kind === "result") document.getElementById("receipt-title")?.focus();
+    else if (step.kind !== "form") heading.current?.focus();
+  }, [step]);
+
+  const kobo = toKobo(amount);
+  const unverified = limits?.tier === "UNVERIFIED";
+
+  async function review(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const recipientReference = reference.trim().toUpperCase();
+    if (!REFERENCE.test(recipientReference)) {
+      status.say("Enter the full wallet reference, for example ZK- followed by 32 letters and numbers.");
+      return;
+    }
+    if (!kobo) {
+      status.say("Enter an amount in naira, with up to two decimal places.");
+      return;
+    }
+    setBusy(true);
+    try {
+      let result;
+      try {
+        result = await call<TransferReview>("transfer-intents", {
+          method: "POST",
+          csrf: session.csrf.current,
+          body: { recipientReference, amountKobo: kobo },
+        });
+      } catch {
+        result = null;
+      }
+      if (result?.status === 401) return session.ended();
+      if (!result || result.status !== 201 || !result.data) {
+        const code = (result?.data as Partial<Problem> | null)?.code;
+        if (result?.status === 404) status.say("No ZubeKobo wallet has that reference. Check it and try again.");
+        else if (code === "SELF_TRANSFER") status.say("That is your own wallet. Enter someone else’s reference.");
+        else status.say(explain(result, "We could not prepare that transfer. Please try again."));
+        return;
+      }
+      status.say("");
+      pending.current = null;
+      setStep({ kind: "review", review: result.data });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirm(current: TransferReview) {
+    if (busy) return;
+    if (!pending.current || pending.current.intent !== current.intentId) {
+      pending.current = { intent: current.intentId, key: crypto.randomUUID() };
+    }
+    const { intent, key } = pending.current;
+    setBusy(true);
+    try {
+      let result;
+      try {
+        result = await call<ReceiptData | Problem>(`transfer-intents/${intent}/confirm`, { method: "POST", csrf: session.csrf.current, key });
+      } catch {
+        result = null;
+      }
+      if (!result || result.status >= 500) {
+        // No answer: keep the same key. Never assume success or failure.
+        setStep({ kind: "uncertain", review: current });
+        return;
+      }
+      if (result.status === 401) return session.ended();
+      pending.current = null;
+      const data = result.data as (ReceiptData & Partial<Problem>) | null;
+      if ((result.status === 201 || result.status === 200 || result.status === 422) && data?.state) {
+        if (data.state === "POSTED") {
+          setReference("");
+          setAmount("");
+        }
+        setStep({ kind: "result", receipt: data });
+      } else if (data?.code === "INTENT_EXPIRED") {
+        setStep({ kind: "form" });
+        status.say("That review expired. Please review the transfer again. Your details are still filled in.");
+      } else {
+        setStep({ kind: "form" });
+        status.say(explain(result, "That payment could not be completed."));
+      }
+      await session.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function backToForm(message = "") {
+    pending.current = null;
+    setStep({ kind: "form" });
+    status.say(message, "info");
+    requestAnimationFrame(() => document.getElementById("send-amount")?.focus());
+  }
+
+  return (
+    <AppShell session={session} current="send" title="Send money">
+      <div className="animate-rise">
+        <h1 className="m-0 text-[clamp(30px,4vw,42px)] font-extrabold">Send money</h1>
+        <p className="m-0 mt-2 text-lg text-muted">
+          {session.me ? (
+            <>
+              You have <span className="amount font-semibold text-ink">{formatKobo(session.me.wallet.availableKobo)}</span> in your wallet.
+            </>
+          ) : null}
+        </p>
+      </div>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[1.35fr_1fr]">
+        <div className="grid gap-4">
+          {step.kind === "form" ? (
+            <section aria-labelledby="form-title" className="rounded-[var(--radius-panel)] border border-line bg-card p-6 sm:p-8">
+              <h2 id="form-title" className="m-0 text-xl">
+                Who are you paying?
+              </h2>
+              {unverified ? (
+                <div className="mt-4 rounded-2xl bg-soft p-4" data-testid="unverified">
+                  <p className="m-0 font-semibold">Finish setup to start sending money.</p>
+                  <p className="m-0 mt-1 text-[15px] text-muted">It takes a minute with sample details. We don’t need a real ID.</p>
+                  <PlainLinkButton href="/#setup" size="sm" className="mt-3">
+                    <Icon name="shield" /> Finish setup
+                  </PlainLinkButton>
+                </div>
+              ) : null}
+              <form onSubmit={review} noValidate className="mt-5 grid gap-5" data-testid="send-form">
+                {recipients.length ? (
+                  <div className="grid gap-1.5">
+                    <label htmlFor="saved" className="text-[15px] font-semibold">
+                      Saved recipient
+                    </label>
+                    <select
+                      id="saved"
+                      value={recipients.some((r) => r.reference === reference.trim().toUpperCase()) ? reference.trim().toUpperCase() : ""}
+                      onChange={(e) => e.target.value && setReference(e.target.value)}
+                      className="min-h-12 w-full rounded-[var(--radius-control)] border border-line bg-card px-4 text-base text-ink"
+                    >
+                      <option value="">Choose a saved recipient…</option>
+                      {recipients.map((r) => (
+                        <option key={r.id} value={r.reference}>
+                          {r.nickname} · {r.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
+                <Field
+                  id="send-reference"
+                  label="Recipient wallet reference"
+                  value={reference}
+                  onChange={(e) => setReference(e.target.value)}
+                  maxLength={40}
+                  autoComplete="off"
+                  spellCheck={false}
+                  autoCapitalize="characters"
+                  placeholder="ZK-…"
+                  className="font-mono text-[15px]"
+                  hint="Ask the person for the reference shown on their wallet."
+                />
+                <Field
+                  id="send-amount"
+                  label="Amount in naira"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  inputMode="decimal"
+                  maxLength={14}
+                  autoComplete="off"
+                  placeholder="0.00"
+                  className="amount text-lg"
+                  hint={kobo ? <>You’re sending <strong className="amount text-ink">{formatKobo(kobo)}</strong>. Fee {formatKobo(0)}.</> : <>Transfer fee {formatKobo(0)}.</>}
+                />
+                <Status ref={status.ref} message={status.message} tone={status.tone} />
+                <Button type="submit" disabled={busy || unverified} className="w-full sm:w-auto sm:justify-self-start">
+                  {busy ? "Checking…" : "Review transfer"} <Icon name="arrowRight" />
+                </Button>
+              </form>
+            </section>
+          ) : null}
+
+          {step.kind === "review" || step.kind === "uncertain" ? (
+            <section aria-labelledby="review-title" className="rounded-[var(--radius-panel)] border border-line bg-card p-6 sm:p-8" data-testid="review">
+              <h2 id="review-title" ref={heading} tabIndex={-1} className="m-0 text-2xl">
+                {step.kind === "review" ? `Send ${formatKobo(step.review.amountKobo)} to ${step.review.recipientName}?` : "We’re checking the payment"}
+              </h2>
+              <p className="m-0 mt-2 text-muted">
+                {step.kind === "review"
+                  ? "Review the details before you confirm."
+                  : "We didn’t hear back in time. Retry safely: it uses the same request and will not pay twice. You can also check your recent transfers before sending again."}
+              </p>
+              <dl className="m-0 mt-5 grid rounded-2xl bg-soft px-5 py-2 text-[15px]">
+                <ReviewRow label="Amount">
+                  <span className="amount text-lg" data-testid="review-amount">
+                    {formatKobo(step.review.amountKobo)}
+                  </span>
+                </ReviewRow>
+                <ReviewRow label="To">
+                  <span data-testid="review-name">{step.review.recipientName}</span>
+                </ReviewRow>
+                <ReviewRow label="Wallet">
+                  <span className="font-mono text-[13px]">{step.review.recipientReference}</span>
+                </ReviewRow>
+                <ReviewRow label="Fee">{formatKobo(step.review.feeKobo)}</ReviewRow>
+                <ReviewRow label="From">Your wallet</ReviewRow>
+              </dl>
+              <p className="m-0 mt-4 text-sm text-muted">
+                Simulated transfer: no real money moves. This review expires at {formatTime(step.review.expiresAt)} Lagos time.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                {step.kind === "review" ? (
+                  <>
+                    <Button onClick={() => confirm(step.review)} disabled={busy} data-testid="confirm">
+                      {busy ? "Sending…" : "Confirm and send"}
+                    </Button>
+                    <Button variant="outline" onClick={() => backToForm()} disabled={busy}>
+                      Edit details
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button onClick={() => confirm(step.review)} disabled={busy} data-testid="retry">
+                      {busy ? "Checking…" : "Retry safely"}
+                    </Button>
+                    <Button variant="outline" onClick={() => session.refresh()} disabled={busy}>
+                      Check recent transfers
+                    </Button>
+                  </>
+                )}
+              </div>
+            </section>
+          ) : null}
+
+          {step.kind === "result" ? (
+            <Receipt
+              receipt={step.receipt}
+              why={step.receipt.state === "DECLINED" ? declineText(step.receipt.reason, limits?.remainingKobo, limits?.perPaymentKobo) : undefined}
+            >
+              {step.receipt.state === "POSTED" ? (
+                <>
+                  <LinkButton href="/dashboard">Done</LinkButton>
+                  <Button variant="outline" onClick={() => window.print()}>
+                    <Icon name="receipt" /> Print receipt
+                  </Button>
+                  <Button variant="ghost" onClick={() => backToForm()}>
+                    Send another
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button onClick={() => backToForm("Change the amount, then review again.")}>Change amount</Button>
+                  <LinkButton href="/dashboard" variant="outline">
+                    Back to home
+                  </LinkButton>
+                </>
+              )}
+            </Receipt>
+          ) : null}
+        </div>
+
+        <aside className="no-print grid gap-4" aria-label="Your allowance and recent transfers">
+          <section aria-labelledby="allowance-title" className="rounded-[var(--radius-panel)] border border-line bg-card p-6">
+            <h2 id="allowance-title" className="m-0 text-xl">
+              Today’s allowance
+            </h2>
+            {!limits ? (
+              <p className="m-0 mt-4 h-6 w-2/3 animate-shimmer rounded-md bg-soft" aria-label="Loading" />
+            ) : (
+              <>
+                <p className="m-0 mt-3 text-lg" data-testid="allowance">
+                  {unverified ? "Sending opens after setup." : <>You have <strong className="amount">{formatKobo(limits.remainingKobo)}</strong> left to send today.</>}
+                </p>
+                <dl className="m-0 mt-4 grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <dt className="text-muted">Per payment</dt>
+                    <dd className="amount m-0 font-semibold">{formatKobo(limits.perPaymentKobo)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted">Per day</dt>
+                    <dd className="amount m-0 font-semibold">{formatKobo(limits.dailyKobo)}</dd>
+                  </div>
+                </dl>
+                <p className="m-0 mt-3 text-sm text-muted">Resets at midnight, Lagos time.</p>
+              </>
+            )}
+          </section>
+          <section aria-labelledby="recent-title" className="rounded-[var(--radius-panel)] border border-line bg-card p-6">
+            <h2 id="recent-title" className="m-0 text-xl">
+              Recent transfers
+            </h2>
+            {!recent ? (
+              <p className="m-0 mt-4 h-6 w-2/3 animate-shimmer rounded-md bg-soft" aria-label="Loading" />
+            ) : recent.length === 0 ? (
+              <p className="m-0 mt-3 text-muted">Your transfers will appear here, each with its receipt.</p>
+            ) : (
+              <ul className="m-0 mt-3 list-none p-0" data-testid="recent">
+                {recent.map((p) => (
+                  <li key={p.id} className="border-t border-line first:border-t-0">
+                    <Link href={`/receipt?id=${p.id}`} className="flex items-center justify-between gap-3 py-3 hover:bg-soft/60">
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold">
+                          {p.direction === "OUT" ? "To " : "From "}
+                          {p.counterparty}
+                        </span>
+                        <span className="block text-sm text-muted">
+                          {formatDateTime(p.at)}
+                          {p.state === "DECLINED" ? <> · <span className="font-semibold text-warning">Declined</span></> : null}
+                        </span>
+                      </span>
+                      <span className={`amount shrink-0 font-semibold ${p.direction === "IN" ? "text-positive" : ""}`}>
+                        {p.direction === "IN" ? "+" : p.state === "POSTED" ? "\u2212" : ""}
+                        {formatKobo(p.amountKobo)}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </aside>
+      </div>
+    </AppShell>
+  );
+}
+
+function ReviewRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4 border-b border-line py-3 last:border-b-0">
+      <dt className="text-muted">{label}</dt>
+      <dd className="m-0 min-w-0 text-right font-semibold">{children}</dd>
+    </div>
+  );
+}

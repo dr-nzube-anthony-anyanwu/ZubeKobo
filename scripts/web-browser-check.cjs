@@ -236,10 +236,11 @@ async function run() {
     await page.setViewportSize({width: 1440, height: 900});
 
     // A quick action opens the current full wallet at the right section, still signed in.
-    await page.click('main a[href="/#send"]');
-    await page.waitForURL(origin + '/#send');
-    await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'sendTitle');
-    console.log('handoff: Send money opens the current wallet focused on Send money');
+    assert.ok(await page.isVisible('main a[href="/preview/send"]'), 'Send money stays in the new pages');
+    await page.click('main a[href="/#savings"]');
+    await page.waitForURL(origin + '/#savings');
+    await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'savingsTitle');
+    console.log('handoff: Send money stays in the new pages; Savings opens the current wallet focused on Savings');
 
     // Loading and offline states (the API reply is held back, then refused).
     await page.route('**/api/v1/customer/me', route => setTimeout(() => route.continue(), 1200));
