@@ -99,6 +99,8 @@ Open [127.0.0.1:8080](http://127.0.0.1:8080). Stop the core before rebuilding: o
 
 **Recovery.** Every migration is transactional. If setup fails, nothing from the failed step remains. Leave customers disabled, read the logged step, fix the cause and run the script again. Never delete schemas or roles to retry. After success, correct problems with forward migrations only. To return to the previous state, restore the backup into a **separate** volume with `pg_restore`, verify demo balances, `ledger_issue` and Flyway histories there, and switch only after reconciling any later writes. The backup holds tables, not roles. The original `roles.sql` roles must exist, and the setup script recreates the customer roles. Registered customers and their wallets are durable. Do not remove them to undo a test.
 
+**Phase B upgrade.** Run the same script again. It adds the verify and payments histories and portal V2, gives every existing customer an Unverified tier and grants the new capabilities. Earlier steps are skipped.
+
 Signup allows five attempts per address per hour and login ten per ten minutes. On localhost every attempt comes from 127.0.0.1, so repeated experiments can reach the limit. Wait for the time shown. Restarting the local core also starts fresh counters, because without `zubekobo.customers.key` each process uses its own key.
 
 ## Recovery

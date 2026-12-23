@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZubeKobo local banking simulation
-  version: 1.3.0
+  version: 1.4.0
   description: All operations use no-store and return X-Trace-Id. Only history accepts query parameters. Only transfer submission, customer registration and customer login accept a body. Customer operations need zubekobo.customers.enabled and a provisioned database.
 servers:
   - url: http://127.0.0.1:8080/api/v1
@@ -323,6 +323,188 @@ paths:
             Set-Cookie: {description: Expires the customer session cookie, schema: {type: string}}
         '403': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /customer/limits:
+    get:
+      operationId: getCustomerLimits
+      tags: [customer, verify]
+      description: Phase B. The signed-in customer's Verify tier and daily allowance. Lagos calendar days. Read-only.
+      security:
+        - customerSession: []
+      responses:
+        '200':
+          description: Current limits and usage
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Limits'}
+        '401': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /customer/verification:
+    get:
+      operationId: getCustomerVerification
+      tags: [customer, verify]
+      description: Current tier, the next tier and its allowlisted sample fixtures, and the latest decision.
+      security:
+        - customerSession: []
+      responses:
+        '200':
+          description: Verification status
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Verification'}
+        '401': {$ref: '#/components/responses/Error'}
+  /customer/verification-applications:
+    post:
+      operationId: applyForTier
+      tags: [customer, verify]
+      description: >-
+        Request the next tier with one allowlisted sample fixture. A server-side simulated verifier decides.
+        Replaying a requestId returns its original outcome. Phase B accepts TIER_1 only.
+      security:
+        - customerSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [requestId, targetTier, fixture]
+              properties:
+                requestId: {$ref: '#/components/schemas/Id'}
+                targetTier: {type: string, enum: [TIER_1, TIER_2, TIER_3]}
+                fixture: {type: string, pattern: '^DEMO-[A-Z]+-[0-9]{2}$'}
+      responses:
+        '200':
+          description: Decision
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tier, outcome]
+                properties:
+                  tier: {$ref: '#/components/schemas/Tier'}
+                  outcome: {type: string, enum: [SUBMITTED, APPROVED, REJECTED]}
+                  reason: {type: [string, 'null'], examples: [NAME_MISMATCH, DOCUMENT_EXPIRED, STALE_APPLICATION]}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /customer/transfer-intents:
+    post:
+      operationId: reviewTransfer
+      tags: [customer, transfers]
+      description: >-
+        Server-held review of a transfer to a full registered wallet reference. Returns only the recipient's
+        display name and a masked reference. Expires after five minutes. Moves no money.
+      security:
+        - customerSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recipientReference, amountKobo]
+              properties:
+                recipientReference: {type: string, pattern: '^ZK-[0-9A-F]{32}$'}
+                amountKobo: {type: integer, format: int64, minimum: 1, maximum: 100000000000}
+      responses:
+        '201':
+          description: Review to confirm
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TransferReview'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /customer/transfer-intents/{id}/confirm:
+    post:
+      operationId: confirmTransfer
+      tags: [customer, transfers]
+      description: >-
+        Confirm one review exactly once. Java checks Verify limits and funds after locking the customer's tier and
+        both accounts. 201 posted, 422 declined with a stored reason, 200 replay of the same key and review.
+        The same key with another review, or the same review with another key, returns 409. No body.
+      security:
+        - customerSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {$ref: '#/components/schemas/Id'}
+      responses:
+        '200':
+          description: Replay of the original decision
+          content: {application/json: {schema: {$ref: '#/components/schemas/RegisteredReceipt'}}}
+        '201':
+          description: Posted
+          content: {application/json: {schema: {$ref: '#/components/schemas/RegisteredReceipt'}}}
+        '422':
+          description: Declined (state DECLINED with reason), expired review (code INTENT_EXPIRED) or invalid input
+          content: {application/json: {schema: {oneOf: [{$ref: '#/components/schemas/RegisteredReceipt'}, {$ref: '#/components/schemas/Problem'}]}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /customer/payments:
+    get:
+      operationId: listCustomerPayments
+      tags: [customer, transfers]
+      description: The caller's own lines, newest first. Outgoing in any state, incoming only when posted.
+      security:
+        - customerSession: []
+      parameters:
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+        - name: cursor
+          in: query
+          schema: {type: string}
+      responses:
+        '200':
+          description: Page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/RegisteredReceipt'}}
+                  nextCursor: {type: [string, 'null']}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+  /customer/payments/{id}:
+    get:
+      operationId: getCustomerPayment
+      tags: [customer, transfers]
+      description: A participant's receipt. Anyone else receives 404.
+      security:
+        - customerSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Receipt
+          content: {application/json: {schema: {$ref: '#/components/schemas/RegisteredReceipt'}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
 components:
   parameters:
     Origin:
@@ -382,6 +564,55 @@ components:
         traceId: {$ref: '#/components/schemas/Id'}
         reason: {type: string, enum: [TOO_SHORT, TOO_LONG, CONTAINS_NAME, COMMON, TOO_SIMPLE], description: Only with PASSWORD_REJECTED}
         retryAfterSeconds: {type: integer, minimum: 1, description: Only with RATE_LIMITED}
+    Tier: {type: string, enum: [UNVERIFIED, TIER_1, TIER_2, TIER_3]}
+    Limits:
+      type: object
+      required: [tier, policyVersion, perPaymentKobo, dailyKobo, postedTodayKobo, activeHoldsKobo, remainingKobo, resetsAt, currency]
+      properties:
+        tier: {$ref: '#/components/schemas/Tier'}
+        policyVersion: {type: integer, minimum: 1}
+        perPaymentKobo: {type: integer, format: int64}
+        dailyKobo: {type: integer, format: int64}
+        postedTodayKobo: {type: integer, format: int64}
+        activeHoldsKobo: {type: integer, format: int64, description: Always 0 until registered provider holds arrive in phase D}
+        remainingKobo: {type: integer, format: int64}
+        resetsAt: {type: string, format: date-time, description: Next Africa/Lagos midnight}
+        currency: {type: string, const: NGN}
+    Verification:
+      type: object
+      required: [tier, fixtures]
+      properties:
+        tier: {$ref: '#/components/schemas/Tier'}
+        nextTier: {type: [string, 'null']}
+        fixtures:
+          type: array
+          items: {type: object, required: [code, label], properties: {code: {type: string}, label: {type: string}}}
+        lastOutcome: {type: [string, 'null']}
+        lastReason: {type: [string, 'null']}
+    TransferReview:
+      type: object
+      required: [intentId, recipientName, recipientReference, amountKobo, feeKobo, expiresAt]
+      properties:
+        intentId: {$ref: '#/components/schemas/Id'}
+        recipientName: {type: string}
+        recipientReference: {type: string, description: 'Masked, for example ZK-…1A2B'}
+        amountKobo: {type: integer, format: int64}
+        feeKobo: {type: integer, const: 0}
+        expiresAt: {type: string, format: date-time}
+    RegisteredReceipt:
+      type: object
+      required: [id, direction, amountKobo, currency, state, counterparty, counterpartyReference, reference, at]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        direction: {type: string, enum: [OUT, IN]}
+        amountKobo: {type: integer, format: int64}
+        currency: {type: string, const: NGN}
+        state: {type: string, enum: [POSTED, DECLINED]}
+        reason: {type: [string, 'null'], enum: [INSUFFICIENT_FUNDS, LIMIT_UNVERIFIED, LIMIT_SINGLE, LIMIT_DAILY, null], description: Outgoing only}
+        counterparty: {type: string, description: The other participant's display name}
+        counterpartyReference: {type: string, description: Masked wallet reference}
+        reference: {type: string, pattern: '^ZKT-[0-9A-F]{32}$'}
+        at: {type: string, format: date-time}
     CustomerPreAuth:
       type: object
       required: [csrfToken, expiresInSeconds]

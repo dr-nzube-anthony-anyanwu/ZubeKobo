@@ -77,7 +77,9 @@ Substitute IDs returned by demo session creation for INTERNAL only. The current 
 
 Sign-in and signup each consume a one-use proof and its binding cookie. Authenticated writes need the customer cookie and exactly one `X-CSRF-Token`, an HMAC of the session token under the service key. Cookies are HttpOnly and SameSite=Strict. On loopback they are `zk-preauth` and `zk_customer` on path `/api/v1/customer`. Over HTTPS they are `__Host-` prefixed, Secure and on path `/`. A taken username, a replay and a new account all return the same 202. A weak password returns 422 `PASSWORD_REJECTED` with a reason and creates nothing. The [mobile plan](Mobile.md) adds a separate native chain later. These browser rules stay as they are.
 
-## Planned Verify API
+## Verify API and registered transfers
+
+**Phase B implemented:** seven operations in [OpenAPI](../contracts/openapi.yaml) 1.4.0, which has 22 in total. `POST /customer/transfer-intents` creates a review, and `POST /customer/transfer-intents/{id}/confirm` with one `Idempotency-Key` decides it. `GET /customer/payments` and `GET /customer/payments/{id}` return participant projections. The cursor is only a position, because the database function re-applies ownership on every page. Database business errors use `ZK*` SQLSTATEs that Java maps to 401, 404, 409, 422 or 429.
 
 Phase B adds `GET /customer/limits`, which returns tier, currency, perPaymentKobo, dailyKobo, postedTodayKobo, activeHoldsKobo, remainingKobo, resetsAt and policyVersion. Registered transfer declines add `LIMIT_UNVERIFIED`, `LIMIT_SINGLE` and `LIMIT_DAILY`, each stored as the decision for its key. Phase C adds `GET /customer/verification`, `POST /customer/verification-applications` with the next tier and allowlisted fixture IDs only, `GET /customer/verification-applications/{id}` and `GET /customer/verification/history`. Phase F adds `POST /api/v1/command/verification-applications/{id}/decision`. See [Verify](KYC.md).
 

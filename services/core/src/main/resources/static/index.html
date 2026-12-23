@@ -70,15 +70,67 @@
 <dt>Wallet reference</dt><dd><code id="reference">—</code></dd>
 </dl>
 <button id="copyReference">Copy wallet reference</button>
-<p class="hint">Your wallet, balance and history stay safe when you sign out. Signing in again on any device opens the same wallet.</p>
+<p class="hint">Share your wallet reference so another ZubeKobo account can pay you. Your wallet, balance and history stay safe when you sign out.</p>
+<p class="hint"><a href="/wallet.html">Try demo</a> to see the ledger behind a transfer.</p>
 </section>
 </div>
-<section class="panel next">
-<h3>Explore a transfer</h3>
-<p>Sending money between ZubeKobo accounts is the next feature. Meanwhile you can walk through a full transfer, receipt and ledger in the demo.</p>
-<a class="button" href="/wallet.html">Open the demo wallet</a>
+<section class="panel setup" id="setup" hidden aria-labelledby="setupTitle">
+<div class="line"><h3 id="setupTitle">Finish setup to start sending</h3><span class="tier" id="setupTier">Unverified</span></div>
+<p>Complete a simulated identity check with a sample identity. No real ID, BVN or NIN is used or stored. You can already receive money.</p>
+<form id="setupForm" novalidate>
+<fieldset><legend>Choose a sample identity</legend><div id="fixtures"></div></fieldset>
+<button class="primary" id="setupSubmit">Run simulated check</button>
+</form>
+</section>
+<div class="columns lower">
+<section class="panel" aria-labelledby="sendTitle">
+<h3 id="sendTitle">Send money</h3>
+<form id="sendForm" novalidate>
+<label for="recipient">Recipient wallet reference</label>
+<input id="recipient" maxlength="40" autocomplete="off" spellcheck="false" placeholder="ZK-…" required>
+<label for="amount">Amount in naira</label>
+<input id="amount" inputmode="decimal" maxlength="14" autocomplete="off" placeholder="0.00" required>
+<div class="line fee"><span>Transfer fee</span><strong>₦0.00</strong></div>
+<button class="primary" id="reviewSubmit">Review transfer →</button>
+<button type="button" id="retryConfirm" hidden>Retry safely</button>
+</form>
+</section>
+<section class="panel" aria-labelledby="limitsTitle">
+<div class="line"><h3 id="limitsTitle">Your limits</h3><span class="tier" id="tierBadge">—</span></div>
+<dl class="limits">
+<dt>Per payment</dt><dd id="perPayment">—</dd>
+<dt>Per day</dt><dd id="perDay">—</dd>
+<dt>Sent today</dt><dd id="usedToday">—</dd>
+<dt>You can still send today</dt><dd id="remaining">—</dd>
+</dl>
+<p class="hint" id="resets"></p>
+</section>
+</div>
+<section class="panel activity" aria-labelledby="activityTitle">
+<div class="line"><h3 id="activityTitle">Activity</h3><button id="printStatement">Print statement</button></div>
+<div id="entries"></div>
+<p id="empty">No transfers yet. Your ₦100,000.00 opening credit is ready to use.</p>
+<button id="more" hidden>Show older activity</button>
 </section>
 </section>
+<dialog id="reviewDialog" aria-labelledby="reviewTitle">
+<h3 id="reviewTitle" tabindex="-1">Review transfer</h3>
+<p>You’re sending</p><h2 id="reviewAmount"></h2>
+<p>to <strong id="reviewName"></strong> · <span id="reviewRef"></span></p>
+<p>Fee ₦0.00 · From your wallet</p>
+<p class="small">Simulation only · No real money moves. This review expires in 5 minutes.</p>
+<button class="primary" id="confirmSend">Confirm transfer</button>
+<button id="cancelSend">Cancel</button>
+</dialog>
+<dialog id="receiptDialog" aria-labelledby="receiptTitle">
+<strong class="receiptBrand">ZubeKobo · Simulated receipt</strong>
+<h3 id="receiptTitle" tabindex="-1">Transfer successful</h3>
+<h2 id="receiptAmount"></h2>
+<p id="receiptParties"></p><p id="receiptWhen"></p>
+<small>Transaction reference</small><code id="receiptReference"></code>
+<p class="small">No real money moved</p>
+<button class="primary" id="receiptDone">Done</button><button id="receiptPrint">Print receipt</button>
+</dialog>
 <p class="notice">Simulation only · No real money moves. All names and amounts are fictional.</p>
 <footer>ZubeKobo &nbsp; / &nbsp; Every kobo accounted for.</footer>
 </main>

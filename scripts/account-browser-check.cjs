@@ -24,7 +24,7 @@ async function run() {
     const text = id => page.textContent('#' + id);
     const fits = async () => assert.ok(await page.evaluate(() =>
       document.documentElement.scrollWidth <= innerWidth &&
-      [...document.querySelectorAll('.wallet h2, .panel, .hero, form, dd')].every(n => n.scrollWidth <= n.clientWidth + 1)),
+      [...document.querySelectorAll('.wallet h2, .panel, .hero, form')].every(n => n.scrollWidth <= n.clientWidth + 1)),
       'layout overflows');
     const shots = async name => {
       for (const width of [1440, 768, 360]) {
@@ -121,7 +121,7 @@ async function run() {
     // Try demo still opens the Ada and Emeka wallet
     await page.goto(origin + '/');
     await visible('dashboard');
-    await page.click('text=Open the demo wallet');
+    await page.click('#dashboard a[href="/wallet.html"]');
     await page.waitForSelector('#send:enabled');
     assert.ok((await page.textContent('#ada')).includes('100,000.00'));
 

@@ -10,7 +10,7 @@ Explore a transfer from review to receipt, see how account balances change and i
 
 ## Product direction
 
-The personal banking platform offers **Create account**, **Log in** and optional **Try demo**. **Phase A** makes the first two work locally: a fictional account gets its own NGN wallet with a simulated ₦100,000 opening credit that survives logout and return visits. See [Create an account](#create-an-account). **ZubeKobo Command** will have a separate staff login and MFA and remains unavailable. Work now follows [delivery phases](PHASES.md#delivery-phases). Next comes [ZubeKobo Verify](docs/KYC.md): simulated verification tiers with per-payment and daily limits, using sample identities only. A [mobile app](docs/Mobile.md) is planned for later.
+The personal banking platform offers **Create account**, **Log in** and optional **Try demo**. **Phase A** makes the first two work locally: a fictional account gets its own NGN wallet with a simulated ₦100,000 opening credit that survives logout and return visits. See [Create an account](#create-an-account). **ZubeKobo Command** will have a separate staff login and MFA and remains unavailable. Work now follows [delivery phases](PHASES.md#delivery-phases). **Phase B** adds [ZubeKobo Verify](docs/KYC.md) Tier 1 and transfers between registered accounts within per-payment and daily limits, using sample identities only. Phase C adds the Tier 2 and Tier 3 upgrades. A [mobile app](docs/Mobile.md) is planned for later.
 
 Read the [personal banking brief](docs/Personal-Banking.md), [Command brief](docs/Command.md), [ownership decision](docs/P1-Ownership.md) and [phased plan](docs/10-Roadmap.md#product-workstreams). P1.1 now includes an [opt-in database test](services/core/src/postgres-test/java/ng/zubekobo/core/IdentityBoundaryTests.java) for independent customer and login lifetimes, plus [staff isolation tests](services/core/src/postgres-test/java/ng/zubekobo/core/StaffBoundaryTests.java). [Staff session checks](docs/05-Database.md#staff-session-checks) use synthetic MFA evidence in disposable PostgreSQL. Normal demo startup stays on V5. M3.9 remains the separate settlement task.
 
@@ -22,7 +22,7 @@ P1.3 connects [shared login limits](docs/05-Database.md#p13-customer-login-limit
 
 | Component | State | Entry point |
 |---|---|---|
-| Registered accounts | Phase A complete. Create account, log in, own wallet, log out and return. Verified over HTTP on disposable PostgreSQL and in Chrome on the local database. Needs a one-time [local setup](guides/POSTGRES.md#customer-accounts). | [Open ZubeKobo](http://127.0.0.1:8080) |
+| Registered accounts | Phases A and B complete. Create account, finish setup to Tier 1, send to another account within [Verify](docs/KYC.md) limits, receipts and activity. Verified over HTTP on disposable PostgreSQL and in Chrome. Needs the [local setup](guides/POSTGRES.md#customer-accounts), rerun for each phase. | [Open ZubeKobo](http://127.0.0.1:8080) |
 | PostgreSQL demo wallet | M2 verified locally. The 30-minute Ada and Emeka simulation behind **Try demo**. | [Open wallet](http://127.0.0.1:8080/wallet.html) |
 | Standalone teaching wallet | M1 verified locally with JDK 21 | [Open lab](http://127.0.0.1:8068) |
 | Payment simulator | M3.8 verifies recovery after a lost reply and PostgreSQL restart. Holds remain active during lookup. Provider calls use stubs and settlement is pending. | [Recovery contract](contracts/provider-v1.md#reservation-recovery) |
@@ -69,7 +69,11 @@ Set-Location services/core
 java -jar target/postgres/core-0.0.1-SNAPSHOT.jar --spring.profiles.active=local --zubekobo.customers.enabled=true
 ```
 
-Open [127.0.0.1:8080](http://127.0.0.1:8080). Choose **Create account** and use a made-up display name, a username of 3–32 letters, numbers or underscores, and a password of at least 15 characters that is not common and does not contain your names. You are signed in to your own wallet with ₦100,000.00. Sign out, then log in again: the same wallet reference and balance return. Sending money between accounts arrives in phase B. **Try demo** still opens the Ada and Emeka wallet. See [setup details and recovery](guides/POSTGRES.md#customer-accounts).
+Open [127.0.0.1:8080](http://127.0.0.1:8080). Choose **Create account** and use a made-up display name, a username of 3–32 letters, numbers or underscores, and a password of at least 15 characters that is not common and does not contain your names. You are signed in to your own wallet with ₦100,000.00. Sign out, then log in again: the same wallet reference and balance return. **Try demo** still opens the Ada and Emeka wallet. See [setup details and recovery](guides/POSTGRES.md#customer-accounts).
+
+### Send money between accounts
+
+New accounts start **Unverified** and can receive but not send. Choose **Run simulated check** with sample identity A to reach **Tier 1 · Basic**: up to ₦25,000 per payment and ₦50,000 per Lagos day. Samples B and C show rejections. Create a second account in another browser profile, copy its wallet reference, then **Send money**. Review the recipient's name and amount, confirm and open the receipt. Both accounts see only their own side in **Activity**. Your limits panel shows what you can still send today. If a reply is lost, **Retry safely** reuses the same request key, so a payment never happens twice. Phase B adds new database schemas, so run `.\scripts\Enable-CustomerAccounts.ps1` again with the core stopped. It backs up first and skips what already exists.
 
 ## Run the standalone lab
 
@@ -118,6 +122,7 @@ Run each command from the directory shown. The [installation guide](guides/INSTA
 | services/core | `.\mvnw.cmd -Ppostgres verify` | Disposable PostgreSQL tests for migrations, posting, rollback, concurrent reservations and lost-reply recovery across restart |
 | Root | `node scripts/core-browser-check.cjs` | [Chrome wallet checks](guides/POSTGRES.md) with the local core running |
 | Root | `node scripts/account-browser-check.cjs` | Chrome account journey at 1440, 768 and 360 px with customers enabled. Creates one fictional account per run |
+| Root | `node scripts/transfer-browser-check.cjs` | Chrome phase B journey: setup, refusals, transfer, receipt, limits and recipient view. Creates two fictional accounts per run. Signup allows five per address per hour |
 | Root | `node scripts/browser-check.cjs` | [Chrome lab checks](guides/CHECKS.md) with the standalone lab running |
 | Root | `.\scripts\Test-Go.ps1` | Run Go tests and vet on Windows using installed or portable Go. Also available as **ZubeKobo - Verify Go** in VS Code |
 | services/pay | `go test ./...` followed by `go vet ./...` | Go provider contract and static analysis. Run `go test -race ./...` on a supported toolchain |

@@ -17,7 +17,7 @@ button:hover,.button:hover{border-color:#147768;background:#eff7f2;text-decorati
 button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #368ae7;outline-offset:3px}
 .primary{background:#09584a;color:white;width:100%;padding:14px;border-color:#09584a}.primary:hover{background:#0b453b}
 form{display:grid;gap:6px;margin-top:18px}label{font-size:14px;color:#4b655e;margin-top:8px}
-form input:not([type=checkbox]){padding:12px 14px;border:1px solid #ccd9d4;border-radius:12px;font-weight:400;width:100%}
+form input:not([type=checkbox]):not([type=radio]){padding:12px 14px;border:1px solid #ccd9d4;border-radius:12px;font-weight:400;width:100%}
 .check{display:flex;gap:10px;align-items:flex-start;font-size:14px}.check input{margin-top:4px}
 form small{font-size:13px;color:#49645d}form .primary{margin-top:16px}form .back{margin-top:4px}
 #status{text-align:center;font-size:15px;margin:0 auto 18px;max-width:560px;padding:10px 14px;border-radius:12px;background:#fff5dc;color:#5d4410}
@@ -34,3 +34,23 @@ dl{margin:16px 0}dt{font-size:13px;color:#49645d;margin-top:10px}dd{margin:2px 0
 [hidden]{display:none!important}
 @media(max-width:780px){.columns{grid-template-columns:1fr;gap:16px}.panel,.wallet{padding:20px}main{padding:22px 0}.brand{font-size:20px}nav{padding:12px 0;gap:8px}.hero{margin:16px auto}.actions button{width:100%}.wallet h2{margin-bottom:28px}.wallet svg{opacity:.23}}
 @media(max-width:420px){.identity span{font-size:12px}.brand{font-size:19px}}
+.tier{font-size:13px;font-weight:700;border-radius:18px;padding:4px 12px;background:#fff0d3;color:#7a4b0c;white-space:nowrap}
+.tier.verified{background:#d4ff91;color:#173c30}
+.setup,.lower,.activity{margin-top:24px}
+fieldset{border:0;padding:0;margin:8px 0 0;display:grid;gap:8px}legend{font-size:14px;color:#4b655e;margin-bottom:4px}
+.option{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid #ccd9d4;border-radius:12px;font-size:15px;color:#132e2b;margin:0}
+.option input{margin-top:4px}
+.fee{font-size:14px;color:#4b655e;margin:16px 0 0}
+.limits dd{font-variant-numeric:tabular-nums}
+#entries button{display:flex;width:100%;gap:12px;align-items:center;border:0;border-top:1px solid #e4ece7;border-radius:0;text-align:left;font-weight:400;padding:14px 4px}
+#entries button span{flex:1;min-width:0}#entries button small{display:block;color:#49645d}
+#entries button strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+#entries .in strong{color:#087458}#entries .declined strong{color:#8a5a12;text-decoration:line-through}
+#empty{padding:16px 0;border-top:1px solid #edf0ee}#more{display:block;margin:14px auto 0}
+dialog{width:min(92%,420px);padding:28px;border:1px solid #dce5e2;border-radius:22px;color:inherit;text-align:center}
+dialog::backdrop{background:#051d19a8}dialog h2{margin:12px 0;font-size:32px;font-variant-numeric:tabular-nums}
+dialog button{width:100%;margin-top:12px}dialog small{display:block;margin:16px 0 4px}
+.small{font-size:13px}.receiptBrand{display:block;margin-bottom:14px;color:#176653}
+#receiptReference{display:block;padding:10px;font-size:12px;background:#f1f6f3;border-radius:8px}
+@media print{header,main>*:not(#dashboard),#dashboard>*:not(.activity),.activity>.line button,#more,dialog button{display:none!important}
+dialog[open]{position:static;border:0;box-shadow:none}body.printing-receipt main{display:none}}

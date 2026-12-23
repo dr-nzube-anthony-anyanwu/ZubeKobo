@@ -19,7 +19,10 @@ import org.springframework.stereotype.Component;
 class CustomerDatabase {
     final JdbcTemplate sql;
     final DataSourceTransactionManager transactions;
+    /** Simulated verification decisions only. The customer role cannot record a decision. */
+    final JdbcTemplate decider;
     private final HikariDataSource pool;
+    private final HikariDataSource deciderPool;
 
     CustomerDatabase(@Value("${spring.datasource.url}") String url,
                      @Value("${spring.datasource.username}") String username,
@@ -35,17 +38,30 @@ class CustomerDatabase {
         sql = new JdbcTemplate(pool);
         transactions = new DataSourceTransactionManager(pool);
         // Fail at startup with a clear message instead of on the first customer request.
-        Boolean ready = sql.queryForObject(
-                "SELECT to_regprocedure('portal.customer_self(bytea)') IS NOT NULL", Boolean.class);
+        Boolean ready = sql.queryForObject("""
+                SELECT to_regprocedure('portal.customer_self(bytea)') IS NOT NULL
+                   AND to_regprocedure('payments.limits(bytea)') IS NOT NULL
+                   AND to_regprocedure('verify.status(bytea)') IS NOT NULL
+                """, Boolean.class);
         if (!Boolean.TRUE.equals(ready)) {
             pool.close();
             throw new IllegalStateException(
                     "Customer accounts are not provisioned. Run scripts/Enable-CustomerAccounts.ps1 first.");
         }
+        var verifier = new HikariConfig();
+        verifier.setPoolName("zk-verify-decider");
+        verifier.setJdbcUrl(url);
+        verifier.setUsername(username);
+        verifier.setPassword(password);
+        verifier.setMaximumPoolSize(1);
+        verifier.setConnectionInitSql("SET ROLE zk_verify_decider; SET lock_timeout = '5s'");
+        deciderPool = new HikariDataSource(verifier);
+        decider = new JdbcTemplate(deciderPool);
     }
 
     @PreDestroy
     void close() {
+        deciderPool.close();
         pool.close();
     }
 }

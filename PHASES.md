@@ -1,13 +1,13 @@
 # ZubeKobo build sequence
 
-**23 December 2026 · Simulation only · Phase A complete · Next phase B · Personal banking**
+**23 December 2026 · Simulation only · Phases A and B complete · Next phase C · Verify**
 
 | Where we are | What that means for you |
 |---|---|
-| **Available today** | [Create an account](README.md#create-an-account), log in, see your own ₦100,000 wallet, sign out and come back. **Try demo** still opens the Ada and Emeka transfer walkthrough. |
-| **Verified** | Over HTTP on disposable PostgreSQL and in Chrome on the local database at 1440, 768 and 360 px. Java still preserves a payment hold after a lost reply. |
-| **Building next** | Phase B. Finish setup to Tier 1, then send money to another registered user by wallet reference within your [Verify limits](docs/KYC.md), with review, confirmation, receipts and activity. |
-| **Phase B is done when** | Two Tier 1 accounts can pay each other, each sees only their own side and receipt, a retried payment never moves money twice, and nobody can exceed ₦25,000 per payment or ₦50,000 per Lagos day, even from two devices at once. |
+| **Available today** | [Create an account](README.md#create-an-account), finish setup to Tier 1 with a sample identity, send money to another account by wallet reference within ₦25,000 per payment and ₦50,000 per Lagos day, and see receipts and activity. **Try demo** still opens the Ada and Emeka walkthrough. |
+| **Verified** | 93 PostgreSQL tests, including two-device races for the last allowance and for funds, the Lagos midnight boundary and forged-posting refusal. Chrome at 1440, 768 and 360 px on a throwaway database. |
+| **Your local database** | Still at phase A. Run the setup script again to add phase B. It backs up first. |
+| **Building next** | Phase C. Upgrade to Tier 2 with a selfie step that stays on your device, or a sample, and to Tier 3 with a sample address and bill. Status, history and notices. |
 
 **How to follow the plan.** Work now moves in [delivery phases](#delivery-phases). Each phase ends with something you can open and use. P stages describe what customers can do, Command stages describe private staff tools and M milestones cover the supporting technology. A phase groups several of them.
 
@@ -16,8 +16,8 @@
 | Phase | Status | What you will be able to do |
 |---|---|---|
 | A · Accounts | **Complete** 23 Dec 2026 | Create account, log in, log out and return to your own wallet. Try demo stays separate. Finishes P1.3. |
-| B · Personal banking | **Next** | Finish setup to Tier 1, then send money to another registered user by wallet reference within daily and per-payment limits. Review and confirm, receipts, activity, statements and a dashboard showing what you can still send today. P2 and the core of [Verify](docs/KYC.md). |
-| C · Verify | Planned | Upgrade to Tier 2 with a selfie step (your camera stays on your device, or use a sample) and to Tier 3 with sample address and bill. Application status, history and decision notices. |
+| B · Personal banking | **Complete** 23 Dec 2026 | Finish setup to Tier 1, then send money to another registered user by wallet reference within daily and per-payment limits. Review and confirm, receipts, activity, statements and a dashboard showing what you can still send today. P2 and the core of [Verify](docs/KYC.md). |
+| C · Verify | **Next** | Upgrade to Tier 2 with a selfie step (your camera stays on your device, or use a sample) and to Tier 3 with sample address and bill. Application status, history and decision notices. |
 | D · Payments engine | Planned | Holds settle or release correctly, the Go simulator runs as a service and you can pay a simulated electricity bill. Bill holds count towards daily limits. Rest of M3, then P4. |
 | E · Savings and loans | Planned | Savings goals, then loan application, disbursement and repayment. P3 and P5. |
 | F · Staff and Command | Planned | Separate staff login with MFA and the private owner dashboard, including verification reviews and tier analytics. P1.4 and Command 1–5. |
@@ -34,7 +34,7 @@
 | P1.2 · Registration | Internal transaction and restart verified | One fictional profile, unique simulated account reference, individual NGN wallet and one balanced opening credit. Test duplicate requests, rollback and restart. T13–T14. |
 | P1.3 · Customer access | Complete locally (phase A) | Create account, log in, resume a valid session, log out and return safely. Try demo stays separate. T15 local subset. Hosted TLS, proxy-aware limits and shared keys remain for M6. |
 | P1.4 · Staff access | Planned | Controlled owner enrollment, MFA recovery, permissions and revocation. Required before private reports. T17. |
-| P2 · Personal banking | Planned | Personal dashboard, beneficiaries, recipient review, transaction authorization, customer transfers, receipts and private statements. T16. |
+| P2 · Personal banking | Core complete locally (phase B). Beneficiaries and downloadable statements remain | Personal dashboard, beneficiaries, recipient review, transaction authorization, customer transfers, receipts and private statements. T16. |
 | P3 · Savings | Planned | Create goals, deposit, withdraw and follow progress without double spending. T20. |
 | P4 · Bill payments | Depends on M3 completion | Confirm a fictional electricity meter and fees, track pending payments and get a simulated receipt. Later add airtime, data and TV. T05 and T21. |
 | P5 · Loans | Planned | Apply, review a quote, accept, receive one simulated disbursement and track repayments against a schedule. T22. |

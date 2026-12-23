@@ -56,6 +56,13 @@ class CustomerApi {
     private static final String LOGOUT = BASE + "/logout";
     private static final String ACTIVITY = BASE + "/activity";
     private static final String ME = BASE + "/me";
+    private static final String LIMITS = BASE + "/limits";
+    private static final String VERIFICATION = BASE + "/verification";
+    private static final String APPLICATIONS = BASE + "/verification-applications";
+    private static final String INTENTS = BASE + "/transfer-intents";
+    private static final String CONFIRM = INTENTS + "/{id}/confirm";
+    private static final String PAYMENTS = BASE + "/payments";
+    private static final String PAYMENT = PAYMENTS + "/{id}";
     private static final String[] PAGES = {"/", "/index.html", "/account.css", "/account.js"};
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
     private static final JsonMapper JSON = JsonMapper.builder()
@@ -75,6 +82,7 @@ class CustomerApi {
     record Renewed(Instant idleUntil) {}
 
     static final class Unauthenticated extends RuntimeException {}
+    static final class NotFound extends RuntimeException {}
     static final class Forbidden extends RuntimeException {}
     static final class Malformed extends RuntimeException {}
     static final class TooLarge extends RuntimeException {}
@@ -87,6 +95,8 @@ class CustomerApi {
     private final CustomerPreAuth preAuth;
     private final CustomerSessions sessions;
     private final CustomerSignup signup;
+    private final VerifyService verify;
+    private final RegisteredTransfers transfers;
     private final SecretKeySpec csrfKey;
     private final String sessionCookie;
 
@@ -108,6 +118,8 @@ class CustomerApi {
         var throttle = new LoginThrottle(db.sql, key);
         sessions = new CustomerSessions(db.sql, new CustomerLogin(db.sql, throttle));
         signup = new CustomerSignup(db.sql, db.transactions, key);
+        verify = new VerifyService(db);
+        transfers = new RegisteredTransfers(db);
         csrfKey = new SecretKeySpec(key, "HmacSHA256");
     }
 
@@ -122,8 +134,9 @@ class CustomerApi {
                 // CustomerPreAuth and the session-bound proof below replace Spring's token store.
                 .csrf(c -> c.ignoringRequestMatchers(BASE + "/**"))
                 .authorizeHttpRequests(r -> r
-                        .requestMatchers(HttpMethod.POST, PREAUTH, REGISTER, LOGIN, LOGOUT, ACTIVITY).permitAll()
-                        .requestMatchers(HttpMethod.GET, ME).permitAll()
+                        .requestMatchers(HttpMethod.POST, PREAUTH, REGISTER, LOGIN, LOGOUT, ACTIVITY, APPLICATIONS,
+                                INTENTS, INTENTS + "/*/confirm").permitAll()
+                        .requestMatchers(HttpMethod.GET, ME, LIMITS, VERIFICATION, PAYMENTS, PAYMENTS + "/*").permitAll()
                         .anyRequest().denyAll())
                 .build();
     }
@@ -155,7 +168,24 @@ class CustomerApi {
             var origins = Collections.list(request.getHeaders("Origin"));
             if (origins.size() != 1 || !origin.equals(origins.getFirst())) throw new Forbidden();
         }
-        if (request.getQueryString() != null) throw new Malformed();
+        // Only the payment history accepts query parameters.
+        if (request.getQueryString() != null && !(PAYMENTS.equals(request.getRequestURI())
+                && "GET".equals(request.getMethod()))) throw new Malformed();
+    }
+
+    private static UUID uuid(String text) {
+        try {
+            UUID value = UUID.fromString(text);
+            if (!value.toString().equalsIgnoreCase(text)) throw new Malformed();
+            return value;
+        } catch (IllegalArgumentException e) {
+            throw new Malformed();
+        }
+    }
+
+    private static String signedIn(String token) {
+        if (token == null) throw new Unauthenticated();
+        return token;
     }
 
     private String token(HttpServletRequest request) {
@@ -320,20 +350,108 @@ class CustomerApi {
                 .build();
     }
 
+    // ---- Verify and registered transfers (phase B) ------------------------------------------------
+
+    @GetMapping(LIMITS)
+    RegisteredTransfers.Limits limits(HttpServletRequest request) {
+        noBody(request);
+        return transfers.limits(signedIn(token(request)));
+    }
+
+    @GetMapping(VERIFICATION)
+    VerifyService.Status verification(HttpServletRequest request) {
+        noBody(request);
+        return verify.status(signedIn(token(request)));
+    }
+
+    @PostMapping(APPLICATIONS)
+    VerifyService.Result apply(HttpServletRequest request) {
+        String token = authorizedWrite(request);
+        var data = body(request, Set.of("requestId", "targetTier", "fixture"));
+        return verify.apply(token, uuid(text(data, "requestId")), text(data, "targetTier"), text(data, "fixture"));
+    }
+
+    @PostMapping(INTENTS)
+    ResponseEntity<RegisteredTransfers.Review> review(HttpServletRequest request) {
+        String token = authorizedWrite(request);
+        var data = body(request, Set.of("recipientReference", "amountKobo"));
+        var amount = data.get("amountKobo");
+        if (!amount.isIntegralNumber() || !amount.canConvertToLong()) throw new Malformed();
+        return ResponseEntity.status(201).body(transfers.review(token, text(data, "recipientReference"), amount.asLong()));
+    }
+
+    @PostMapping(CONFIRM)
+    ResponseEntity<RegisteredTransfers.Receipt> confirm(@PathVariable String id, HttpServletRequest request,
+                                                        HttpServletResponse response) {
+        noBody(request);
+        String token = authorizedWrite(request);
+        var keys = Collections.list(request.getHeaders("Idempotency-Key"));
+        if (keys.size() != 1) throw new Malformed();
+        var decision = transfers.confirm(token, uuid(id), uuid(keys.getFirst()),
+                UUID.fromString(response.getHeader("X-Trace-Id")));
+        int status = decision.replay() ? 200 : "POSTED".equals(decision.receipt().state()) ? 201 : 422;
+        return ResponseEntity.status(status).body(decision.receipt());
+    }
+
+    @GetMapping(PAYMENTS)
+    RegisteredTransfers.Page payments(HttpServletRequest request) {
+        noBody(request);
+        String token = signedIn(token(request));
+        request.getParameterMap().forEach((name, values) -> {
+            if (values.length != 1 || !(name.equals("limit") || name.equals("cursor"))) throw new Malformed();
+        });
+        String limit = request.getParameter("limit");
+        if (limit != null && !limit.matches("[1-9]|[1-4][0-9]|50")) throw new Malformed();
+        return transfers.history(token, request.getParameter("cursor"), limit == null ? 20 : Integer.parseInt(limit));
+    }
+
+    @GetMapping(PAYMENT)
+    RegisteredTransfers.Receipt payment(@PathVariable String id, HttpServletRequest request) {
+        noBody(request);
+        return transfers.receipt(signedIn(token(request)), uuid(id));
+    }
+
     // ---- errors --------------------------------------------------------------------------------
 
     static final class LoginFailed extends RuntimeException {}
 
-    @ExceptionHandler({Unauthenticated.class, Forbidden.class, CustomerPreAuth.Forbidden.class, Malformed.class,
-            TooLarge.class, Limited.class, LoginFailed.class, PasswordScreen.Rejected.class,
-            IllegalArgumentException.class, IllegalStateException.class, PasswordWork.Busy.class,
-            DataAccessException.class, TransactionException.class})
+    // Business errors raised by the verify and payments functions carry ZK* SQLSTATE codes.
+    private static String zkState(Throwable error) {
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            if (t instanceof java.sql.SQLException sql && sql.getSQLState() != null
+                    && sql.getSQLState().startsWith("ZK")) return sql.getSQLState();
+        }
+        return null;
+    }
+
+    @ExceptionHandler({Unauthenticated.class, NotFound.class, Forbidden.class, CustomerPreAuth.Forbidden.class,
+            Malformed.class, TooLarge.class, Limited.class, LoginFailed.class, PasswordScreen.Rejected.class,
+            RegisteredTransfers.IntentExpired.class, IllegalArgumentException.class, IllegalStateException.class,
+            PasswordWork.Busy.class, DataAccessException.class, TransactionException.class})
     ResponseEntity<Map<String, Object>> error(RuntimeException error, HttpServletResponse response) {
         var body = new LinkedHashMap<String, Object>();
         int status;
         String code;
+        String zk = zkState(error);
+        if (zk != null) {
+            switch (zk) {
+                case "ZKAUT" -> { status = 401; code = "UNAUTHENTICATED"; }
+                case "ZKNFD" -> { status = 404; code = "NOT_FOUND"; }
+                case "ZKCON" -> { status = 409; code = "KEY_CONFLICT"; }
+                case "ZKOPN" -> { status = 409; code = "APPLICATION_OPEN"; }
+                case "ZKSLF" -> { status = 422; code = "SELF_TRANSFER"; }
+                case "ZKLIM" -> { status = 429; code = "RATE_LIMITED"; }
+                default -> { status = 422; code = "INVALID_INPUT"; }
+            }
+            body.put("code", code);
+            body.put("retryable", false);
+            body.put("traceId", response.getHeader("X-Trace-Id"));
+            return ResponseEntity.status(status).body(body);
+        }
         switch (error) {
             case Unauthenticated e -> { status = 401; code = "UNAUTHENTICATED"; }
+            case NotFound e -> { status = 404; code = "NOT_FOUND"; }
+            case RegisteredTransfers.IntentExpired e -> { status = 422; code = "INTENT_EXPIRED"; }
             case LoginFailed e -> { status = 401; code = "LOGIN_FAILED"; }
             case Forbidden e -> { status = 403; code = "FORBIDDEN"; }
             case CustomerPreAuth.Forbidden e -> { status = 403; code = "FORBIDDEN"; }

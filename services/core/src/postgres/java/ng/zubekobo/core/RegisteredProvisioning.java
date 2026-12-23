@@ -32,8 +32,10 @@ final class RegisteredProvisioning {
             new Script("throttle-roles.sql"), new Migrate("throttle"),
             new Script("login-verifier-role.sql"), new Script("session-issuer-role.sql"),
             new Script("session-activity-grants.sql"), new Script("signup-throttle-grants.sql"),
-            new Script("portal-roles.sql"), new Migrate("portal"),
-            new Script("customer-app-role.sql"));
+            new Script("verify-roles.sql"), new Migrate("verify"),
+            new Script("payments-roles.sql"), new Migrate("payments"),
+            new Script("portal-roles.sql"), new Script("portal-payments-grants.sql"), new Migrate("portal"),
+            new Script("customer-app-role.sql"), new Script("customer-app-grants.sql"));
 
     private static final Pattern CREATES_ROLE = Pattern.compile("CREATE ROLE (\\w+)");
 
