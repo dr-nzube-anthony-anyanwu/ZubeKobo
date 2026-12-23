@@ -10,7 +10,7 @@ The [Windows PowerShell profile](../guides/INSTALLATION.md#keep-gcc-available-in
 |---|---|
 | What works? | M0–M2 passed their local exit checks. **Phase A is complete:** create account, log in, own ₦100,000 wallet, log out and return, on the local database and in Chrome. Try demo and the independent JDK lab still work. |
 | What changed most recently? | Work moved to [delivery phases](10-Roadmap.md#delivery-phases) and a [mobile plan](Mobile.md) was added. The local volume was backed up, upgraded from public V3 to V5 and provisioned with the customer schemas. |
-| What comes next? | **Phase E is complete** on disposable PostgreSQL and in Chrome: savings goals and simulated loans. The local volume is at phase D until the setup script runs again with approval. Next is phase F, staff access and Command. |
+| What comes next? | **Phase E is complete** on disposable PostgreSQL and in Chrome: savings goals and simulated loans. The local volume was upgraded with approval and every Chrome check passed there. Next is phase F, staff access and Command. |
 | What must remain true? | Java alone changes balances. A missed reply, deadline, missing lookup or pending status never authorizes a release, second payment or redirect. Keep every operation synthetic and local. |
 | What remains unverified? | End-to-end T05, reservation races after restart, live signed service traffic, deployment controls and all future AI features. See [open work](#open-work). |
 
@@ -598,3 +598,7 @@ With the core started with customers and bills enabled, `bill-browser-check.cjs`
 **Next test.** With approval, run the setup script on the local volume and repeat the Chrome checks there. Then phase F, staff access and Command.
 
 **Security check change.** Once phase D created real simulator keys in the git-ignored `infra/.secrets/pay`, `scripts/Guard.java` flagged them, because it walked every file without regard to `.gitignore`. Guard now skips only `./infra/.secrets/`, as it already skipped local `.env` files. It passed again and still flagged a deliberately misplaced `.pem` under docs/, which was removed. `git check-ignore` confirmed the secrets folder is ignored. Gitleaks staged and history scans are unchanged and passed.
+
+### 2026-12-23 · Phase E on the local machine
+
+With the builder's approval, `Enable-CustomerAccounts.ps1` saved a new backup under `%USERPROFILE%\ZubeKobo-backups` and applied finance V4 and payments V3. It ran 5 scripts and skipped 15 present steps. Before the checks: one LENDER account, zero issues in both ledgers, and non-opening accounts equal to the grants at 340,000,000 kobo. With the core running customers and bills, the savings-loans, bill (with simulator crash and restart), verify, transfer, account and demo Chrome checks all passed, with a core restart between batches for fresh signup counters. Afterwards: zero ledger issues, no active holds or loans, no bill with more than one PUT, and non-opening accounts equal to the grants at 410,000,000 kobo across 41 fictional wallets. No code changed. The simulator and core were left running for the builder. Next is phase F.
