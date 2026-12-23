@@ -1,13 +1,13 @@
 # ZubeKobo build sequence
 
-**23 December 2026 · Simulation only · Current phase A · Accounts**
+**23 December 2026 · Simulation only · Phase A complete · Next phase B · Personal banking**
 
 | Where we are | What that means for you |
 |---|---|
-| **Available today** | Try a transfer between Ada and Emeka, inspect balances and print a receipt in the [local demo](README.md#run-the-persistent-wallet). |
-| **Verified in tests** | Java preserves a payment hold after a lost reply. Internal registration, login, sessions, logout, throttling and staff identity checks pass on disposable PostgreSQL. |
-| **Building now** | Phase A. Password screening, customer HTTP routes, the welcome, create account and log in pages, and a registered wallet view. |
-| **Phase A is done when** | You can open the site, create an account, log out, log back in and see your own ₦100,000 wallet. Try demo still works separately. |
+| **Available today** | [Create an account](README.md#create-an-account), log in, see your own ₦100,000 wallet, sign out and come back. **Try demo** still opens the Ada and Emeka transfer walkthrough. |
+| **Verified** | Over HTTP on disposable PostgreSQL and in Chrome on the local database at 1440, 768 and 360 px. Java still preserves a payment hold after a lost reply. |
+| **Building next** | Phase B. Send money to another registered user by wallet reference, with review, confirmation, receipts and activity. |
+| **Phase B is done when** | Two accounts can pay each other, each sees only their own side and receipt, and a retried payment never moves money twice. |
 
 **How to follow the plan.** Work now moves in [delivery phases](#delivery-phases). Each phase ends with something you can open and use. P stages describe what customers can do, Command stages describe private staff tools and M milestones cover the supporting technology. A phase groups several of them.
 
@@ -15,8 +15,8 @@
 
 | Phase | Status | What you will be able to do |
 |---|---|---|
-| A · Accounts | **In progress** | Create account, log in, log out and return to your own wallet. Try demo stays separate. Finishes P1.3. |
-| B · Personal banking | Next | Send money to another registered user by wallet reference, review and confirm, receipts, activity, statements and a dashboard. P2. |
+| A · Accounts | **Complete** 23 Dec 2026 | Create account, log in, log out and return to your own wallet. Try demo stays separate. Finishes P1.3. |
+| B · Personal banking | **Next** | Send money to another registered user by wallet reference, review and confirm, receipts, activity, statements and a dashboard. P2. |
 | C · Payments engine | Planned | Holds settle or release correctly, the Go simulator runs as a service and you can pay a simulated electricity bill. Rest of M3, then P4. |
 | D · Savings and loans | Planned | Savings goals, then loan application, disbursement and repayment. P3 and P5. |
 | E · Staff and Command | Planned | Separate staff login with MFA and the private owner dashboard. P1.4 and Command 1–5. |
@@ -31,7 +31,7 @@
 | P1.0 · Ownership design | Complete | [Ownership rules](docs/P1-Ownership.md) separate temporary logins, durable records and disposable demo data. |
 | P1.1 · Identity boundaries | Foundation verified locally | Customer and staff records survive cleanup. Database checks require recorded MFA and reject expired or revoked sessions. Command paths stay closed. T13 and part of T17. |
 | P1.2 · Registration | Internal transaction and restart verified | One fictional profile, unique simulated account reference, individual NGN wallet and one balanced opening credit. Test duplicate requests, rollback and restart. T13–T14. |
-| P1.3 · Customer access | In progress | Create account, log in, resume a valid session, log out and return safely. Try demo stays separate. T15. |
+| P1.3 · Customer access | Complete locally (phase A) | Create account, log in, resume a valid session, log out and return safely. Try demo stays separate. T15 local subset. Hosted TLS, proxy-aware limits and shared keys remain for M6. |
 | P1.4 · Staff access | Planned | Controlled owner enrollment, MFA recovery, permissions and revocation. Required before private reports. T17. |
 | P2 · Personal banking | Planned | Personal dashboard, beneficiaries, recipient review, transaction authorization, customer transfers, receipts and private statements. T16. |
 | P3 · Savings | Planned | Create goals, deposit, withdraw and follow progress without double spending. T20. |

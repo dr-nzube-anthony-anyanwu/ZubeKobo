@@ -8,9 +8,9 @@ The [Windows PowerShell profile](../guides/INSTALLATION.md#keep-gcc-available-in
 
 | Question | Current answer |
 |---|---|
-| What works? | M0–M2 passed their local exit checks. The primary wallet uses Spring Boot and PostgreSQL. The original JDK lab remains independent. Phase A registered accounts pass over HTTP on disposable PostgreSQL. |
-| What changed most recently? | Work moved to [delivery phases](10-Roadmap.md#delivery-phases) and a [mobile plan](Mobile.md) was added. Phase A added password screening, provisioning, the portal read, six customer routes and the welcome, signup, login and wallet pages. |
-| What comes next? | Finish phase A: with approval, back up and provision the local database, then check the pages in Chrome. Then phase B, registered transfers. M3.9 remains inside phase C. |
+| What works? | M0–M2 passed their local exit checks. **Phase A is complete:** create account, log in, own ₦100,000 wallet, log out and return, on the local database and in Chrome. Try demo and the independent JDK lab still work. |
+| What changed most recently? | Work moved to [delivery phases](10-Roadmap.md#delivery-phases) and a [mobile plan](Mobile.md) was added. The local volume was backed up, upgraded from public V3 to V5 and provisioned with the customer schemas. |
+| What comes next? | Phase B, registered transfers by wallet reference (T16). M3.9 remains inside phase C. |
 | What must remain true? | Java alone changes balances. A missed reply, deadline, missing lookup or pending status never authorizes a release, second payment or redirect. Keep every operation synthetic and local. |
 | What remains unverified? | End-to-end T05, reservation races after restart, live signed service traffic, deployment controls and all future AI features. See [open work](#open-work). |
 
@@ -472,3 +472,19 @@ Root `.\scripts\Test-Go.ps1 -Java -Race` passed both packages, vet and race dete
 **Recovery.** Disposable databases only so far. See [customer accounts recovery](../guides/POSTGRES.md#customer-accounts).
 
 **Next test.** After approval, run the setup script against the local volume, then create, sign out of and return to an account in Chrome at 360, 768 and 1440 px.
+
+### 2026-12-23 · Phase A complete · Local database and Chrome
+
+**Authorization.** The builder approved running the setup against the local volume and checking the pages in Chrome.
+
+**Observed problem and fix.** The first script run failed at once because the call wrapped the script in `2>&1`, and Windows PowerShell 5.1 then treats Docker progress on stderr as an error. Nothing but the container start had happened. The second run saved a backup, and Spring's normal startup migrated the public schema from V3 to V5. Then the provision profile stopped before setup. It had set `spring.main.web-application-type=none`, but WebSecurity needs HttpSecurity, which exists only in a web context. Neither test had started the real profile. The V5 checks afterwards showed V1–V5 successful, zero `ledger_issue` rows, zero holds and no customer schemas. [ProvisionProfileTests](../services/core/src/postgres-test/java/ng/zubekobo/core/ProvisionProfileTests.java) now starts the real `provision` profile with `zubekobo.provision.exit=false`. The profile keeps the web layer on a random loopback port with demo and customer routes off. Its configtree import is optional.
+
+**Local upgrade.** A third run saved a fresh `pg_dump` under `%USERPROFILE%\ZubeKobo-backups` and ran all 14 role scripts and 14 migrations: identity V1–V6, finance V1–V2, staff V1–V2, registration V1, throttle V1–V2 and portal V1. Startup with `--zubekobo.customers.enabled=true` passed the provisioning check.
+
+**Chrome.** The new [account-browser-check.cjs](../scripts/account-browser-check.cjs) passed at 1440, 768 and 360 px. It covers welcome labels, weak-password and mismatch messages, signup into the new wallet with ₦100,000.00 and a ZK reference, hide and show, reload, a second device, logout on one device only, a generic wrong-password message, return to the same wallet and the Try demo link. It saw no page errors or off-origin requests. Screenshot review found low contrast for Hide balance over the card pattern. A solid background fixed it and the check passed again. The existing `core-browser-check.cjs` demo regression passed against the upgraded V5 database. Afterwards there were zero ledger issues and balanced opening entries for the two fictional check accounts.
+
+**Verification.** `.\mvnw.cmd -Ppostgres verify` passed 81 tests with zero failures, errors or skips. Its final repackage step failed only because the running core held the JAR open on Windows. That JAR had been packaged from the same sources after the fix. The default build is unchanged at 11 passing tests.
+
+**Remaining limits.** Local loopback only. Hosted TLS cookies, trusted-proxy client addresses, a shared customer key, a multi-instance pre-authentication store, scheduled login and throttle cleanup and the mobile-ready rate-limit redesign remain for later phases. Screen-reader and native print checks are still open.
+
+**Next test.** Phase B: transfer ₦20,000 between two registered ₦100,000 wallets by reference. Require ₦80,000 and ₦120,000, one journal and participant-only receipts (T16).

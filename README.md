@@ -22,7 +22,7 @@ P1.3 connects [shared login limits](docs/05-Database.md#p13-customer-login-limit
 
 | Component | State | Entry point |
 |---|---|---|
-| Registered accounts | Phase A. Create account, log in, own wallet, log out and return, verified over HTTP on disposable PostgreSQL. Needs a one-time [local setup](guides/POSTGRES.md#customer-accounts). | [Open ZubeKobo](http://127.0.0.1:8080) |
+| Registered accounts | Phase A complete. Create account, log in, own wallet, log out and return. Verified over HTTP on disposable PostgreSQL and in Chrome on the local database. Needs a one-time [local setup](guides/POSTGRES.md#customer-accounts). | [Open ZubeKobo](http://127.0.0.1:8080) |
 | PostgreSQL demo wallet | M2 verified locally. The 30-minute Ada and Emeka simulation behind **Try demo**. | [Open wallet](http://127.0.0.1:8080/wallet.html) |
 | Standalone teaching wallet | M1 verified locally with JDK 21 | [Open lab](http://127.0.0.1:8068) |
 | Payment simulator | M3.8 verifies recovery after a lost reply and PostgreSQL restart. Holds remain active during lookup. Provider calls use stubs and settlement is pending. | [Recovery contract](contracts/provider-v1.md#reservation-recovery) |
@@ -117,6 +117,7 @@ Run each command from the directory shown. The [installation guide](guides/INSTA
 | Repository root | `.\scripts\Test-Go.ps1 -Java` | Compile the Java signer and verify its requests in Go with a temporary key. Requires JDK 21 and Go |
 | services/core | `.\mvnw.cmd -Ppostgres verify` | Disposable PostgreSQL tests for migrations, posting, rollback, concurrent reservations and lost-reply recovery across restart |
 | Root | `node scripts/core-browser-check.cjs` | [Chrome wallet checks](guides/POSTGRES.md) with the local core running |
+| Root | `node scripts/account-browser-check.cjs` | Chrome account journey at 1440, 768 and 360 px with customers enabled. Creates one fictional account per run |
 | Root | `node scripts/browser-check.cjs` | [Chrome lab checks](guides/CHECKS.md) with the standalone lab running |
 | Root | `.\scripts\Test-Go.ps1` | Run Go tests and vet on Windows using installed or portable Go. Also available as **ZubeKobo - Verify Go** in VS Code |
 | services/pay | `go test ./...` followed by `go vet ./...` | Go provider contract and static analysis. Run `go test -race ./...` on a supported toolchain |

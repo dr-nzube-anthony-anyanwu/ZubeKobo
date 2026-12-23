@@ -24,31 +24,41 @@ class ProvisionRunner implements ApplicationRunner {
     private final String adminUser;
     private final String adminPassword;
     private final Path infra;
+    private final boolean exit;
+    private volatile RegisteredProvisioning.Report report;
+    private volatile Exception failure;
 
     ProvisionRunner(ConfigurableApplicationContext context,
                     @Value("${spring.datasource.url}") String url,
                     @Value("${zubekobo.provision.admin-user:postgres}") String adminUser,
                     @Value("${admin}") String adminPassword,
-                    @Value("${zubekobo.provision.infra:../../infra}") String infra) {
+                    @Value("${zubekobo.provision.infra:../../infra}") String infra,
+                    @Value("${zubekobo.provision.exit:true}") boolean exit) {
         this.context = context;
         this.url = url;
         this.adminUser = adminUser;
         this.adminPassword = adminPassword.strip();
         this.infra = Path.of(infra);
+        this.exit = exit;
     }
 
     @Override
-    public void run(ApplicationArguments args) throws Exception {
-        int code = 0;
+    public void run(ApplicationArguments args) {
         try {
-            var report = RegisteredProvisioning.apply(url, adminUser, adminPassword, infra);
+            report = RegisteredProvisioning.apply(url, adminUser, adminPassword, infra);
             LOG.info("Customer accounts provisioned: {} scripts run, {} already present, {} migrations applied",
                     report.scriptsRun(), report.scriptsSkipped(), report.migrationsApplied());
-        } catch (Exception failure) {
-            LOG.error("Customer account provisioning failed: {}", failure.getMessage());
-            code = 1;
+        } catch (Exception problem) {
+            failure = problem;
+            LOG.error("Customer account provisioning failed: {}", problem.getMessage());
         }
-        int exit = code;
-        System.exit(SpringApplication.exit(context, () -> exit));
+        if (exit) {
+            int code = failure == null ? 0 : 1;
+            System.exit(SpringApplication.exit(context, () -> code));
+        }
     }
+
+    RegisteredProvisioning.Report report() { return report; }
+
+    Exception failure() { return failure; }
 }

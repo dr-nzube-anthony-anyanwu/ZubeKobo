@@ -27,7 +27,7 @@ form small{font-size:13px;color:#49645d}form .primary{margin-top:16px}form .back
 .wallet svg{position:absolute;right:-8%;top:-12%;height:135%;opacity:.45;z-index:-1}
 .wallet b{background:#d4ff91;color:#173c30;border-radius:18px;font-size:12px;padding:4px 12px}
 .wallet h2{font-size:clamp(34px,5vw,54px);margin:12px 0 44px;font-variant-numeric:tabular-nums}
-.bottom{font-size:14px;color:#dcf2e7}.onDark{background:transparent;color:white;border-color:#ffffff66;padding:7px 12px;font-size:14px}.onDark:hover{background:#ffffff1a}
+.bottom{font-size:14px;color:#dcf2e7}.onDark{background:#083d36;color:white;border-color:#ffffff80;padding:7px 12px;font-size:14px}.onDark:hover{background:#0e5a4e;border-color:white}
 dl{margin:16px 0}dt{font-size:13px;color:#49645d;margin-top:10px}dd{margin:2px 0 0;font-weight:600}code{overflow-wrap:anywhere;font-size:14px}
 .hint{font-size:14px;margin-top:16px}.next{margin-top:24px}.next .button{margin-top:16px}
 .notice,footer{font-size:13px;text-align:center;margin-top:26px;color:#55726a}
