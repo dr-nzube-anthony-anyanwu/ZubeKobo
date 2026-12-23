@@ -6,7 +6,8 @@
   const views = ['welcome', 'signup', 'login', 'dashboard'];
   const naira = new Intl.NumberFormat('en-NG', {style: 'currency', currency: 'NGN'});
   const state = {csrf: null, hidden: false, balance: null, lastActivity: 0, pending: null, busy: false,
-    limits: null, review: null, cursor: null, signup: null, generation: 0};
+    limits: null, review: null, cursor: null, signup: null, generation: 0,
+    verification: null, fixtureSignature: null, camera: null, captured: false, reviewTimer: null};
 
   const reasons = {
     TOO_SHORT: 'Your password needs at least 15 characters.',
@@ -114,6 +115,7 @@
       if (limits.status === 200) paintLimits(limits.data);
       if (verification.status === 200) paintSetup(verification.data);
       await loadActivity(true);
+      await loadHistory();
     } catch { say('We could not refresh your wallet. Check the local server and try again.'); }
   }
 
@@ -129,40 +131,260 @@
     $('resets').textContent = 'Daily limit resets at ' + lagosTime.format(new Date(limits.resetsAt)) + ' Lagos time.';
   }
 
+  // ---- Verify upgrades (phase C). Every choice is a labelled sample. The camera never uploads. ----
+
+  const nextCopy = {
+    TIER_1: ['Finish setup to start sending', 'Complete a simulated identity check with a sample identity. No real ID, BVN or NIN is used or stored. You can already receive money.'],
+    TIER_2: ['Upgrade to Tier 2 · Plus', 'Raise your limits to ₦100,000 per payment and ₦200,000 per day. Take a picture with your camera, which stays on this device, or use a sample selfie. This is a simulated check and no face matching takes place.'],
+    TIER_3: ['Upgrade to Tier 3 · Enhanced', 'Raise your limits to ₦500,000 per payment and ₦1,000,000 per day. Choose a fictional address and a sample electricity bill. A simulated reviewer decides shortly after you submit.']
+  };
+  const legends = {IDENTITY: 'Choose a sample identity', SELFIE: 'Choose how to do the selfie step', ADDRESS: 'Choose a fictional address', BILL: 'Choose a sample bill'};
+  const reasonText = {
+    NAME_MISMATCH: 'the sample name does not match your profile', DOCUMENT_EXPIRED: 'the sample document has expired',
+    POOR_QUALITY: 'the sample selfie is too dark', STALE_DOCUMENT: 'the sample bill is more than three months old',
+    ADDRESS_MISMATCH: 'the bill is for a different address', STALE_APPLICATION: 'your tier changed while it was waiting'
+  };
+  const tierOrder = ['UNVERIFIED', 'TIER_1', 'TIER_2', 'TIER_3'];
+
+  function stopCamera(clear) {
+    if (state.camera) { state.camera.getTracks().forEach(t => t.stop()); state.camera = null; }
+    const video = $('preview');
+    video.srcObject = null; video.hidden = true;
+    if (clear) {
+      const canvas = $('snapshot');
+      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+      canvas.width = 0; canvas.height = 0; canvas.hidden = true;
+      state.captured = false;
+    }
+    $('capture').hidden = true;
+    $('startCamera').hidden = !!state.captured;
+    $('retake').hidden = !state.captured;
+    $('cancelCamera').hidden = !state.captured;
+  }
+
+  function cameraChosen() {
+    const chosen = document.querySelector('input[name=kind-SELFIE]:checked');
+    return !!chosen && chosen.value === 'DEMO-SELFIE-00';
+  }
+
+  function showCameraPanel() {
+    const on = cameraChosen();
+    $('camera').hidden = !on;
+    if (!on) stopCamera(true);
+  }
+
+  async function startCamera() {
+    stopCamera(true);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      useSample('Your browser cannot use a camera here. A sample selfie is selected instead.'); return;
+    }
+    try {
+      state.camera = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user'}, audio: false});
+    } catch {
+      useSample('The camera is not available or permission was not given. A sample selfie is selected instead.'); return;
+    }
+    const video = $('preview');
+    video.srcObject = state.camera; video.hidden = false;
+    await video.play().catch(() => {});
+    $('startCamera').hidden = true; $('capture').hidden = false; $('cancelCamera').hidden = false;
+  }
+
+  function capture() {
+    const video = $('preview');
+    const canvas = $('snapshot');
+    canvas.width = video.videoWidth || 320; canvas.height = video.videoHeight || 240;
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.hidden = false;
+    state.captured = true;
+    stopCamera(false);  // the camera turns off as soon as the picture is taken
+  }
+
+  function useSample(message) {
+    stopCamera(true);
+    const sample = document.querySelector('input[name=kind-SELFIE]:not([value="DEMO-SELFIE-00"])');
+    if (sample) sample.checked = true;
+    $('camera').hidden = true;
+    if (message) say(message);
+  }
+
+  $('startCamera').addEventListener('click', startCamera);
+  $('capture').addEventListener('click', capture);
+  $('retake').addEventListener('click', startCamera);
+  $('cancelCamera').addEventListener('click', () => useSample(''));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopCamera(true); });
+  window.addEventListener('pagehide', () => stopCamera(true));
+
   function paintSetup(verification) {
-    const unverified = verification.tier === 'UNVERIFIED';
-    $('setup').hidden = !unverified;
-    if (!unverified) return;
+    state.verification = verification;
+    $('setup').hidden = false;
+    const tier = verification.tier;
+    $('setupTier').textContent = tierNames[tier] || tier;
+    $('setupTier').classList.toggle('verified', tier !== 'UNVERIFIED');
+    [...$('progress').children].forEach((step, index) => {
+      step.classList.toggle('done', index <= tierOrder.indexOf(tier));
+      step.classList.toggle('current', index === tierOrder.indexOf(tier));
+    });
+    const next = verification.nextTier;
+    const open = verification.openApplication;
+    $('openApplication').hidden = !open;
+    $('openApplication').textContent = open === 'IN_REVIEW'
+      ? 'Your application is in review by the simulated reviewer. You keep your current limits until it is decided.'
+      : open ? 'Your application is being checked.' : '';
+    if (!next) {
+      $('setupTitle').textContent = 'Highest tier reached';
+      $('setupIntro').textContent = 'You are Tier 3 · Enhanced. All verification steps are complete.';
+      $('setupForm').hidden = true;
+    } else {
+      $('setupTitle').textContent = nextCopy[next][0];
+      $('setupIntro').textContent = nextCopy[next][1];
+      $('setupForm').hidden = !!open;
+      const signature = next + verification.fixtures.map(f => f.code).join();
+      if (state.fixtureSignature !== signature) {
+        state.fixtureSignature = signature;
+        renderFixtures(verification.fixtures);
+      }
+    }
+    if (open === 'IN_REVIEW') pollReview();
+    paintNotices(verification.notices || []);
+  }
+
+  function renderFixtures(fixtures) {
+    stopCamera(true);
     const box = $('fixtures');
-    if (!box.childElementCount) {
-      verification.fixtures.forEach((fixture, index) => {
+    box.replaceChildren();
+    const kinds = [...new Set(fixtures.map(f => f.kind))].sort((a, b) =>
+      ['IDENTITY', 'SELFIE', 'ADDRESS', 'BILL'].indexOf(a) - ['IDENTITY', 'SELFIE', 'ADDRESS', 'BILL'].indexOf(b));
+    kinds.forEach(kind => {
+      const set = document.createElement('fieldset');
+      const legend = document.createElement('legend');
+      legend.textContent = legends[kind] || kind;
+      set.append(legend);
+      const options = fixtures.filter(f => f.kind === kind).sort((a, b) => a.code.localeCompare(b.code));
+      // Default to a sample. The camera is only used after an explicit choice and click.
+      const preferred = options.find(f => f.code !== 'DEMO-SELFIE-00') || options[0];
+      options.forEach(fixture => {
         const label = document.createElement('label');
         label.className = 'option';
         const input = document.createElement('input');
-        input.type = 'radio'; input.name = 'fixture'; input.value = fixture.code; input.checked = index === 0;
-        label.append(input, ' ' + fixture.code + ' · ' + fixture.label);
-        box.append(label);
+        input.type = 'radio'; input.name = 'kind-' + kind; input.value = fixture.code;
+        input.checked = fixture === preferred;
+        const text = document.createElement('span');
+        text.textContent = fixture.code === 'DEMO-SELFIE-00' ? 'Use my camera · nothing leaves this device' : fixture.label;
+        if (kind === 'BILL') {
+          const bill = document.createElement('span');
+          bill.className = 'bill';
+          const mark = document.createElement('b');
+          mark.textContent = 'SAMPLE · NOT A REAL BILL';
+          bill.append(mark, 'ZubeKobo Power (fictional) · watermarked sample');
+          text.append(bill);
+        }
+        label.append(input, text);
+        set.append(label);
       });
-    }
+      box.append(set);
+    });
+    box.querySelectorAll('input[name=kind-SELFIE]').forEach(i => i.addEventListener('change', showCameraPanel));
+    showCameraPanel();
+  }
+
+  function paintNotices(notices) {
+    const box = $('notices');
+    box.replaceChildren();
+    notices.forEach(notice => {
+      const card = document.createElement('div');
+      card.className = 'notice-card' + (notice.outcome === 'REJECTED' ? ' rejected' : '');
+      card.setAttribute('role', 'status');
+      const text = document.createElement('span');
+      text.textContent = notice.outcome === 'APPROVED'
+        ? 'Simulated check approved. You are now ' + (tierNames[notice.tier] || notice.tier) + '.'
+        : 'Simulated check not approved: ' + (reasonText[notice.reason] || 'please try another sample') + '.';
+      const dismiss = document.createElement('button');
+      dismiss.type = 'button';
+      dismiss.textContent = 'Dismiss';
+      dismiss.addEventListener('click', async () => {
+        dismiss.disabled = true;
+        try { await call('verification/notices/' + notice.id + '/read', {method: 'POST', csrf: state.csrf}); } catch { /* retry next refresh */ }
+        card.remove();
+      });
+      card.append(text, dismiss);
+      box.append(card);
+    });
+  }
+
+  async function loadHistory() {
+    const generation = state.generation;
+    const result = await call('verification/history');
+    if (generation !== state.generation || result.status !== 200) return;
+    const words = {CREATED: 'Account created', SUBMITTED: 'Submitted', IN_REVIEW: 'In simulated review', APPROVED: 'Approved', REJECTED: 'Not approved'};
+    $('history').replaceChildren(...result.data.items.map(item => {
+      const li = document.createElement('li');
+      const parts = [lagosTime.format(new Date(item.at)), words[item.kind] || item.kind];
+      if (item.toTier && item.kind !== 'CREATED') parts.push('for ' + (tierNames[item.toTier] || item.toTier));
+      if (item.fixture) parts.push(item.fixture);
+      if (item.extraFixture) parts.push(item.extraFixture);
+      if (item.reason) parts.push(reasonText[item.reason] || item.reason);
+      li.textContent = parts.join(' · ');
+      return li;
+    }));
+  }
+
+  // While a Tier 3 application waits, check again every few seconds for up to three minutes.
+  function pollReview() {
+    if (state.reviewTimer) return;
+    const generation = state.generation;
+    const started = Date.now();
+    state.reviewTimer = setInterval(async () => {
+      if (generation !== state.generation || Date.now() - started > 180000) {
+        clearInterval(state.reviewTimer); state.reviewTimer = null; return;
+      }
+      const result = await call('verification').catch(() => null);
+      if (result && result.status === 200 && result.data.openApplication !== 'IN_REVIEW') {
+        clearInterval(state.reviewTimer); state.reviewTimer = null;
+        await refreshMoney();
+      }
+    }, 4000);
   }
 
   $('setupForm').addEventListener('submit', event => {
     event.preventDefault();
     guarded($('setupSubmit'), async () => {
-      const chosen = document.querySelector('input[name=fixture]:checked');
-      if (!chosen) { say('Please choose a sample identity.'); return; }
-      let result;
-      try {
-        result = await call('verification-applications', {method: 'POST', csrf: state.csrf,
-          body: {requestId: crypto.randomUUID(), targetTier: 'TIER_1', fixture: chosen.value}});
-      } catch { result = null; }
-      if (!result || result.status !== 200) { say(explain(result, 'The simulated check could not run. Please try again.')); return; }
-      if (result.data.outcome === 'APPROVED') {
-        say('Simulated check approved. You are now Tier 1 · Basic and can send up to ' + money(2500000) + ' per payment.', true);
-      } else {
-        const why = {NAME_MISMATCH: 'the sample name does not match your profile', DOCUMENT_EXPIRED: 'the sample document has expired'};
-        say('Simulated check not approved: ' + (why[result.data.reason] || 'please try another sample') + '. Choose another sample identity.');
+      const next = state.verification && state.verification.nextTier;
+      if (!next) return;
+      const pick = kind => { const i = document.querySelector('input[name=kind-' + kind + ']:checked'); return i && i.value; };
+      let fixture; let extraFixture;
+      if (next === 'TIER_1') fixture = pick('IDENTITY');
+      if (next === 'TIER_2') {
+        fixture = pick('SELFIE');
+        if (fixture === 'DEMO-SELFIE-00' && !state.captured) { say('Start the camera and capture a picture first, or choose a sample selfie.'); return; }
       }
+      if (next === 'TIER_3') { fixture = pick('ADDRESS'); extraFixture = pick('BILL'); }
+      if (!fixture || (next === 'TIER_3' && !extraFixture)) { say('Please choose an option for each step.'); return; }
+      // The picture never leaves the page: only the step code is sent, and the picture is erased now.
+      stopCamera(true);
+      const body = {requestId: crypto.randomUUID(), targetTier: next, fixture};
+      if (extraFixture) body.extraFixture = extraFixture;
+      let result;
+      try { result = await call('verification-applications', {method: 'POST', csrf: state.csrf, body}); }
+      catch { result = null; }
+      if (!result || result.status !== 200) { say(explain(result, 'The simulated check could not run. Please try again.')); return; }
+      const outcome = result.data.outcome;
+      if (outcome === 'IN_REVIEW') {
+        say('Submitted. The simulated reviewer will decide shortly.', true);
+      } else if (outcome === 'APPROVED') {
+        say('Simulated check approved. You are now ' + (tierNames[next] || next) + '.', true);
+      } else if (outcome === 'REJECTED') {
+        say('Simulated check not approved: ' + (reasonText[result.data.reason] || 'please try another sample') + '. Choose another option.');
+      }
+      // An instant decision was just shown, so its notice is already seen. Tier 3 notices stay until dismissed.
+      if (outcome === 'APPROVED' || outcome === 'REJECTED') {
+        const fresh = await call('verification').catch(() => null);
+        if (fresh && fresh.status === 200) {
+          for (const n of fresh.data.notices) {
+            await call('verification/notices/' + n.id + '/read', {method: 'POST', csrf: state.csrf}).catch(() => null);
+          }
+        }
+      }
+      state.fixtureSignature = null;
       await refreshMoney();
     });
   });
@@ -361,6 +583,10 @@
 
   $('signout').addEventListener('click', () => guarded($('signout'), async () => {
     state.generation++;
+    stopCamera(true);
+    if (state.reviewTimer) { clearInterval(state.reviewTimer); state.reviewTimer = null; }
+    state.verification = null; state.fixtureSignature = null;
+    $('notices').replaceChildren(); $('history').replaceChildren();
     try { await call('logout', {method: 'POST', csrf: state.csrf}); } catch { /* signed out locally below */ }
     state.csrf = null; state.balance = null; state.limits = null; state.pending = null;
     $('entries').replaceChildren(); $('fixtures').replaceChildren(); $('retryConfirm').hidden = true;

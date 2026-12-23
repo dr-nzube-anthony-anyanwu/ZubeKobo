@@ -74,13 +74,28 @@
 <p class="hint"><a href="/wallet.html">Try demo</a> to see the ledger behind a transfer.</p>
 </section>
 </div>
+<div id="notices"></div>
 <section class="panel setup" id="setup" hidden aria-labelledby="setupTitle">
 <div class="line"><h3 id="setupTitle">Finish setup to start sending</h3><span class="tier" id="setupTier">Unverified</span></div>
-<p>Complete a simulated identity check with a sample identity. No real ID, BVN or NIN is used or stored. You can already receive money.</p>
+<ol class="progress" id="progress" aria-label="Verification progress"><li>Unverified</li><li>Tier 1 · Basic</li><li>Tier 2 · Plus</li><li>Tier 3 · Enhanced</li></ol>
+<p id="setupIntro"></p>
+<p id="openApplication" class="pending" role="status" hidden></p>
 <form id="setupForm" novalidate>
-<fieldset><legend>Choose a sample identity</legend><div id="fixtures"></div></fieldset>
+<div id="fixtures"></div>
+<div id="camera" class="camera" hidden>
+<p>Your picture stays inside this page and is deleted when you continue, cancel or leave. Nothing is uploaded or stored. This is a simulated step, not real identity verification, and no face matching takes place.</p>
+<video id="preview" playsinline muted hidden></video>
+<canvas id="snapshot" hidden aria-label="Your captured picture, shown only on this device"></canvas>
+<div class="cameraActions">
+<button type="button" id="startCamera">Start camera</button>
+<button type="button" id="capture" hidden>Capture</button>
+<button type="button" id="retake" hidden>Retake</button>
+<button type="button" id="cancelCamera" hidden>Cancel</button>
+</div>
+</div>
 <button class="primary" id="setupSubmit">Run simulated check</button>
 </form>
+<details id="historyBox"><summary>Verification history</summary><ol id="history"></ol></details>
 </section>
 <div class="columns lower">
 <section class="panel" aria-labelledby="sendTitle">

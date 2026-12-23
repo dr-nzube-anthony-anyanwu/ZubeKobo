@@ -59,6 +59,8 @@ class CustomerApi {
     private static final String LIMITS = BASE + "/limits";
     private static final String VERIFICATION = BASE + "/verification";
     private static final String APPLICATIONS = BASE + "/verification-applications";
+    private static final String HISTORY = VERIFICATION + "/history";
+    private static final String NOTICE_READ = VERIFICATION + "/notices/{id}/read";
     private static final String INTENTS = BASE + "/transfer-intents";
     private static final String CONFIRM = INTENTS + "/{id}/confirm";
     private static final String PAYMENTS = BASE + "/payments";
@@ -135,8 +137,9 @@ class CustomerApi {
                 .csrf(c -> c.ignoringRequestMatchers(BASE + "/**"))
                 .authorizeHttpRequests(r -> r
                         .requestMatchers(HttpMethod.POST, PREAUTH, REGISTER, LOGIN, LOGOUT, ACTIVITY, APPLICATIONS,
-                                INTENTS, INTENTS + "/*/confirm").permitAll()
-                        .requestMatchers(HttpMethod.GET, ME, LIMITS, VERIFICATION, PAYMENTS, PAYMENTS + "/*").permitAll()
+                                INTENTS, INTENTS + "/*/confirm", VERIFICATION + "/notices/*/read").permitAll()
+                        .requestMatchers(HttpMethod.GET, ME, LIMITS, VERIFICATION, HISTORY, PAYMENTS, PAYMENTS + "/*")
+                                .permitAll()
                         .anyRequest().denyAll())
                 .build();
     }
@@ -149,7 +152,10 @@ class CustomerApi {
                 .logout(l -> l.disable())
                 .headers(h -> h.contentSecurityPolicy(c -> c.policyDirectives(
                         "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
-                        + "img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")))
+                        + "img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"))
+                        // Only this page may ask for the camera, for the optional on-device selfie step.
+                        .addHeaderWriter(new org.springframework.security.web.header.writers.StaticHeadersWriter(
+                                "Permissions-Policy", "camera=(self), microphone=(), geolocation=()")))
                 .authorizeHttpRequests(r -> r.requestMatchers(HttpMethod.GET, PAGES).permitAll()
                         .anyRequest().denyAll())
                 .build();
@@ -229,7 +235,25 @@ class CustomerApi {
         }
     }
 
+    private static JsonNode body(HttpServletRequest request, Set<String> required, Set<String> optional) {
+        var data = bodyOf(request);
+        int present = 0;
+        for (String field : required) {
+            if (!data.has(field)) throw new Malformed();
+            present++;
+        }
+        for (String field : optional) {
+            if (data.has(field)) present++;
+        }
+        if (data.size() != present) throw new Malformed();
+        return data;
+    }
+
     private static JsonNode body(HttpServletRequest request, Set<String> fields) {
+        return body(request, fields, Set.of());
+    }
+
+    private static JsonNode bodyOf(HttpServletRequest request) {
         try {
             String type = request.getContentType();
             if (type == null || !MediaType.APPLICATION_JSON.includes(MediaType.parseMediaType(type))) {
@@ -238,10 +262,7 @@ class CustomerApi {
             byte[] raw = request.getInputStream().readNBytes(4097);
             if (raw.length > 4096) throw new TooLarge();
             var data = JSON.readTree(raw);
-            if (data == null || !data.isObject() || data.size() != fields.size()) throw new Malformed();
-            for (String field : fields) {
-                if (!data.has(field)) throw new Malformed();
-            }
+            if (data == null || !data.isObject()) throw new Malformed();
             return data;
         } catch (JacksonException | IOException | IllegalArgumentException e) {
             throw new Malformed();
@@ -367,8 +388,24 @@ class CustomerApi {
     @PostMapping(APPLICATIONS)
     VerifyService.Result apply(HttpServletRequest request) {
         String token = authorizedWrite(request);
-        var data = body(request, Set.of("requestId", "targetTier", "fixture"));
-        return verify.apply(token, uuid(text(data, "requestId")), text(data, "targetTier"), text(data, "fixture"));
+        // Only these fields. An image, document or tier field is refused as malformed.
+        var data = body(request, Set.of("requestId", "targetTier", "fixture"), Set.of("extraFixture"));
+        String extra = data.has("extraFixture") ? text(data, "extraFixture") : null;
+        return verify.apply(token, uuid(text(data, "requestId")), text(data, "targetTier"), text(data, "fixture"),
+                extra);
+    }
+
+    @GetMapping(HISTORY)
+    VerifyService.History verificationHistory(HttpServletRequest request) {
+        noBody(request);
+        return verify.history(signedIn(token(request)));
+    }
+
+    @PostMapping(NOTICE_READ)
+    ResponseEntity<Void> readNotice(@PathVariable String id, HttpServletRequest request) {
+        noBody(request);
+        verify.readNotice(authorizedWrite(request), uuid(id));
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping(INTENTS)

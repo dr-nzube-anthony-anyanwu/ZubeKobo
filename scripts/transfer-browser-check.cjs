@@ -46,6 +46,7 @@ async function run() {
 
     // Unverified: setup card shows, limits are zero, a transfer is refused with a clear reason.
     assert.ok(await ngozi.isVisible('#setup'));
+    assert.equal(await text(ngozi, 'setupTitle'), 'Finish setup to start sending');
     assert.equal(await text(ngozi, 'tierBadge'), 'Unverified');
     assert.ok((await text(ngozi, 'remaining')).includes('0.00'));
     await send(ngozi, tundeRef, '1,000');
@@ -62,7 +63,7 @@ async function run() {
     await ngozi.check('input[value="DEMO-ID-01"]');
     await ngozi.click('#setupSubmit');
     await statusIncludes(ngozi, 'Tier 1');
-    await ngozi.waitForSelector('#setup', {state: 'hidden'});
+    await ngozi.waitForFunction(() => document.getElementById('tierBadge').textContent === 'Tier 1 · Basic');
     assert.equal(await text(ngozi, 'tierBadge'), 'Tier 1 · Basic');
     assert.ok((await text(ngozi, 'remaining')).includes('50,000.00'));
 

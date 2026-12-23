@@ -53,7 +53,9 @@ class SessionApi {
                 .logout(l -> l.disable())
                 .headers(h -> h.contentSecurityPolicy(c -> c.policyDirectives(
                         "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
-                        + "img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")))
+                        + "img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"))
+                        .addHeaderWriter(new org.springframework.security.web.header.writers.StaticHeadersWriter(
+                                "Permissions-Policy", "camera=(), microphone=(), geolocation=()")))
                 .authorizeHttpRequests(r -> r.requestMatchers(HttpMethod.GET, paths).permitAll()
                         .anyRequest().denyAll()).build();
     }

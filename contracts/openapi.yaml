@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZubeKobo local banking simulation
-  version: 1.4.0
+  version: 1.5.0
   description: All operations use no-store and return X-Trace-Id. Only history accepts query parameters. Only transfer submission, customer registration and customer login accept a body. Customer operations need zubekobo.customers.enabled and a provisioned database.
 servers:
   - url: http://127.0.0.1:8080/api/v1
@@ -358,7 +358,9 @@ paths:
       tags: [customer, verify]
       description: >-
         Request the next tier with one allowlisted sample fixture. A server-side simulated verifier decides.
-        Replaying a requestId returns its original outcome. Phase B accepts TIER_1 only.
+        Replaying a requestId returns its original outcome. TIER_1 takes an IDENTITY fixture, TIER_2 a SELFIE
+        fixture (DEMO-SELFIE-00 is the on-device camera step: no image is ever sent), TIER_3 an ADDRESS fixture plus
+        an extraFixture BILL and waits IN_REVIEW for the labelled simulated reviewer.
       security:
         - customerSession: []
       parameters:
@@ -376,6 +378,7 @@ paths:
                 requestId: {$ref: '#/components/schemas/Id'}
                 targetTier: {type: string, enum: [TIER_1, TIER_2, TIER_3]}
                 fixture: {type: string, pattern: '^DEMO-[A-Z]+-[0-9]{2}$'}
+                extraFixture: {type: string, pattern: '^DEMO-BILL-[0-9]{2}$', description: TIER_3 only}
       responses:
         '200':
           description: Decision
@@ -386,14 +389,61 @@ paths:
                 required: [tier, outcome]
                 properties:
                   tier: {$ref: '#/components/schemas/Tier'}
-                  outcome: {type: string, enum: [SUBMITTED, APPROVED, REJECTED]}
-                  reason: {type: [string, 'null'], examples: [NAME_MISMATCH, DOCUMENT_EXPIRED, STALE_APPLICATION]}
+                  outcome: {type: string, enum: [SUBMITTED, IN_REVIEW, APPROVED, REJECTED]}
+                  reason: {type: [string, 'null'], examples: [NAME_MISMATCH, DOCUMENT_EXPIRED, POOR_QUALITY, STALE_DOCUMENT, ADDRESS_MISMATCH, STALE_APPLICATION]}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
+  /customer/verification/history:
+    get:
+      operationId: getVerificationHistory
+      tags: [customer, verify]
+      description: The caller's own verification events, newest first, with fixture labels. At most 50.
+      security:
+        - customerSession: []
+      responses:
+        '200':
+          description: History
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [kind, actor, at]
+                      properties:
+                        kind: {type: string, enum: [CREATED, SUBMITTED, IN_REVIEW, APPROVED, REJECTED]}
+                        fromTier: {type: [string, 'null']}
+                        toTier: {type: [string, 'null']}
+                        fixture: {type: [string, 'null'], description: Fixture label}
+                        extraFixture: {type: [string, 'null']}
+                        reason: {type: [string, 'null']}
+                        actor: {type: string, enum: [SYSTEM, CUSTOMER, SIMULATED_VERIFIER, STAFF]}
+                        at: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Error'}
+  /customer/verification/notices/{id}/read:
+    post:
+      operationId: readVerificationNotice
+      tags: [customer, verify]
+      description: Dismiss one of the caller's own decision notices. Anyone else's returns 404. No body.
+      security:
+        - customerSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      responses:
+        '204': {description: Dismissed}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
   /customer/transfer-intents:
     post:
       operationId: reviewTransfer
@@ -586,9 +636,22 @@ components:
         nextTier: {type: [string, 'null']}
         fixtures:
           type: array
-          items: {type: object, required: [code, label], properties: {code: {type: string}, label: {type: string}}}
+          items: {type: object, required: [code, label], properties: {code: {type: string}, label: {type: string}, kind: {type: string, enum: [IDENTITY, SELFIE, ADDRESS, BILL]}}}
         lastOutcome: {type: [string, 'null']}
         lastReason: {type: [string, 'null']}
+        openApplication: {type: [string, 'null'], enum: [SUBMITTED, IN_REVIEW, null]}
+        notices:
+          type: array
+          description: Unread decision notices, newest first
+          items:
+            type: object
+            required: [id, outcome, tier, at]
+            properties:
+              id: {$ref: '#/components/schemas/Id'}
+              outcome: {type: string, enum: [APPROVED, REJECTED]}
+              tier: {$ref: '#/components/schemas/Tier'}
+              reason: {type: [string, 'null']}
+              at: {type: string, format: date-time}
     TransferReview:
       type: object
       required: [intentId, recipientName, recipientReference, amountKobo, feeKobo, expiresAt]
