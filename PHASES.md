@@ -6,7 +6,7 @@
 |---|---|
 | **Available today** | [Create an account](README.md#create-an-account), finish setup to Tier 1 with a sample identity, send money to another account by wallet reference within ₦25,000 per payment and ₦50,000 per Lagos day, and see receipts and activity. **Try demo** still opens the Ada and Emeka walkthrough. |
 | **Verified** | 93 PostgreSQL tests, including two-device races for the last allowance and for funds, the Lagos midnight boundary and forged-posting refusal. Chrome at 1440, 768 and 360 px on a throwaway database. |
-| **Your local database** | Still at phase A. Run the setup script again to add phase B. It backs up first. |
+| **Your local database** | Upgraded to phase B and checked in Chrome on 23 December 2026. |
 | **Building next** | Phase C. Upgrade to Tier 2 with a selfie step that stays on your device, or a sample, and to Tier 3 with a sample address and bill. Status, history and notices. |
 
 **How to follow the plan.** Work now moves in [delivery phases](#delivery-phases). Each phase ends with something you can open and use. P stages describe what customers can do, Command stages describe private staff tools and M milestones cover the supporting technology. A phase groups several of them.

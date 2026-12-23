@@ -10,7 +10,7 @@ The [Windows PowerShell profile](../guides/INSTALLATION.md#keep-gcc-available-in
 |---|---|
 | What works? | M0–M2 passed their local exit checks. **Phase A is complete:** create account, log in, own ₦100,000 wallet, log out and return, on the local database and in Chrome. Try demo and the independent JDK lab still work. |
 | What changed most recently? | Work moved to [delivery phases](10-Roadmap.md#delivery-phases) and a [mobile plan](Mobile.md) was added. The local volume was backed up, upgraded from public V3 to V5 and provisioned with the customer schemas. |
-| What comes next? | **Phase B is complete** on disposable PostgreSQL and in Chrome: Verify Tier 1 and registered transfers within per-payment and Lagos-day limits. The local volume is still at phase A until the setup script runs again with approval. Next is phase C, the Verify Tier 2 and 3 upgrades. M3.9 is part of phase D. |
+| What comes next? | **Phase B is complete** on disposable PostgreSQL and in Chrome: Verify Tier 1 and registered transfers within per-payment and Lagos-day limits. The local volume was upgraded with approval and checked in Chrome. Next is phase C, the Verify Tier 2 and 3 upgrades. M3.9 is part of phase D. |
 | What must remain true? | Java alone changes balances. A missed reply, deadline, missing lookup or pending status never authorizes a release, second payment or redirect. Keep every operation synthetic and local. |
 | What remains unverified? | End-to-end T05, reservation races after restart, live signed service traffic, deployment controls and all future AI features. See [open work](#open-work). |
 
@@ -518,3 +518,7 @@ Root `.\scripts\Test-Go.ps1 -Java -Race` passed both packages, vet and race dete
 **Remaining limits.** Logout is not serialized with a confirmation under a session lock: an in-flight confirmation can finish just after logout. There is no rate limit on reviews, and expired reviews are kept. No beneficiaries, downloadable statements or notifications. Bill holds, Tiers 2–3 and camera privacy come in phases C and D. The local volume is still at phase A.
 
 **Next test.** With approval, run the setup script on the local volume and repeat the Chrome check there. Then phase C begins with failing T26 tests for Tier 2 fixtures and the no-image-upload guarantee.
+
+### 2026-12-23 · Phase B on the local database
+
+With the builder's approval, `Enable-CustomerAccounts.ps1` saved a new backup under `%USERPROFILE%\ZubeKobo-backups`. It ran 6 scripts: the four new ones plus the two repeatable grant scripts. It skipped 12 present steps and applied verify V1, payments V1 and portal V2. Both existing customers received Unverified. Payments and demo ledgers showed zero issues before and after. The core started with customers enabled. `transfer-browser-check.cjs`, `account-browser-check.cjs` and `core-browser-check.cjs` all passed at 1440, 768 and 360 px. Afterwards registered money was exactly 50,000,000 kobo across 5 fictional wallets, ₦100,000 each, so the transfer moved money without creating or losing any. No code changed. Next is phase C.
