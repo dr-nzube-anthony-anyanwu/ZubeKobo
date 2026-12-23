@@ -10,7 +10,7 @@ The [Windows PowerShell profile](../guides/INSTALLATION.md#keep-gcc-available-in
 |---|---|
 | What works? | M0–M2 passed their local exit checks. **Phase A is complete:** create account, log in, own ₦100,000 wallet, log out and return, on the local database and in Chrome. Try demo and the independent JDK lab still work. |
 | What changed most recently? | Work moved to [delivery phases](10-Roadmap.md#delivery-phases) and a [mobile plan](Mobile.md) was added. The local volume was backed up, upgraded from public V3 to V5 and provisioned with the customer schemas. |
-| What comes next? | **Phase G is complete** on disposable PostgreSQL and in Chrome, including an upgrade from a phase F database: unified statement with filters and search, period statements to print or download, saved recipients and a notifications inbox. Next, with approval, upgrade the local volume. Then the later milestones, starting with Next.js. |
+| What comes next? | **Phase G is complete** and on the local volume: unified statement, period statements, saved recipients and inbox. Every Chrome check passed there. Next are the later milestones, starting with Next.js (M5). |
 | What must remain true? | Java alone changes balances. A missed reply, deadline, missing lookup or pending status never authorizes a release, second payment or redirect. Keep every operation synthetic and local. |
 | What remains unverified? | End-to-end T05, reservation races after restart, live signed service traffic, deployment controls and all future AI features. See [open work](#open-work). |
 
@@ -640,4 +640,8 @@ The automated Command check was not run locally, because it enrolls an owner its
 **Remaining limits.** No backfill of notifications for events before the upgrade. No push or email notifications. The CSV and print view are simulated statements, not official documents. Spending analytics and AI explanations remain for M4. Search is per page of up to 50 items with a cursor, not a full-text index.
 
 **Next test.** With approval: stop the core, run `.\scripts\Enable-CustomerAccounts.ps1` on the local volume, start the core with customers, bills and Command, rerun the Chrome checks except the Command one that enrolls an owner, and reconcile.
+
+### 2026-12-23 · Phase G on the local machine
+
+With the builder's approval, `Enable-CustomerAccounts.ps1` saved a backup under `%USERPROFILE%\ZubeKobo-backups` and applied payments V4, verify V4 and command V2 (7 scripts run, 17 present). Before: 50 customers, zero faults and non-opening accounts equal to the grants at 500,000,000 kobo. Straight after the upgrade, all 50 customers' statement totals equalled their posted balances. With Command off, the account, transfer, statement, savings-loans, verify and demo Chrome checks passed. The statement check needed one core restart for a fresh signup budget, as before. With customers, bills and Command on, the bill check passed with the real simulator crash and restart. A local Command check that signs nobody in passed: page headers, anonymous 401, demo 403, foreign-origin 403 and no data before sign-in. The automated Command enrollment check was not run, because the builder's owner is already enrolled. Afterwards: 60 fictional customers, all 60 statements equal to their balances, zero faults in both ledgers, no active holds or loans, no duplicate bill sends, and non-opening accounts equal to the grants at 600,000,000 kobo. The core (customers, bills and Command) and the simulator were left running for the builder.
 

@@ -1,12 +1,12 @@
 # ZubeKobo build sequence
 
-**23 December 2026 · Simulation only · Phases A–G complete · Next: your local phase G upgrade, then the later milestones**
+**23 December 2026 · Simulation only · Phases A–G complete and on your machine · Next: the later milestones, starting with Next.js**
 
 | Where we are | What that means for you |
 |---|---|
 | **Available today** | [Create an account](README.md#create-an-account), finish setup to Tier 1 with a sample identity, send money to another account by wallet reference within ₦25,000 per payment and ₦50,000 per Lagos day, and see receipts and activity. **Try demo** still opens the Ada and Emeka walkthrough. |
 | **Verified** | 120 PostgreSQL tests and 11 default tests, including two-device races for the last allowance and for funds, the Lagos midnight boundary, forged-posting refusal and the phase F staff security tests. Chrome at 1440, 768, 390 and 360 px on throwaway databases, including an upgrade from phase E. |
-| **Your local machine** | Database upgraded to phase F on 23 December 2026 and every Chrome check passed. Your one-time Command owner link is waiting in `infra/.secrets/command-enrollment.url` until about 19:15 on 24 December. |
+| **Your local machine** | Database upgraded to phase G on 23 December 2026 and every Chrome check passed. Your Command owner is enrolled with review access. |
 | **Also available** | Phase C: upgrade to Tier 2 with a camera step that never leaves your device, or a sample selfie, and to Tier 3 with a sample address and bill and a simulated review. Notices and verification history. |
 | **Also available** | Phase D: pay a simulated electricity bill. The Go simulator runs as a real local service. Pending bills hold your money and count against your daily limit, then settle exactly once or release exactly once, even across a provider crash. |
 | **Also available** | Phase E: savings goals with progress, deposits, withdrawals and close-when-empty, and simulated fee-free loans for Tier 2 and above with a Lagos-dated schedule, one disbursement and oldest-first repayments. |
