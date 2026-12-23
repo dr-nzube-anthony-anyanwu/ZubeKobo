@@ -2,25 +2,39 @@
 
 Copy the standing instructions and one phase section below. Work through the phase until its visible result works and its checks pass. Start a new session at phase boundaries. Keep only one coding assistant editing at a time.
 
+**Status, 23 December 2026.** Phases A–G are complete and applied to the local database. Their sections stay as a record of what each phase required and as a template for similar work. **Next is [M5 · Next.js](#m5--nextjs-customer-experience).** M4, M6 and M8 follow in that order unless the builder chooses otherwise.
+
 ## Standing instructions
 
-Read AGENTS.md, README.md, docs/implementation.md, PHASES.md and applicable contracts and tests. Inspect the actual repository and Git state. Find the first unfinished part of the named phase. Explain the phase with a concrete example and list the affected files. Build each behaviour test-first, then continue to the next behaviour in the same phase without waiting, until the phase's visible result works. Run all relevant checks, inspect the diff, commit at safe checkpoints and update README.md, PHASES.md and docs/implementation.md at the end of the phase. Preserve unrelated files. Do not invent results. Explain the Java or Go syntax I need to understand. Finish with one practical exercise. Never print secrets, provision paid resources, publish remotely, deploy or change the persistent database without separate authorization. Keep money simulated and all assistant tests offline from LLM providers. Respect the [mobile plan](../docs/Mobile.md) when touching authentication or APIs.
+Read AGENTS.md, README.md, docs/implementation.md, PHASES.md and applicable contracts and tests. Never edit an applied migration: add the next version. Prove each phase on throwaway PostgreSQL, including an upgrade from a build of the previous commit with data created through its pages, before asking to upgrade the local volume. Check every page in Chrome at 1440, 768 and 360 or 390 px and look at the screenshots. Inspect the actual repository and Git state. Find the first unfinished part of the named phase. Explain the phase with a concrete example and list the affected files. Build each behaviour test-first, then continue to the next behaviour in the same phase without waiting, until the phase's visible result works. Run all relevant checks, inspect the diff, commit at safe checkpoints and update README.md, PHASES.md and docs/implementation.md at the end of the phase. Preserve unrelated files. Do not invent results. Explain the Java or Go syntax I need to understand. Finish with one practical exercise. Never print secrets, provision paid resources, publish remotely, deploy or change the persistent database without separate authorization. Keep money simulated and all assistant tests offline from LLM providers. Respect the [mobile plan](../docs/Mobile.md) when touching authentication or APIs.
 
-## Phase A · Accounts
+## Phase A · Accounts (complete)
 
 Read [Personal Banking](../docs/Personal-Banking.md), [ownership](../docs/P1-Ownership.md), document 04 and the [mobile plan](../docs/Mobile.md). Finish T15. Screen new passwords against an offline blocklist before hashing, then open the customer HTTP routes for pre-authentication, registration, login, current profile and wallet, activity renewal and logout behind disabled-by-default configuration. Use exact Origin, one-use browser proofs, HttpOnly cookies and session-bound CSRF. Add welcome, create account, log in and wallet pages in the existing static style, with Try demo kept separate. Provide a tested privileged provisioning step for the identity, finance, registration and throttle schemas. Apply it to the persistent database only after explicit approval and a backup. Test the full flow over HTTP on disposable PostgreSQL, including restart and return visits.
 
-## Phase B · Personal banking with Verify limits
+## Phase B · Personal banking with Verify limits (complete)
 
 Read T16, T25, the transfer boundary in the ownership decision and [Verify](../docs/KYC.md), including its repository mapping. First add the `verify` history with the versioned limit policy, Unverified state at registration plus an additive backfill, the Tier 1 sample check and `GET /customer/limits`. Write failing T25 limit tests before any transfer code. Then add registered transfers by wallet reference with a server-held review, confirmation proof, per-payment and Lagos-day limit checks inside the posting transaction, scoped receipts, activity and statements, plus a dashboard showing what remains today. Reuse ordered locks, idempotency and reconciliation. Repeat T03, T04 and T09 on the registered ledger. No cosmetic upgrade button without server enforcement.
 
-## Phase C · Verify
+## Phase C · Verify (complete)
 
 Read [Verify](../docs/KYC.md), T26 and N08. Add Tier 2 and Tier 3 applications with allowlisted fixtures only, the optional on-device camera step with a sample alternative, sample address and bills, status, history, notices and the labelled simulated review. Prove that no image bytes leave the page and that customers cannot approve, skip or replay decisions.
 
-## Command · After P1
+## Phase D · Payments engine and bills (complete)
 
-Verify T13–T15 and T17 against actual code. If a prerequisite is absent, address only the first missing access control. Once verified, start with failing authorization, masking and counting tests for GET /api/v1/command/overview. Use T18, committed records and explicit unavailable states. Stop before the feed or UI. Never create real staff credentials, provision an owner, enable sensitive actions or connect preview data to private APIs.
+Read docs 03, 05 and 06, the [provider contract](../contracts/provider-v1.md), T05, T21 and the Verify daily-pool rules. Run the Go simulator as a real local service over pinned TLS 1.3 with signed requests and a durable single-writer journal. Add registered electricity bills with fictional meters: a server-held review, a hold that counts towards the Lagos daily limit, and a worker that settles or releases each hold exactly once, including after a lost reply or a provider crash and restart. Keep the hold through any uncertainty. Write failing tests first for double settlement, definitive failure, limit refusal, delayed outcomes and crash recovery, using a stub provider in Java and the real binary in Chrome. Never contact a real provider or biller.
+
+## Phase E · Savings and loans (complete)
+
+Read T20, T22, FR13 and FR15. Add savings goals as separate accounts with deposits, withdrawals, progress and close-only-when-empty, posted as balanced movements under the same customer locks as payments. Add simulated fee-free loans for Tier 2 and above: a quote with a Lagos-dated schedule, one disbursement under a per-customer lock and a unique active-loan index, and oldest-first repayments that close the loan at zero. Prove two devices accepting the same quote give one loan. No interest, penalties, automatic debit or real credit checks. Savings and loan movements stay outside the payment daily pool.
+
+## Phase F · Staff and Command (complete)
+
+Read document 04 (owner provisioning, MFA and Command permissions), [Command](../docs/Command.md), the private Command contract in document 06, T17 and T27. Write failing authorization tests first: anonymous 401, customer and demo 403, no data after the password alone, revocation on the next request. Bootstrap the founder only through a local admin tool with a singleton record and a single-use, digest-stored invitation written to the ignored secrets folder. Never print or paste that link. Staff sign in with a password and a second factor, and a recovery code only allows replacing the factor. Check status, grant version and permission in PostgreSQL on every request, and audit append-only. Build the read-only overview in Lagos ranges with unavailable sources shown as Not connected, masked activity, and a Tier 3 review queue that needs a fresh code to decide. The founder starts read-only. Never enroll the builder's owner from an automated check. Record any deviation from WebAuthn plainly.
+
+## Phase G · Everyday banking (complete)
+
+Read the rest of P2 and P6, FR04 and guides/PRODUCT.md. Build one statement for everything that touched the wallet, from the wallet's own ledger lines so it always agrees with the balance: opening credit, transfers, bills, savings and loans, with status for pending, failed and declined items. Add filters, literal text search, exact naira amount search and a keyset cursor. Add period statements with opening and closing balances to print or download as CSV, marked as a simulation and not an official statement, with formula-safe cells. Add saved recipients that only fill the reference, and an inbox written by database triggers in the event's transaction, plus computed loan reminders. Prove on an upgraded copy that every customer's statement total equals their balance.
 
 ## M3.9 · Separate provider track
 
@@ -42,9 +56,9 @@ Use docs 02, 03, 05, 06, 09 and 11. First write Go contract tests for a determin
 
 Follow doc 07. Generate reproducible synthetic data, compare a rule baseline with a small model using chronological splits and report measured limitations. Add typed FastAPI scoring, authenticated requests, REVIEW policy in Java and scoped reviewer rejection. Test deterministic templates first. Add a disabled OpenRouter adapter with allowlisted configurable models, mocked cost accounting, strict evidence validation and a hard budget fallback. No financial tools for the model. Pass T06 and T07 with no paid calls. Label synthetic metrics clearly.
 
-## M5 • Next.js public banking experience
+## M5 • Next.js customer experience
 
-Follow guides/PRODUCT.md and guides/PRESENT.md. Build one verified customer flow at a time. Keep no-registration sessions behind Try demo. Use an allowlisted same-origin proxy. Private Command has separate staff gates. Public presentations use isolated samples only. Test keyboard, empty and failure paths at 360, 768 and 1440 px. Record T08, T11 and applicable expansion evidence.
+**Next to build.** Read guides/PRODUCT.md, guides/PRESENT.md, guides/STACK.md, the [mobile plan](../docs/Mobile.md) and [OpenAPI](../contracts/openapi.yaml), which describes every verified route. Before installing anything, check the existing Node version and update guides/INSTALLATION.md with exact, pinned steps. Put the app in its own folder with its own package manager lockfile. Java stays the only writer of money: the new front end only calls the existing `/api/v1/customer` routes through an allowlisted same-origin proxy that forwards cookies, Origin and the CSRF proof unchanged and never adds credentials. Keep the static pages working until each Next.js screen passes its checks, then switch one screen at a time in this order: welcome, sign-up and log in, dashboard and wallet, send money with review and receipt, Verify, bills, savings and loans, statement and inbox. Generate TypeScript types from OpenAPI rather than hand-writing them, as the mobile plan expects. Keep Try demo and the lab separate, keep Command on its own pages and gates, and keep the simulation label visible everywhere. Rerun the existing Chrome checks against each new screen, and test keyboard use, empty, loading, offline and expired states at 360, 768 and 1440 px. Record T08, T11 and the usability target. No hosting, analytics, web fonts or third-party scripts.
 
 ## M6 • Verify before release
 
