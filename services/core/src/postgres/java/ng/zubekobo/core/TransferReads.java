@@ -51,7 +51,7 @@ class TransferReads {
                 FROM payment p
                 JOIN account s ON (s.session_id,s.id)=(p.session_id,p.source_id)
                 JOIN account t ON (t.session_id,t.id)=(p.session_id,p.target_id)
-                WHERE p.session_id=? AND p.id=?
+                WHERE p.session_id=? AND p.id=? AND p.provider_ref IS NULL
                 """, (rs, row) -> {
             var created = rs.getTimestamp("created_at").toInstant();
             long amount = rs.getLong("amount_kobo");

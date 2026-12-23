@@ -14,11 +14,167 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class TransferTests extends CoreHttpTest {
     @Autowired TransferStore transfers;
     @Autowired JdbcTemplate sql;
     @Autowired PlatformTransactionManager manager;
+
+    private UUID clearing(SessionStore.Issued wallet) {
+        return sql.queryForObject("""
+                SELECT id FROM account WHERE session_id=? AND kind='CLEARING'
+                """, UUID.class, sessions.activeSession(wallet.capability()));
+    }
+
+    private TransferStore.Decision reserve(SessionStore.Issued wallet, UUID key, UUID target, long kobo) {
+        var command = new TransferStore.Command(wallet.details().accounts().getFirst().id(), target, kobo);
+        return transfers.reserveApproved(wallet.capability(), wallet.details().csrfToken(), key, command, UUID.randomUUID());
+    }
+
+    @Test
+    void missingHoldRollsBackAllEvidenceAndExpiryPurgesTheRetry() throws Exception {
+        var wallet = sessions.create();
+        UUID target = clearing(wallet);
+        UUID session = sessions.activeSession(wallet.capability());
+        UUID key = UUID.randomUUID();
+        try (var admin = db.createConnection(""); var statement = admin.createStatement()) {
+            statement.execute("""
+                    CREATE FUNCTION skip_hold() RETURNS trigger LANGUAGE plpgsql AS $$
+                    BEGIN RETURN NULL; END $$;
+                    CREATE TRIGGER skip_hold BEFORE INSERT ON hold FOR EACH ROW EXECUTE FUNCTION skip_hold()
+                    """);
+            try {
+                var failure = assertThrows(RuntimeException.class, () -> reserve(wallet, key, target, 100));
+                assertThat(failure).hasStackTraceContaining("Inconsistent payment evidence");
+            } finally {
+                statement.execute("DROP TRIGGER skip_hold ON hold; DROP FUNCTION skip_hold()");
+            }
+            assertNoReservation(session);
+            assertThat(reserve(wallet, key, target, 100).replay()).isFalse();
+            try (var expire = admin.prepareStatement("""
+                    UPDATE demo_session SET created_at=now()-interval '30 minutes', expires_at=now() WHERE id=?
+                    """)) {
+                expire.setObject(1, session);
+                assertThat(expire.executeUpdate()).isOne();
+            }
+            sessions.cleanup();
+            assertNoReservation(session);
+        }
+    }
+
+    private void assertNoReservation(UUID session) {
+        for (String table : List.of("transfer_claim","payment","hold","payment_audit","outbox")) {
+            assertThat(sql.queryForObject("SELECT count(*) FROM " + table + " WHERE session_id=?",
+                    Integer.class, session)).as(table).isZero();
+        }
+    }
+
+    @Test
+    void expiredDispatchCannotOverwriteTheNewerLookup() throws Exception {
+        var wallet = sessions.create();
+        var held = reserve(wallet, UUID.randomUUID(), clearing(wallet), 7_000_000);
+        UUID id = held.payment().id();
+        String cap = wallet.capability();
+        String proof = wallet.details().csrfToken();
+        var key = new java.security.SecureRandom().generateSeed(32);
+        var clock = java.time.Clock.systemUTC();
+        var started = new CountDownLatch(1);
+        var late = new CompletableFuture<ProviderClient.Reply>();
+        var trace = new CompletableFuture<String>();
+        var first = new ProviderRecovery(sql, sessions, manager, new ProviderClient(key, clock, request -> {
+            trace.complete(request.headers().get("X-Trace-Id"));
+            started.countDown();
+            return late;
+        }));
+        var methods = new ArrayList<String>();
+        var second = new ProviderRecovery(sql, sessions, manager, new ProviderClient(key, clock, request -> {
+            methods.add(request.method());
+            return CompletableFuture.completedFuture(new ProviderClient.Reply(200,
+                    request.headers().get("X-Trace-Id"), "application/json", "{\"status\":\"SUCCESS\"}"));
+        }));
+        var scenario = ProviderSigner.Scenario.DELAYED_SUCCESS;
+        assertThrows(SessionStore.Forbidden.class, () -> first.dispatch(cap, "invalid", id, scenario));
+        assertThrows(IllegalStateException.class, () -> new TransactionTemplate(manager).execute(tx ->
+                first.dispatch(cap, proof, id, scenario)));
+        try (var admin = db.createConnection(""); var expire = admin.prepareStatement("""
+                UPDATE provider_attempt SET lease_until=clock_timestamp()-interval '1 second'
+                WHERE payment_id=? AND attempt_no=1
+                """); var executor = Executors.newSingleThreadExecutor()) {
+            var pending = executor.submit(() -> first.dispatch(cap, proof, id, scenario));
+            assertThat(started.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(second.dispatch(cap, proof, id, scenario)).isEqualTo(ProviderClient.Outcome.UNKNOWN);
+            assertThat(second.lookup(cap, proof, id)).isEqualTo(ProviderClient.Outcome.UNKNOWN);
+            assertThat(methods).isEmpty();
+            expire.setObject(1, id);
+            assertThat(expire.executeUpdate()).isOne();
+            assertThat(second.lookup(cap, proof, id)).isEqualTo(ProviderClient.Outcome.SUCCESS);
+            late.complete(new ProviderClient.Reply(200, trace.join(), "application/json", "{\"status\":\"FAILED\"}"));
+            assertThat(pending.get(10, TimeUnit.SECONDS)).isEqualTo(ProviderClient.Outcome.UNKNOWN);
+        }
+        assertThat(second.lookup(cap, proof, id)).isEqualTo(ProviderClient.Outcome.SUCCESS);
+        assertThat(methods).containsExactly("GET");
+        assertThat(sql.queryForList("SELECT outcome FROM provider_observation WHERE payment_id=?", String.class, id))
+                .containsExactly("SUCCESS");
+        assertThat(sessions.accounts(cap).getFirst().availableKobo()).isEqualTo(3_000_000);
+    }
+
+    @Test
+    void walletCanSpendOnlyTheRemainderAndCannotReadProviderDetails() throws Exception {
+        var a = open();
+        String capability = a.cookie.split("=", 2)[1];
+        UUID target = sql.queryForObject("SELECT id FROM account WHERE session_id=? AND kind='CLEARING'",
+                UUID.class, sessions.activeSession(capability));
+        var held = transfers.reserveApproved(capability, a.csrf, UUID.randomUUID(),
+                new TransferStore.Command(UUID.fromString(a.account), target, 7_000_000), UUID.randomUUID());
+        String payment = "transfers/" + held.payment().id();
+        for (String path : List.of("accounts/" + target, payment, payment + "/ledger")) {
+            assertThat(call(path, a.cookie, null, null).statusCode()).isEqualTo(404);
+        }
+        var account = json.readTree(call("accounts/" + a.account, a.cookie, null, null).body());
+        assertThat(account.required("postedKobo").asLong()).isEqualTo(10_000_000);
+        assertThat(account.required("availableKobo").asLong()).isEqualTo(3_000_000);
+        assertThat(send(a, UUID.randomUUID(), body(a, "3000001")).statusCode()).isEqualTo(422);
+        assertThat(send(a, UUID.randomUUID(), body(a, "3000000")).statusCode()).isEqualTo(201);
+        balances(a, 0, 6_000_000);
+    }
+
+    @Test
+    void reservationReducesAvailabilityExactlyOnceWithoutPosting() {
+        var wallet = sessions.create();
+        var other = sessions.create();
+        var key = UUID.randomUUID();
+        UUID target = clearing(wallet);
+        var accounts = wallet.details().accounts();
+        assertThrows(SessionStore.Missing.class, () -> reserve(wallet, key, clearing(other), 7_000_000));
+        assertThrows(SessionStore.Missing.class, () -> reserve(wallet, key, accounts.getLast().id(), 7_000_000));
+        var held = reserve(wallet, key, target, 7_000_000);
+        assertThat(held.payment().state()).isEqualTo("RESERVED");
+        var retry = reserve(wallet, key, target, 7_000_000);
+        assertThat(retry.replay()).isTrue();
+        assertThat(retry.payment()).isEqualTo(held.payment());
+        assertThrows(TransferStore.Conflict.class, () -> reserve(wallet, key, target, 1));
+        var rows = sessions.current(wallet.capability()).accounts();
+        assertThat(rows).hasSize(2);
+        assertThat(rows.getFirst().postedKobo()).isEqualTo(10_000_000);
+        assertThat(rows.getFirst().availableKobo()).isEqualTo(3_000_000);
+        assertThat(sessions.accounts(other.capability()).getFirst().availableKobo()).isEqualTo(10_000_000);
+        assertThat(sql.queryForObject("""
+                SELECT count(*) FROM payment p
+                JOIN hold h ON (h.session_id,h.payment_id)=(p.session_id,p.id)
+                JOIN payment_audit a ON (a.session_id,a.payment_id)=(p.session_id,p.id)
+                JOIN outbox o ON (o.session_id,o.payment_id)=(p.session_id,p.id)
+                WHERE p.id=? AND p.provider_ref=p.id AND h.status='ACTIVE' AND o.event_type='payment.reserved'
+                  AND NOT EXISTS (SELECT FROM journal j WHERE (j.session_id,j.payment_id)=(p.session_id,p.id))
+                """, Integer.class, held.payment().id())).isOne();
+        var tooMuch = new TransferStore.Command(accounts.getFirst().id(), accounts.getLast().id(), 3_000_001);
+        assertThat(transfers.send(wallet.capability(), wallet.details().csrfToken(), key, tooMuch,
+                UUID.randomUUID()).payment().state()).isEqualTo("DECLINED");
+        assertThat(reserve(wallet, UUID.randomUUID(), target, 3_000_001).payment().state()).isEqualTo("DECLINED");
+        assertThat(reserve(wallet, UUID.randomUUID(), target, 3_000_000).payment().state()).isEqualTo("RESERVED");
+        assertThat(sessions.accounts(wallet.capability()).getFirst().availableKobo()).isZero();
+        assertThat(sql.queryForObject("SELECT count(*) FROM ledger_issue", Integer.class)).isZero();
+    }
     void balances(Wallet wallet, long ada, long emeka) throws Exception {
         var rows = json.readTree(call("accounts", wallet.cookie, null, null).body());
         assertThat(rows.get(0).get("availableKobo").asLong()).isEqualTo(ada);
@@ -234,14 +390,23 @@ class TransferTests extends CoreHttpTest {
 
     @Test
     void racesTwoBeneficiariesOnIndependentConnectionsOneHundredTimes() throws Exception {
+        race(false);
+    }
+
+    @Test
+    void racesTransferAgainstReservationOneHundredTimes() throws Exception {
+        race(true);
+    }
+
+    private void race(boolean provider) throws Exception {
         var transaction = new TransactionTemplate(manager);
         try (var workers = Executors.newFixedThreadPool(2)) {
             for (int round=0; round<100; round++) {
                 var wallet = sessions.create();
                 var accounts = wallet.details().accounts();
                 UUID source = accounts.getFirst().id();
-                UUID other = UUID.randomUUID();
-                sql.update("""
+                UUID other = provider ? clearing(wallet) : UUID.randomUUID();
+                if (!provider) sql.update("""
                         INSERT INTO account(session_id,id,owner_ref,kind)
                         SELECT session_id,?,'Ife','CUSTOMER' FROM account WHERE id=?
                         """, other,source);
@@ -254,16 +419,28 @@ class TransferTests extends CoreHttpTest {
                         try {
                             barrier.await(10, TimeUnit.SECONDS);
                         } catch (Exception e) { throw new AssertionError(e); }
+                        if (provider && target.equals(other)) {
+                            return reserve(wallet, UUID.randomUUID(), target, 7_000_000).payment().state();
+                        }
                         return transfers.send(wallet.capability(),wallet.details().csrfToken(),UUID.randomUUID(),
                                 new TransferStore.Command(source,target,7_000_000),UUID.randomUUID()).payment().state();
                     })));
                 }
-                assertThat(List.of(results.getFirst().get(20,TimeUnit.SECONDS),
-                        results.getLast().get(20,TimeUnit.SECONDS))).containsExactlyInAnyOrder("POSTED","DECLINED");
+                String first = results.getFirst().get(20,TimeUnit.SECONDS);
+                String second = results.getLast().get(20,TimeUnit.SECONDS);
+                boolean reserved = provider && second.equals("RESERVED");
+                if (provider) {
+                    assertThat(List.of(first, second)).isEqualTo(reserved
+                            ? List.of("DECLINED","RESERVED") : List.of("POSTED","DECLINED"));
+                } else {
+                    assertThat(List.of(first, second)).containsExactlyInAnyOrder("POSTED","DECLINED");
+                }
                 assertThat(connections).hasSize(2);
                 var after = sessions.accounts(wallet.capability());
-                assertThat(after.getFirst().postedKobo()).isEqualTo(3_000_000);
-                assertThat(after.stream().skip(1).mapToLong(SessionStore.Account::postedKobo).sum()).isEqualTo(10_000_000);
+                assertThat(after.getFirst().availableKobo()).isEqualTo(3_000_000);
+                assertThat(after.getFirst().postedKobo()).isEqualTo(reserved ? 10_000_000 : 3_000_000);
+                assertThat(after.stream().skip(1).mapToLong(SessionStore.Account::postedKobo).sum())
+                        .isEqualTo(reserved ? 3_000_000 : 10_000_000);
             }
         }
         assertThat(sql.queryForObject("SELECT count(*) FROM ledger_issue", Integer.class)).isZero();

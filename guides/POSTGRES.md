@@ -1,4 +1,4 @@
-# Local PostgreSQL • M2B.6
+# Local PostgreSQL • M3.8
 
 Use fictional data only. Docker Desktop must be running in Linux container mode. The wallet on port 8068 still has its own in-memory ledger. This database serves the separate Spring core on port 8080.
 
@@ -32,7 +32,7 @@ Invoke-RestMethod http://127.0.0.1:8080/health/ready
 docker compose -f infra/compose.yaml exec -T db psql -U postgres -d zubekobo -c "SELECT version, success FROM flyway_schema_history ORDER BY installed_rank"
 ```
 
-Expect UP and successful V1, V2 and V3 rows. Check reconciliation locally with the read-only query below. A healthy ledger has zero issues.
+Expect UP and successful V1 through V5 rows. Check reconciliation locally with the read-only query below. A healthy ledger has zero issues.
 
 ```powershell
 docker compose -f infra/compose.yaml exec -T db psql -U postgres -d zubekobo -c "SELECT issue, count(*) FROM ledger_issue GROUP BY issue"
@@ -46,11 +46,47 @@ From the repository root with Chrome and playwright-core available to Node, run 
 
 Stop Java with Ctrl+C, then run `docker compose -f infra/compose.yaml stop db` from the root. The named volume stays in Docker storage. Stop before ejecting the SSD. Keep an independent secure backup of the volume data and matching credentials before any storage change.
 
+## Future identity migrations
+
+The [identity migration](../docs/05-Database.md#p11-customer-isolation) is outside the default Flyway location. Verify from services/core with `.\mvnw.cmd -Ppostgres "-Dtest=IdentityBoundaryTests,CustomerProfileTests" test`. Only disposable containers receive the privileged setup and separate identity history. Do not run the prerequisite on the persistent volume. A future authorized rollout needs a tested backup and restore, controlled role assumption and explicit migration configuration. If DDL fails, verify transactional rollback and both histories. Leave the separate prerequisite intact and keep identity disabled. After commit use a forward correction. See [recovery](../docs/P1-Ownership.md#additive-rollout-and-recovery). [Identity V2](../docs/05-Database.md#p12-customer-profiles) needs no additional setup. If the upgrade fails, verify the V1 history and customer and login counts before retrying in isolation. Keep signup closed. After commit retain all profiles and use a forward migration to correct issues.
+
+For [staff isolation](../docs/05-Database.md#p11-staff-isolation), run `.\mvnw.cmd -Ppostgres "-Dtest=StaffBoundaryTests,StaffSessionTests" test` in services/core. The test uses disposable roles and a third history in staff. It needs no new installation. Leave staff setup off the persistent database. After any failure, keep private access disabled, check the prerequisite and all three histories, and rehearse a forward correction in isolation. The separate staff V2 prerequisite creates only a NOLOGIN reader. Tests cover a fresh staff schema and a populated V1 upgrade. If V2 fails, verify staff V1 history, principal status and audit rows. After commit retain V2 and correct forward. Avoid older readers that ignore revocation or grant versions.
+
+### Disposable customer credentials
+
+[Identity V3](../docs/05-Database.md#p12-customer-credentials) runs after V2. CustomerCredentialTests applies the separate role grants only in its disposable database. See [verification](INSTALLATION.md#p1-customer-credentials-and-command). Leave persistent databases untouched. On failure disable enrollment, verify identity history and existing profile counts, and check grants separately. Preserve committed credentials and correct forward. Never print hashes or reset passwords during migration.
+
+### Disposable registered wallets
+
+Run `.\mvnw.cmd -Ppostgres "-Dtest=WalletOwnershipTests,OpeningGrantTests" test` in services/core. The test applies identity V1–V6 before the finance prerequisite and [finance V1](../docs/05-Database.md#p12-wallet-ownership). Finance has a separate Flyway history. No additional installation is needed. Leave the persistent database untouched. After a failure, keep signup disabled, verify both histories and existing profiles, then retry in isolation. After commit retain the ledger and references, reconcile owners and backing accounts, and correct forward. Never recreate the ledger as a retry.
+
+[Finance V2](../docs/05-Database.md#p12-opening-grant) requires the separate opening writer role. Both tests set up disposable roles automatically. No persistent upgrade is authorized. On failure keep registration disabled, verify the finance history and compare wallet and grant counts against the pre-upgrade snapshot. V2 itself creates no grants. After commit preserve journals, reconcile both signed legs to the owner and OPENING account, and correct forward. Never reissue credit based on a lost response.
+
+### Disposable registration
+
+In services/core run `.\mvnw.cmd -Ppostgres "-Dtest=RegistrationTests,RegistrationRestartTests" test`. The test provisions [registration](../docs/05-Database.md#p12-registration-transaction) after identity V6, credential roles, opening writer and finance V2. Staff fixtures verify isolation. No global setup is required. Never run these prerequisites on the persistent database without explicit approval. The restart test launches two short-lived JVMs in sequence using the installed JDK and passes synthetic inputs through a private pipe. It restarts only its own disposable database. The test resolves the new loopback port before reconnecting. A failed readiness check is a test failure. Check Docker capacity and retry on a new disposable fixture. Never restart the persistent service for this check.
+
+On failure keep signup disabled, verify all Flyway histories and separate role grants, and reconcile successful audits against profiles, credentials, wallet owners, balanced grants and outbox events without exposing credential data. Duplicate usernames may retain request rows only. After commit preserve keys and journal IDs and correct forward. Rehearse restore in isolation before cutover.
+
+### Disposable login throttling
+
+In services/core run `.\mvnw.cmd -Ppostgres "-Dtest=LoginThrottleTests,CustomerSignupTests" test`. The test creates isolated [throttle roles and history](../docs/05-Database.md#p13-customer-login-limits) and generates a temporary shared key. No additional install or persistent configuration is needed. Keep login disabled if setup fails. Check the role grants and migration history and retry on a disposable instance. After commit use a forward correction. Do not reset live counters to recover an unavailable limiter.
+
+[Signup throttling](../docs/05-Database.md#p13-customer-signup-limits) uses throttle V2 and [separate grants](../infra/signup-throttle-grants.sql) after registration roles exist. On migration failure keep signup closed, check V1 history and existing login counters, and rehearse on a fresh disposable instance. If only the grant fails, verify V2 and role ownership before retrying the grant. After commit retain counters and correct forward. Never fall back to unguarded signup or reset the persistent volume.
+
+### Disposable username verification
+
+From services/core run `.\mvnw.cmd -Ppostgres "-Dtest=PasswordWorkTests,CustomerLoginTests,CustomerSessionTests,CustomerLogoutTests,RegistrationRestartTests" test`. The fixtures apply [identity V6](../docs/05-Database.md#p13-customer-sessions) and throttle V2 before the verifier and session issuer grants. Apply [activity grants](../infra/session-activity-grants.sql) last. No persistent setup is needed. If V5 fails, leave login disabled and verify V4 history, credentials, enablement flags and session counts. After commit retain versions and use a forward correction. Require fresh authentication for old sessions. Never revert to readers that skip version checks.
+
+On identity V6 failure keep customer access disabled, confirm transactional rollback against V5 history and check existing session deadlines, revocations and customer versions. Retry in a disposable database. For a grant failure verify both functions and issuer membership before retrying the grant. After commit preserve revocations and correct forward. Never restore an older login state to undo logout.
+
 ## Recovery
 
 - If port 5432 is busy, identify its owner before starting. Never point the app at another project.
 - If credentials are missing, restore the original files for the existing volume before initialization. Generating new ones cannot rotate existing database passwords.
-- If a migration fails, stop the core. PostgreSQL rolls back transactional DDL. Inspect the migration version and Flyway history. Rehearse the correction on a disposable database. Only correct an unapplied migration when it has never succeeded in any environment. For committed V1 through V3 migrations, keep its checksum intact and add a forward migration.
+- If a migration fails, stop the core. PostgreSQL rolls back transactional DDL. Inspect the migration version and Flyway history. Rehearse the correction on a disposable database. Only correct an unapplied migration when it has never succeeded in any environment. For committed V1 through V5 migrations, keep checksums intact and add a forward migration.
+- Before V5, stop writers and back up the entire database. If V5 fails, verify V4 history, balances, active holds and reservation events. After success, verify ledger_issue is empty and provider_progress shows existing unattempted holds as RESERVED. Keep claims and observations with their original holds and references. Rehearse a forward correction on a disposable copy. If restoring an older backup into an isolated volume, reconcile missing attempts before allowing dispatch. An absent reply never authorizes another submission or release.
+- Before V4, stop all writers and back up the V3 database. On failure verify V3 history, original balances and absence of partial holds or clearing accounts. After V4, verify one CLEARING account per session, zero ledger issues and one active hold per RESERVED payment. Keep payment, hold, claim, audit and outbox together. Earlier writers ignore holds, so keep them stopped. Rehearse a forward fix on a disposable copy or restore the matching backup into an isolated volume before switching. Never clear holds to repair a timeout.
 - For a V2 failure, verify V1 is still intact and no partial accounts or journals remain. Restore the pre-upgrade backup into an isolated volume if verification fails. Never downgrade the live schema.
 - For V3, first stop writes and preserve an independent backup. On failure verify V2 checksums and the existing opening journals. After a successful V3 keep payment records and their claims together. Check ledger_issue and audit/outbox counts before reopening. Rehearse any corrective migration on a disposable copy. Never retry a payment with a fresh key to repair an uncertain result.
 - To revert application behaviour, stop the database-enabled process and run the default core without the postgres profile. This leaves the volume intact. For data recovery, restore a backup into a separate volume and verify it before switching. Never run Flyway clean, delete the volume or edit migration history to bypass a failure.

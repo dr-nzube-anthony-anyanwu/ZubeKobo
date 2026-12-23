@@ -2,6 +2,34 @@
 
 **10 / 12 · Design v1.0 · 17 December 2026 · Simulation only**
 
+## Product workstreams
+
+**18 December 2026 · Planning decision.** Keep M0–M7 as engineering milestones. P1–P6 describe product delivery and replace the old catch-all P1 label. Week estimates below are historical planning aids. The private Command sequence follows [the founder brief](Command.md#implementation-slices). See [the stage tracker](../PHASES.md#customer-stages) for current verification. P1.1 isolation and P1.2 internal registration have local evidence. Customer-facing access remains pending.
+
+| Order | Smallest useful delivery | Gate |
+|---|---|---|
+| P1.0–P1.1 | First write T13 on the real prior schema. Separate customer, demo and staff roots, privileged provisioning, grants, audit and session lifecycle. No new public surface. | Demonstrate purge isolation, bounded cleanup and deny-by-default policies on disposable PostgreSQL. |
+| P1.2 | Fictional signup, normalized username, persistent profile, one ZK wallet and one proposed ₦100,000 balanced opening credit. | T13–T14 including concurrent collision, rollback and restart. |
+| P1.3 | Customer login, resume, logout, personal account read, expiry, CSRF, throttling and safe recovery policy. Keep Try demo independently accessible. | T15 and existing demo regressions. |
+| P1.4 / Command 1 | Exercise controlled staff bootstrap, MFA enrollment and recovery, revocation, explicit permissions and access audit. No staff data widgets. | T17 and isolation tests before any overview. |
+| P2 | Personal dashboard, beneficiary book, review, authorization, customer transfers, scoped receipts, activity filters and statements. | T16 plus registered concurrency and reconciliation. |
+| P3 | Dedicated savings subaccounts, deposits, flexible withdrawals, optional target dates, progress and history. Celebrate without spending. Defer schedules and interest. | T20 and P2 spending race. |
+| P4 | Prepaid simulated electricity, catalogue, fictional meter confirmation, fee, pending tracking, receipt and unusable token. Later airtime, data and TV. | M3 settlement, release, restart and T05 before bill settlement. Then T21. |
+| P5 | Fictional eligibility and reason, application, explicit quote acceptance, loan receivable, one disbursement, schedule, repayment and monitoring. | T22, including concurrency and no silent debit. |
+| P6 | Unified statement, receipt search, notification inbox, personal analytics, deterministic alerts and evidence-based summaries. | T23, M4 gates before AI and T12 privacy checks. |
+
+The initial loan is fee-free. Show principal, fees, total, installments and due dates before acceptance. Persist terms, disbursement, amount paid, outstanding, repayment history and next amount due. Allocate partial and early payments oldest first in the same transaction as the debit. Place integer rounding remainder in the final installment. Use an injected Africa/Lagos clock. No real bureau, penalties, collections, automatic debit or AI approval.
+
+### Command delivery after P1
+
+1. Complete the staff foundation in P1. No hidden admin shortcuts.
+2. Write failing denial and redaction tests for [overview](06-Contracts.md#private-command-api), then implement a read-only Spring projection. Require T17 and the available T18 fixtures before UI. Mark unconnected modules explicitly.
+3. Add authorized, masked, cursor-paginated activity using committed events, stable IDs and deduplication. Verify revocation during pagination.
+4. Build the private overview and separate read-only sample preview. Add domain widgets only after their modules pass. Use the source and freshness rules in the contract.
+5. Verify T18–T19, cleanup, accessibility and cache clearing. Later consider separate staff management, assigned investigations and executive reports. Require scoped exports, independent approval where necessary and T23 before read-only assistance.
+
+**Scheduling.** P1 planning and isolation tests can proceed before bill settlement. Coordinate migration numbers at implementation time. M3.9 remains the next provider task. Neither P1 nor Command makes the existing M3 exit complete.
+
 ## First working release
 
 Plan around 8–12 hours per week. The week ranges are estimates for a learner. Move forward on demonstrated behaviour. Each milestone produces a reviewable change, a failing-then-passing test and a short explanation in Dr. Tony’s own words.
@@ -40,7 +68,7 @@ Build the synthetic dataset, rule baseline and Python scoring contract. Implemen
 
 ### M5 · Weeks 13–16 · Public product experience
 
-Complete the responsive Next.js banking, Command and Lab views. Add the four scenario cards, a trace timeline, onboarding, no-registration reset and labelled fallback. Ask five first-time visitors to attempt the guided path.
+Build responsive customer views against verified APIs. Keep the no-registration Lab behind Try demo. Private Command follows its own authorization gates. Only a clearly labelled sample preview belongs in public demonstrations. Ask five first-time visitors to attempt the guided path.
 
 **Exit.** Review T08, T11 and the product usability target. Capture a short walkthrough showing actual receipt and reconciliation evidence.
 

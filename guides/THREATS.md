@@ -50,10 +50,34 @@ The browser page and API share the numeric loopback origin. The cookie stays Htt
 
 Only the confirmed synthetic command and its idempotency key go in tab-scoped sessionStorage during recovery. They do not authorize a transfer. The server validates ownership, proof, amount and key on every submission. If the browser cannot save the command, submission stops before sending. Closing the tab may lose the retry key. Check Activity before creating another payment. Reset signals other open tabs to clear stale displays. Database authorization remains authoritative regardless of browser timers or tab signals.
 
+## Expansion threat register · planned
+
+Owner Dr. Tony. Use [P1 controls](../docs/04-Security.md#p1-authentication-design) and [planned tests](../docs/09-Testing.md#expansion-acceptance-catalogue).
+
+| Asset and entry point | Failure to prevent | Control and test |
+|---|---|---|
+| Wallet at logout or demo cleanup | Lost durable records | Separate roots, restricted cleanup grants and purge rehearsal. T13. |
+| Registration and recovery | Duplicate grant or takeover | Normalized unique claim, atomic grant, throttling and verified recovery only. T14–T15. |
+| Review, beneficiary, history and exports | Redirected payment or foreign data | Server-derived source, one-use confirmation and participant projections. T16. |
+| Staff enrollment and case lookup | Founder takeover, stale grants or excessive access | One-time bootstrap, mandatory MFA, deny by default, fresh grant check and append-only audit. T17–T19. |
+| Reporting, preview and AI | Leaks, inflated metrics or privileged actions | Separate fixtures, masked authorized projections, deduplicated totals and no command tools. T18–T19, T23. |
+
 ## Safety decision
 
 Do not use a public tunnel. No public release of this server. A production-like sandbox requires the authorization, isolation, monitoring, data deletion and security gates in design documents 04 and 09. If unexpected balances appear, stop the process, keep a sanitized reproduction and write a failing test before changing logic.
 
-## M3.1 · simulator boundary (FR05 / N04)
+## M3.4 · simulator boundary (FR05 / N04 / T12)
 
-Only isolated Go tests call the simulator. Each reference binds one immutable typed request. Duplicate submissions preserve the original start time. A cap prevents unbounded reference growth and refuses new work without evicting known decisions. The map is volatile. Never interpret a lookup miss or context error as a definitive failure. The simulator has no public endpoint, service credentials or database privileges. Require durable recovery, authenticated calls, strict request validation and bounded execution before integration.
+Only isolated Go tests call the simulator. The optional single-writer file preserves references, typed requests and observed decisions across restart. A lookup miss, storage error or cancellation leaves the payment uncertain.
+
+The [signed handler](../contracts/provider-v1.md#signed-request-contract) rejects altered or expired requests before dispatch. It retains a bounded set of one-use nonces in memory. Reusing the key with a new handler loses replay protection. Before exposing any listener, address shared replay state or key rotation, TLS verification, clock synchronization, request timeouts and Java-side scenario authorization. Keep synthetic test keys ephemeral.
+
+The four-call cap applies per handler after validation. It does not limit incoming connections or body reads. A stuck provider can occupy all slots even after callers cancel. Bound ingress and monitor saturation before network integration. Never release a reservation based on a 503.
+
+## M3.7 · Reservation integrity
+
+Only the internal test fixture calls the approved reservation method. The customer route rejects provider commands. Bind a hold to a session and payment, verify Ada and the private clearing account, and lock in UUID order before reading available funds. Old writers ignore holds and must remain stopped after V4. A later dispatch path must verify risk approval and commit the reservation before making any provider call.
+
+## M3.8 · Lost replies and expired claims
+
+Commit the first submission intent before calling the provider. A crash immediately afterward can leave delivery uncertain. Recover by lookup using the persisted reference. Reject foreign or revoked sessions and ignore replies from superseded claims. The five-second lease limits worker ownership only. Expiry never frees funds. Keep attempt and observation history append-only and restrict provider calls to isolated tests.

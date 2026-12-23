@@ -6,7 +6,9 @@
 
 These requirements describe the target system. The identifiers connect product behaviour to tests in document 09. All amounts in service contracts are integer kobo. Display amounts in naira only at the UI boundary.
 
-### Required behaviours
+### Original requirements · implementation varies by milestone
+
+FR01–FR03 describe the existing demo scope. Registered operations use FR09–FR12 below with the same ledger guarantees. FR04–FR08 apply within their authorized scope. The paired entry inspector and Lab grants stay demo-only.
 
 - **FR01 · Session.** Issue a random session with a 30-minute absolute lifetime. Seed a fresh ledger. Bind each object to that session. Reset revokes access to old references and creates a new session.
 - **FR02 · Transfer.** Accept only positive whole kobo between distinct, active, same-session NGN accounts. Verify source ownership and funds inside the posting transaction. Reject fractions, excess amounts and unknown fields.
@@ -14,8 +16,29 @@ These requirements describe the target system. The identifiers connect product b
 - **FR04 · Evidence.** A posted transfer has one immutable journal, balanced entries, a timestamp and a receipt. History supports stable cursor pagination. Reconciliation reports discrepancies without altering records.
 - **FR05 · Provider.** Reserve funds before simulated dispatch. Resolve ambiguous results against the original provider reference. Never release or redirect solely because of a timeout.
 - **FR06 · Review.** Hold a suspicious request before dispatch. Show reason codes and allow a separate sandbox reviewer to reject it. No reviewer may post money directly.
-- **FR07 · Explanation.** Provide a short summary grounded in session evidence. An unavailable model returns a labelled template. No generated text changes financial state.
+- **FR07 · Explanation.** Provide a short summary grounded in authorized evidence for the current audience. An unavailable model returns a labelled template. No generated text changes financial state.
 - **FR08 · Lab.** Run only predefined scenarios on fresh fixtures. Provide observed results, correlation IDs and safe reset. Disallow arbitrary fault parameters.
+
+### Expansion requirements · planned
+
+| ID | Required result | Proof |
+|---|---|---|
+| FR09 · Identity | Real sandbox registration, login, session rotation, logout and return to a persistent fictional profile. No promotion from demo or public staff enrollment. | T13–T15 |
+| FR10 · Ownership | Exactly one primary NGN wallet and opening grant per customer, unique non-bank reference, persistent history, dashboard, available and held kobo. | T13–T16 |
+| FR11 · Transfers | Resolve a registered recipient by full reference or an owned beneficiary. Confirm exact details with a single-use authorization. Derive source from the principal. Deduplicate across logins. | T16 |
+| FR12 · Privacy | Both participants can retrieve their authorized receipt and activity. Statements, downloads, saved beneficiaries and notifications remain owner-scoped. | T15–T16, T23 |
+| FR13 · Savings | Dedicated subaccounts, goals, progress, optional target dates, deposit and withdrawal history. Close only when empty. | T20 |
+| FR14 · Bills | Synthetic catalogues, prepaid electricity first, validated review, hold, status, one unusable token on success and a reprintable receipt. | T05, T21 |
+| FR15 · Loans | Fictional eligibility and application, quote, acceptance, one disbursement, persistent schedule, partial and early repayment, arrears and closure at zero. No automatic debit. | T22 |
+| FR16 · Intelligence | Personal analytics, fraud signals, notifications and evidence-constrained explanations. No model authority over access, lending or money. | T06–T07, T23 |
+| FR17 · Command access | Separate staff identities, controlled first owner, mandatory MFA, explicit grants and immediate revocation. No implicit privileges or self-assignment. | T17 |
+| FR18 · Command oversight | Authorized aggregates, masked activity, service health, reconciliation, security and cost monitoring, audit and executive reports. Isolated presentation preview. | T18–T19 |
+| FR19 · Staff operations | Future scoped staff administration and time-limited investigations require distinct permissions and audit. High-impact actions need independent approval. No direct financial edits. | T17–T19 |
+| FR20 · Executive assistance | Future read-only answers use only authorized projections and cite their sources. No private conversations, unrestricted search, actions or invented figures. | T19, T23 |
+
+**N06 · Durability.** Login expiry, logout, revocation, restart, demo reset and cleanup must not change registered profiles, money, holds, goals, loans or audit evidence. A durable worker can complete previously authorized work after logout.
+
+**N07 · Least privilege.** Enforce realm, current permissions, MFA and resource scope at the server on each request. Minimize returned fields, cap requests and page sizes, clear private caches and audit access. Deny access when authorization state is unavailable.
 
 ## State and quality rules
 
@@ -32,7 +55,7 @@ Internal transfers post or decline in a single database transaction. A validated
 ### Non-functional acceptance targets
 
 - **N01 · Consistency.** Available funds equal posted balance less active reservations. Customer availability never drops below zero. Every posted journal sums to zero.
-- **N02 · Access.** Deny foreign IDs consistently. Expired or reset sessions lose access immediately. Delete expired synthetic records within 24 hours as a complete session, preserving no partial ledger.
+- **N02 · Access.** Deny foreign IDs consistently. Expired or revoked sessions lose access immediately. The 24-hour whole-world purge target applies only to expired disposable demos. Registered data follows N06.
 - **N03 · Performance.** On a documented warm local run with 20 virtual users for five minutes, target p95 under 750 ms for internal transfers and under 1% unexpected errors. Exclude deliberate declines and report cold starts separately.
 - **N04 · Resilience.** A model timeout within the eight-second explanation budget returns a template. A provider timeout after three seconds returns a pending status. No indefinite browser spinner.
 - **N05 · Usability.** At 360 px width, show amounts and actions without clipping. Complete the guided flow using the keyboard. Pair colour with text and announce status changes to assistive technology.

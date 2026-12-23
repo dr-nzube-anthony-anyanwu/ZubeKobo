@@ -19,6 +19,10 @@ The postgres Maven build with the local Spring profile adds four operations on 1
 
 Use separate browser contexts for independent sessions. Tabs in a single context share the cookie. A new POST /sessions creates a separate simulation. Only reset revokes the prior session. Invalid or expired cookies return 401 on reads. Invalid origins or reset proofs return 403. Local HTTP cookies lack Secure. Deployment requires HTTPS and Secure cookies. Keep credentials in memory and out of logs. The session and account routes still reject request bodies. See the separate write contract below.
 
+## M3.7 · Available funds
+
+All session and account reads report postedKobo from journal entries and availableKobo after subtracting active holds. A reservation creates no posted activity. The private clearing account and provider payment details stay outside customer routes. Only the internal PostgreSQL fixture can reserve an already approved synthetic instruction. The browser transfer route still accepts INTERNAL only.
+
 ## M2B.6 · browser session recovery
 
 GET /api/v1/sessions/current returns the original expiresAt, csrfToken and current accounts for the active cookie. It never sets a cookie or extends the session. Missing, expired and revoked sessions return 401. As with account reads, no query or body is allowed. Keep the response private and uncached. The local wallet is served from the same origin at /wallet.html.
@@ -41,7 +45,7 @@ Only history accepts query parameters. Supply limit (1–50, default 20) and cur
 
 The broader design below includes future routes.
 
-## Browser to banking core
+## Demo browser to banking core
 
 All paths below use /api/v1. Accept JSON, UUID identifiers, UTC ISO 8601 timestamps and integer kobo up to 100,000,000 per transfer. Reject unknown fields. Return Cache-Control no-store, a trace ID and no stack traces. Except session creation, require the scoped cookie. Authenticate writes with CSRF and origin checks.
 
@@ -65,13 +69,59 @@ All paths below use /api/v1. Accept JSON, UUID identifiers, UTC ISO 8601 timesta
 }
 ~~~
 
-Substitute IDs returned by session creation. For PROVIDER, targetId must identify the session’s simulated clearing destination.
+Substitute IDs returned by demo session creation for INTERNAL only. The current route rejects PROVIDER. Future provider destinations are resolved by Java from a validated synthetic catalogue. No client selects a clearing account.
+
+## Proposed customer API
+
+**Design only.** Keep the nine implemented demo operations and their [OpenAPI](../contracts/openapi.yaml) contract intact. Use separate versioned namespaces for customers and staff. Do not add public routes until matching authorization, replay, redaction and contract tests pass. No generic public role, staff signup, financial adjustment or provider dispatch endpoint.
+
+All customer paths below start at `/api/v1/customer`. Require a customer session except for pre-authentication, signup and login. Return no-store and a trace. Bind unsafe requests to an exact Origin and a single CSRF token. Pre-authentication tokens grant no account access. Reject unknown or duplicate fields, owner overrides, roles, arbitrary source IDs and endpoint choices. Use 401 for unauthenticated, 403 for forbidden, 404 for absent or foreign objects, 409 for key conflicts, 422 for invalid business input and 429 for throttling.
+
+For login or registration send one `X-CSRF-Token` header with the proof returned by the context request. The browser must send exactly one matching binding cookie. Reject invalid or reused pairs with a generic 403 before processing credentials. A valid attempt consumes the pair even when credentials fail. Fetch a new context before retrying and preserve the registration key. Clear the pre-authentication cookie after use.
+
+When both password slots are busy, the planned login and signup handlers return a generic 503 without account details. A throttle denial still returns 429 with Retry-After. Retry signup with the same registration key and a new browser proof. These responses remain unexposed.
+
+| Candidate operation | Input and result |
+|---|---|
+| GET /auth/context | Planned no-store response with a one-use CSRF proof and a separate five-minute `__Host-zk-preauth` cookie. Never include the cookie value in JSON. |
+| POST /registrations | [Fictional display name and sandbox username](05-Database.md#p12-customer-profiles), password, simulation acknowledgment and [registration key](05-Database.md#p12-registration-transaction). Key reuse cannot change profile fields or passwords. Allow five attempts per trusted client per rolling hour, including retries. Return generic 429 with Retry-After in whole seconds when exhausted. Generic 202 for accepted or duplicate requests. Never return a credential or grant a second credit. |
+| POST /login, GET /session, POST /logout | A throttled login must return generic 429 with Retry-After in seconds and no account details. Login rotates the customer session and CSRF token. Resume returns a minimal self projection and expiry without renewal. Logout revokes the current login only, expires its cookie and returns 204. No wallet reset. |
+| GET /me, GET /wallet, GET /dashboard | Return only the authenticated profile, own reference, posted, held and available kobo and authorized module summaries. No combined customer totals. |
+| POST /recipients/resolve, GET or POST /beneficiaries, DELETE /beneficiaries/{id} | Exact registered reference lookup only, minimal confirmation name, masked reference and temporary recipient handle. No searchable directory. Saved relationships belong to the caller. |
+| POST /transfer-intents | Accept recipient handle or owned beneficiary, integer amountKobo and NGN. Return an expiring intent, masked review details, fee and challenge. The server resolves both accounts. |
+| POST /transfer-intents/{id}/confirm | Require one command key and transaction-specific proof. Return 201 posted, 422 declined or 202 unresolved. Replay of a committed identical instruction returns 200 and the same payment. Changed business details conflict. Never retry an unknown payment as a fresh command. |
+| GET /payments/{id}, /activity, /statements/{id}, /receipts/{id} | Require participation or ownership, including file retrieval. Only the relevant debit or credit appears. No full customer journal. Bound cursors to actor, wallet and filter. |
+| Later /goals, /bills, /loans, /notifications, /insights | Owner-scoped resources with narrowly defined actions. Require fresh authorization and idempotency for money movement. No model-initiated action. |
+
+## Private Command API
+
+Use a separate staff origin and session for `/command` and `/api/v1/command`. Check the page and API independently. Only designated authentication endpoints may issue a restricted sign-in or enrollment challenge. POST /login and POST /mfa/verify establish access in two stages. POST /logout revokes it. No public owner creation. Apply the [permission matrix](04-Security.md#command-permissions) at route, object and field level. Anonymous calls return 401, recognized customer, demo and insufficiently privileged principals return 403, revoked credentials lose access immediately.
+
+1. **Overview first.** GET /api/v1/command/overview takes an allowlisted range of today, 7 days (default) or 30 days. Use Africa/Lagos calendar boundaries including today, converted to UTC with an inclusive start and exclusive end. Cap observations at asOf. Return environment, simulation label, timezone, scope, start, end, asOf, refreshedAt, per-source availability, count fields and integer amountKobo fields. Scope comes from grants. Never accept a requested role. Use no-store. Missing or stale sources carry an explicit status and timestamp. Display “Not connected” for unavailable data and zero only for a measured zero.
+2. **Masked activity second.** GET /api/v1/command/activity accepts authorized event filters and a server-authenticated cursor with stable time and ID ordering, limit 1–50. Recheck permissions for every page. Expose only event type, time, status and masked reference. Drill-down requires its own permission and the same population filters. Later case access also requires assignment, purpose, reason, expiry and fresh MFA.
+3. **Private UI and preview later.** The private page consumes only permitted projections. The isolated /demo/command uses its own fixture-only API with no private session, proxy or database access. Neither surface initiates retries, approvals, settlement or ledger edits. Staff management and exports require later independent contracts and tests.
+
+### Counting contract
+
+Exclude staff, tests and demo users. Count registrations and distinct customers with successful logins in the interval separately. Count first transfers by each sender's earliest posted outgoing internal transfer across all history. Deduplicate internal POSTED payments by payment ID before counting or summing. Exclude openings, savings, bills, loans, repayments and ledger lines. Show reversals separately. Unresolved payment counts, active holds, savings balances, principal outstanding and arrears are snapshots as of the stated time. Purchases, deposits, withdrawals, repayments and disbursements are separate flows. Never count a hold as spending. Reconcile source totals without financial locks. Show estimated AI expense separately from verified expenditure and never infer a free call from missing usage data.
+
+### Command data sources and limits
+
+| Report | Authorized source and scope |
+|---|---|
+| Customers and payments | Registration and successful login events, payment transitions and active holds. Show masked summaries and age of unresolved work. No unrestricted profile search. |
+| Savings, loans and bills | Goal subaccounts, applications, repayments, schedules and settled bill records. Aggregate balances, completions, arrears, overdue counts, purchases and failures. Omit goal names, personal histories, meters and tokens. |
+| Fraud, security and audit | Structured alerts, permission denials and append-only staff audit. Show counts, severity, masked actions and age. Opening a sensitive investigation requires a separate case grant. |
+| Operations and reconciliation | Generic readiness, oldest outstanding event, unresolved provider age and ledger discrepancy counts. No shell, raw logs or repair action. |
+| AI and executive reporting | Authorized usage counts, model budget, measured cost and currency separate from simulated NGN. Show period and source for every report. Require a separate permission, scope and audit for future exports. |
+
+No report may infer spending from a hold, show an absent feed as zero or treat an opening grant or disbursement as income. Expose the authorized user's own statistics through customer projections only.
 
 ## Service calls and failure semantics
 
 ### Internal HTTP v1
 
-M3.1 implements the [Go provider contract](../contracts/provider-v1.md) as an isolated in-process package. The service routes below remain planned.
+M3.8 connects [Java reply handling](../contracts/provider-v1.md#java-reply-handling) to [durable reservation recovery](../contracts/provider-v1.md#reservation-recovery) with a stub transport. The [Java signer](../contracts/provider-v1.md#java-signing-fixture) is tested against the Go handler through a private pipe. GET and PUT share [four provider slots](../contracts/provider-v1.md#bounded-dispatch) per handler. A 503 leaves the payment unresolved. No payment network listener or Java HTTP transport is active. Python routes remain planned.
 
 Only Java may call the following authenticated service routes. Propagate trace ID and deadline. Reject invalid signatures before business work. The browser cannot provide scenario overrides. Only Lab provisioning assigns a scenario.
 

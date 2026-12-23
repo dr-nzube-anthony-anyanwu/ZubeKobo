@@ -54,6 +54,10 @@ Process a local batch of 100 status lookups with at most four active workers. Us
 
 Trace one payment from the TypeScript view to Java, Python, Go and back to the ledger. Break the provider response in the local simulator. Find its trace, explain the reservation and show the final outcome. Compare a model explanation with the template.
 
+### P1 exercise · Who owns the money?
+
+Draw one customer with two logins and one wallet. Cross out one login. Explain why a Java authorization check should fail for that session while the other still reads the original balance. Trace a pending bill after logout. Which service owns the hold and which service looks up the provider reference? Why does registering first confer no staff access?
+
 ### How to use Codex as a tutor
 
 Prompt “Give me one failing test for this unit. Explain the failing assertion, then let me implement the method. Review my attempt for correctness, security and idiomatic style. Finish with one interview question.”

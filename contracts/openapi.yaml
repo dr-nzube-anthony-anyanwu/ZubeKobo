@@ -238,8 +238,8 @@ components:
         id: {$ref: '#/components/schemas/Id'}
         owner: {type: string}
         currency: {const: NGN}
-        postedKobo: {type: integer, format: int64}
-        availableKobo: {type: integer, format: int64}
+        postedKobo: {type: integer, format: int64, description: Sum of posted journal entries in kobo.}
+        availableKobo: {type: integer, format: int64, description: Posted kobo less active reservations.}
     Accounts:
       type: array
       items: {$ref: '#/components/schemas/Account'}

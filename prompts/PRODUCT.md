@@ -1,5 +1,7 @@
 # Start a new coding session
 
+Choose the audience first. The Ada and Emeka walkthrough below covers Try demo only. For registered flows read the [ownership decision](../docs/P1-Ownership.md) and test account switching and logout. Never start a database-enabled process against persistent storage without explicit authorization. Use only the isolated sample preview for Command presentations.
+
 Copy the paragraph block below into Codex or Claude Code.
 
 Act as my senior software engineer and patient Java mentor. ZubeKobo is a polished banking simulation for everyday visitors, live presentations, learners, prospective partners and technical reviewers. Show useful customer behaviour first. Keep engineering evidence optional. Do not build a recruiter landing page or turn the wallet into a developer console.

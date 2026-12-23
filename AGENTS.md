@@ -6,6 +6,14 @@
 
 This is document 12. Apply these instructions throughout ZubeKobo. Start each session with the [root README](README.md), the current handoff and latest entries in [implementation history](docs/implementation.md), [current phases](PHASES.md), [user experience](guides/PRODUCT.md), [runtime boundaries](guides/STACK.md) and [presentation acceptance](guides/PRESENT.md). Build for general users, presenters and technical audiences. Keep engineering controls optional. Use a Python .venv only under services/intelligence when M4 begins. Never assume a runtime, service, command or deployment already exists. Inspect the tree, relevant git status and applicable instructions before changing anything. Preserve unrelated work.
 
+### Product expansion · 18 December 2026
+
+Read [Personal Banking](docs/Personal-Banking.md), [Command](docs/Command.md) and the [P1 ownership decision](docs/P1-Ownership.md) before identity, ownership or staff work. They define planned scope. Check actual evidence in the handoff. Preserve M0–M7 alongside P1–P6 and work on one tested slice at a time.
+
+- Create account and Log in are the planned main experience. Ada and Emeka remain optional Try demo fixtures. Login expiry cannot delete registered records. Demo reset and cleanup can affect only disposable demo worlds.
+- Keep all applied Flyway files intact. Use additive migrations and disposable PostgreSQL first. Never reset the persistent volume, delete financial records or enable live provider traffic. Persistent changes, pushes, publication, deployment and expenses require explicit authorization.
+- Establish separate staff identity during P1. No first-signup promotion, public provisioning, default password or client role claims. Require controlled bootstrap, MFA, revocation and least privilege before Command. Use audited, masked, authorized data and isolated labelled preview fixtures. No balance editing, journal alteration or audit deletion. AI cannot grant access, approve loans or move funds.
+
 ### Read only what the task needs
 
 Read the PRD and requirements for a new feature. Use the index below to find design constraints and test IDs. Markdown is authoritative. Word copies are review snapshots. If the docs disagree, preserve ledger and access invariants, describe the conflict and resolve it before implementing a conflicting change.
@@ -34,7 +42,7 @@ Codex should use this root file. For Claude Code, explicitly request that it rea
 
 ### Invariants
 
-- Synthetic NGN money only. No real banking APIs, personal records, credentials or live funds. Java owns all ledger writes. Use checked integer kobo, balanced append-only entries, session scoping, ordered locks and idempotency. A provider timeout preserves the hold.
+- Synthetic NGN money only. No real banking APIs, personal records, banking credentials or live funds. Java owns all ledger writes. Use checked integer kobo, balanced append-only entries, demo-session or durable owner scoping, ordered locks and idempotency. A provider timeout preserves the hold.
 - Go owns bounded payment simulation and status lookup. Python owns model scoring and evidence explanations. Never allow an LLM to execute financial commands, authorize access or choose an arbitrary endpoint.
 - Enforce ownership on every object. Keep secrets, cookies and raw prompts out of tracked files, logs, test output and chat. Never print secret files. Use stubs in tests. No paid API calls, deployment, destructive data operations or external publication without explicit authorization.
 - Use local PostgreSQL, Neon for the candidate demo, Render for HTTP services and Vercel for the web UI. Use OpenRouter only for LLM calls. No Supabase, Ollama or Contabo. Keep the 16 GB development profile light.

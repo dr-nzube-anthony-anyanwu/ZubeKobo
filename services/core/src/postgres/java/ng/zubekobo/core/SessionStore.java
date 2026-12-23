@@ -60,6 +60,7 @@ class SessionStore {
                 VALUES (?, ?, CURRENT_TIMESTAMP + interval '30 minutes') RETURNING expires_at
                 """, (rs, row) -> rs.getTimestamp(1).toInstant(), session, digest(capability));
         UUID opening = account(session, "Opening", "OPENING");
+        account(session, "Clearing", "CLEARING");
         seed(session, opening, "Ada", 10_000_000L);
         seed(session, opening, "Emeka", 3_000_000L);
         return new Issued(capability, new Details(expiry, csrf(capability), balances(session)));
@@ -124,14 +125,12 @@ class SessionStore {
 
     private List<Account> balances(UUID session) {
         return sql.query("""
-                SELECT a.id, a.owner_ref, a.currency, sum(e.delta_kobo)::bigint AS posted
-                FROM account a JOIN entry e ON (e.session_id,e.account_id) = (a.session_id,a.id)
-                WHERE a.session_id = ? AND a.kind = 'CUSTOMER'
-                GROUP BY a.session_id,a.id ORDER BY a.owner_ref
+                SELECT id,owner_ref,currency,posted,held FROM customer_funds
+                WHERE session_id=? ORDER BY owner_ref
                 """, (rs, row) -> {
             long posted = rs.getLong("posted");
             return new Account(rs.getObject("id", UUID.class), rs.getString("owner_ref"),
-                    rs.getString("currency"), posted, posted);
+                    rs.getString("currency"), posted, Math.subtractExact(posted, rs.getLong("held")));
         }, session);
     }
 

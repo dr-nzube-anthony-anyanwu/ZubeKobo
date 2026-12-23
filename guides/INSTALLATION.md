@@ -10,10 +10,10 @@ Start here whenever a project task needs a tool, extension, account or configura
 
 | Goal | What to use | Status on the checked machine |
 |---|---|---|
-| Run the Go tests | [One PowerShell command or VS Code task](#run-the-go-checks) | Ready with portable Go 1.27.5 |
-| Learn and edit Go in VS Code | [Go extension and gopls](#set-up-vs-code-for-go) | Recommended. Go extension absent from the default profile |
-| Type go directly in any terminal | [Windows Go installer](#install-go-on-windows) | Optional. Go was absent from the default PATH |
-| Check for data races | [MinGW-w64 compiler](#optional-race-detector) | Optional for ordinary tests. GCC missing on this machine |
+| Run the Go tests | [One PowerShell command or VS Code task](#run-the-go-checks) | Installed Go 1.27.5 with a portable fallback |
+| Learn and edit Go in VS Code | [Go extension and gopls](#set-up-vs-code-for-go) | Go extension 0.60.0 installed in the default profile. Editor activation unverified |
+| Type go directly in PowerShell | [Windows Go installer](#install-go-on-windows) | Go 1.27.5 verified on PATH |
+| Check for data races | [MinGW-w64 compiler](#optional-race-detector) | Verified with MSYS2 UCRT64 GCC 16.2.0 and the [Windows PowerShell profile](#keep-gcc-available-in-new-terminals). |
 | Work on the wallets | [Java and database setup](#other-project-tools) | JDK 21, Git, Docker CLI, Node and Java extension pack detected |
 
 This inventory describes one checkout. The portable SDK and generated caches are ignored by Git. A fresh clone or removal of build/ means you need Go again unless it is already installed on Windows.
@@ -31,6 +31,10 @@ Set-Location 'D:\technologies\ZubeKobo'
 Alternatively press **Ctrl+Shift+P**, choose **Tasks: Run Task**, then **ZubeKobo - Verify Go**. This task uses the same script. No Go extension is required to run it.
 
 Expect a Go version, an `ok` line for the provider package and `PASS | Go provider tests and vet`. Tests check behaviour. Vet checks for common coding mistakes. A first compilation on an external drive may take several minutes.
+
+### Java and Go signing check
+
+For M3.5, verify `java -version` and `javac -version` in the same VS Code PowerShell terminal. Both should use JDK 21. From the root run `.\scripts\Test-Go.ps1 -Java`. Add `-Race` for the optional compiler-assisted check. The Java flag enables a Go test that compiles the signer and its fixture in a temporary directory. Expect both Go packages to pass and the usual vet success line. No network listener, saved key, database or extra package is required. If compilation fails, check that both JDK commands resolve before retrying. Omit `-Java` for Go-only checks.
 
 [The script](../scripts/Test-Go.ps1) prefers go.exe on PATH and falls back to `build\go1.27.5\go\bin\go.exe`. It runs in services/pay, uses project-local caches and disables automatic toolchain and module downloads for this standard-library package. It restores the previous directory and temporary environment settings when finished. It does not install anything.
 
@@ -79,8 +83,10 @@ For the editor to inherit this temporary PATH, save work and close **all** VS Co
 The ordinary tests already send concurrent requests. The race detector adds runtime checks for unsafe shared memory access. The [Go race detector requirements](https://go.dev/doc/articles/race_detector) include cgo and a compatible Windows C compiler. Skip this section until you need the race check.
 
 1. Check `Get-Command gcc -ErrorAction SilentlyContinue`. If available, run `gcc --print-file-name libsynchronization.a`. A full library path indicates a compatible runtime. If the command only echoes the filename, check the compiler version and PATH.
-2. If missing, follow the [official MSYS2 instructions](https://www.msys2.org/) for Windows x64. In the **MSYS2 UCRT64** terminal run `pacman -S mingw-w64-ucrt-x86_64-gcc`. This is a separate optional system installation.
-3. In PowerShell at the project root, use the actual installation directory. The example uses the default MSYS2 path for this terminal only.
+2. If missing, install [MSYS2 for Windows x64](https://www.msys2.org/). This free, optional installation adds a separate toolchain under `C:\msys64` by default.
+3. Open **MSYS2 UCRT64** from Start. Run [the package update](https://www.msys2.org/docs/updating/) with `pacman -Syu`. If prompted to close the terminal, confirm, reopen **MSYS2 UCRT64** and repeat the update.
+4. In **MSYS2 UCRT64**, run `pacman -S mingw-w64-ucrt-x86_64-gcc` and confirm installation.
+5. In VS Code, open a PowerShell terminal at the project root. Adjust the path below if you chose a different installation folder. The change applies only to this terminal. The script enables cgo for the race check and restores its previous setting.
 
 ```powershell
 $env:Path = "C:\msys64\ucrt64\bin;$env:Path"
@@ -91,12 +97,51 @@ gcc --print-file-name libsynchronization.a
 
 The additional success line is `PASS | Go race detector`. An ordinary test pass alone leaves this check unverified. Closing the terminal clears its temporary PATH change.
 
+### Keep GCC available in new terminals
+
+The development machine uses the current user's Windows PowerShell profile because the Windows PATH editor rejected the longer value. Open a fresh **Windows PowerShell** terminal in VS Code. Run `(Get-Command gcc).Source` and expect `C:\msys64\ucrt64\bin\gcc.exe`. From the repository root, run `.\scripts\Test-Go.ps1 -Race`.
+
+To reproduce this setup, open `$PROFILE.CurrentUserAllHosts` in Windows PowerShell with `code $PROFILE.CurrentUserAllHosts`. Back up any existing file first. Append this block once and save.
+
+```powershell
+# BEGIN MSYS2 UCRT64 GCC
+if ((Test-Path -LiteralPath 'C:\msys64\ucrt64\bin\gcc.exe' -PathType Leaf) -and
+    ($env:Path -split ';' -notcontains 'C:\msys64\ucrt64\bin')) {
+    $env:Path = $env:Path.TrimEnd(';') + ';C:\msys64\ucrt64\bin'
+}
+# END MSYS2 UCRT64 GCC
+```
+
+This adds the tools to the end of the session PATH for Windows PowerShell and its child processes. PowerShell 7 uses a separate profile. Sessions started with `-NoProfile` skip this setup. For those sessions use step 5 above. To undo the change, remove only the marked block and open a fresh terminal.
+
+#### Optional Windows user PATH
+
+If the editor reports a 2,047-character limit, cancel the edit and use the profile approach above. Keep all existing entries.
+
+For an optional permanent setup, add the existing compiler directory to your Windows user PATH once. This affects all programs launched under your account and can affect which compiler other projects use. No download or administrator access is required.
+
+1. Search Start for **Edit environment variables for your account**.
+2. Under **User variables**, select **Path** and click **Edit**. Choose **New**, enter `C:\msys64\ucrt64\bin` once and click **OK** in each dialog. Preserve the existing entries.
+3. Exit all VS Code and Windows Terminal windows. Reopen VS Code from Start and open a new PowerShell terminal at the repository root.
+4. Run `(Get-Command gcc).Source`. Expect `C:\msys64\ucrt64\bin\gcc.exe`. Run the last three commands in step 5 above, skipping the temporary PATH assignment.
+
+If the change has not appeared, sign out and back in. If another compiler takes precedence, use the temporary command in step 5 for this project. To undo the permanent change, remove only the entry you added and restart your terminals.
+
+## P1 customer credentials and Command
+
+The PostgreSQL Maven profile uses [Spring Security Argon2](https://docs.spring.io/spring-security/reference/features/authentication/password-storage.html) and [Bouncy Castle](https://www.bouncycastle.org/download/bouncy-castle-java/) bcprov-jdk18on 1.87. Maven downloads the provider to its normal cache on first use. No global Java provider registration, subscription or manual installation is needed.
+
+From PowerShell or the VS Code terminal in services/core, run `.\mvnw.cmd -Ppostgres "-Dtest=CustomerPasswordTests,CustomerCredentialTests" test` with Docker running. Expect synthetic password and disposable PostgreSQL tests. If the dependency is missing, check Maven Central connectivity and Maven proxy settings and retry the wrapper online. Never substitute a weaker encoder. See [database recovery](POSTGRES.md).
+
+No staff provisioning is required. Check MFA dependencies separately before implementation. Never place enrollment secrets in code, documentation or chat.
+
 ## Other project tools
 
 | Stage | Install or configure only when needed | Detailed instructions |
 |---|---|---|
 | M0–M1 | Git, a JDK 21 including javac, VS Code and optionally the Microsoft Java extension pack | [Windows and SSD setup](START-HERE.md), [security checks](CHECKS.md) |
 | M2 | JDK 21 and the included Maven Wrapper. Docker Desktop in Linux container mode for PostgreSQL and integration tests. Compose provides PostgreSQL | [Database startup, verification and recovery](POSTGRES.md) |
+| M3.8 reservations and recovery | Reuse the M2 setup. No extra software. The PostgreSQL profile tests V4 and V5 and restarts a disposable container. Back up existing volumes before starting the upgraded core. | [Migration recovery](POSTGRES.md#recovery) |
 | Browser tests | Node.js, Chrome and playwright-core for automated UI checks. Manual wallet use only requires a browser | [Lab tests](CHECKS.md), [persistent wallet tests](POSTGRES.md) |
 | M3 | Go Modules under services/pay. Use the instructions above | [Provider contract](../contracts/provider-v1.md), [first Go lesson](LEARN.md) |
 | M4 | Deferred. Python environment only under services/intelligence/.venv. No project-wide virtual environment | [Runtime boundaries](STACK.md) |

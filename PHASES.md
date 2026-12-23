@@ -1,5 +1,47 @@
 # ZubeKobo build sequence
 
+**19 December 2026 · Simulation only · Current stage P1.3**
+
+| Where we are | What that means for you |
+|---|---|
+| **Available today** | Try a transfer between Ada and Emeka, inspect balances and print a receipt in the [local demo](README.md#run-the-persistent-wallet). |
+| **Verified in tests** | Java preserves a payment hold after a lost reply. Customer login cleanup leaves the customer intact. Staff identity checks reject missing multi-factor authentication (MFA), expired sessions and revoked access. |
+| **Building now** | P1.3 customer access. Internal checks cover browser proofs, login, expiry, logout and renewal. Signup and login share two password processing slots per Java process. Signup attempts are counted across connections. Public customer routes remain closed. |
+| **Next test** | Check new passwords against an offline blocklist before hashing. A rejected signup must leave no customer or wallet behind. |
+| **Next customer feature** | Customer sign-in, logout and return visits after abuse protection, password screening, session and CSRF checks. |
+
+**How to follow the plan.** P stages describe what customers can do. Command stages describe private staff tools. M milestones cover the technology supporting both. The numbers overlap because one feature can depend on several milestones. Each update moves the current stage and next test here after verification.
+
+[Customer stages](#customer-stages) · [Command stages](#command-stages) · [Engineering milestones](#engineering-milestones) · [Test evidence](#test-evidence) · [Latest handoff](docs/implementation.md#resume-here)
+
+## Customer stages
+
+| Stage | Status | What will work when complete |
+|---|---|---|
+| P1.0 · Ownership design | Complete | [Ownership rules](docs/P1-Ownership.md) separate temporary logins, durable records and disposable demo data. |
+| P1.1 · Identity boundaries | Foundation verified locally | Customer and staff records survive cleanup. Database checks require recorded MFA and reject expired or revoked sessions. Command paths stay closed. T13 and part of T17. |
+| P1.2 · Registration | Internal transaction and restart verified | One fictional profile, unique simulated account reference, individual NGN wallet and one balanced opening credit. Test duplicate requests, rollback and restart. T13–T14. |
+| P1.3 · Customer access | In progress | Create account, log in, resume a valid session, log out and return safely. Try demo stays separate. T15. |
+| P1.4 · Staff access | Planned | Controlled owner enrollment, MFA recovery, permissions and revocation. Required before private reports. T17. |
+| P2 · Personal banking | Planned | Personal dashboard, beneficiaries, recipient review, transaction authorization, customer transfers, receipts and private statements. T16. |
+| P3 · Savings | Planned | Create goals, deposit, withdraw and follow progress without double spending. T20. |
+| P4 · Bill payments | Depends on M3 completion | Confirm a fictional electricity meter and fees, track pending payments and get a simulated receipt. Later add airtime, data and TV. T05 and T21. |
+| P5 · Loans | Planned | Apply, review a quote, accept, receive one simulated disbursement and track repayments against a schedule. T22. |
+| P6 · Insights | Planned | Search receipts, see unified statements, notifications and financial analytics. Add evidence-based AI explanations after M4. T23. |
+
+## Command stages
+
+| Stage | Status | What the founder and authorized staff will see |
+|---|---|---|
+| 1 · Secure access | In progress with P1 | Separate staff identity, audited access and server-checked permissions. Complete P1.4 before reading private data. |
+| 2 · Overview | After P1 | Read-only figures from authorized records. Distinguish an unavailable source from a measured zero. |
+| 3 · Activity | Planned | Masked, paginated events with duplicate events removed and access rechecked on every page. |
+| 4 · Dashboard and preview | Planned | Private customer growth, payments, reconciliation, fraud, security, service health and AI cost monitoring as data becomes available. Add savings, bills and loans when each module passes. Public presentations use isolated sample data. |
+| 5 · Verification | Planned | Test revocation, privacy, cleanup, logout, keyboard use and phone layouts. T17–T19. |
+| Later extensions | Conditional | Scoped staff management, assigned investigations, executive reports and optional read-only AI assistance after T23. |
+
+## Engineering milestones
+
 Read [the current handoff and implementation history](docs/implementation.md) before continuing. These phases map directly to docs/10-Roadmap.md. Work in small changes. For each change identify the relevant test from docs/09-Testing.md, write a failing case, implement, verify and record the outcome. Keep the laptop on a light profile. A phase is complete only when its exit checks pass on your machine.
 
 | Phase | Current state | Deliverable and exit check |
@@ -7,11 +49,29 @@ Read [the current handoff and implementation history](docs/implementation.md) be
 | M0 • Foundation | Local Git, Guard and Gitleaks verified | Check tools and paths, ignore secrets, review threat record, run Guard, initialize local Git and add a full secret scanner before sharing |
 | M1 • Pure Java | Local regression suite passed | Run both test groups, complete the browser checklist and explain duplicate handling. Explain the exact-balance regression |
 | M2 • Spring Boot and SQL | M2B.6 local exit checks passed | Run PostgreSQL locally, add Flyway, sessions, transfers, read-only history and reconciliation. Pass T01–T04 and internal T09 on PostgreSQL |
-| M3 • Go | M3.1 in-process simulator verified locally | Add deterministic provider, bounded workers, signed calls, holds, outbox, recovery and repeat confirmation tests. Pass T05 and reservation race |
+| M3 • Go | M3.8 lost-reply recovery verified across PostgreSQL restart | Add settlement, release, Java transport and outbox delivery. Complete T05 and restart checks |
 | M4 • Python and AI | Planned | Introduce FastAPI, synthetic scoring, review decisions, offline templates and gated OpenRouter. T06–T07 must pass without model credits |
-| M5 • Next.js | Planned | Build the customer, Command and Lab views with typed API calls, accessible controls and resettable scenarios. Pass T08 and T11 |
+| M5 • Next.js | Planned | Build customer views and isolated Lab scenarios against verified APIs. Keep private Command separately gated. Pass T08 and T11 |
 | M6 • Release | Planned | Verify all tests, resource limits, security and rollback. Only then consider Vercel, Render and Neon. Measure T10 and T12. No automatic deployment |
 | M7 • Optional depth | Planned | Add Kafka for a second consumer, tracing and local Kind independently. Demonstrate one recovery test per addition |
+
+### Engineering steps
+
+| Milestone | Verified locally | Still open |
+|---|---|---|
+| M0–M1 | Development tools and secret checks, Java wallet, transfer review, receipts, history and demo reset | Broader accessibility and user studies |
+| M2A and M2B.1–3 | Spring Boot startup, PostgreSQL migrations, isolated demo sessions and balanced transfers | Registered ownership follows P1 |
+| M2B.4–6 | Receipt history, API checks, browser wallet, retry safety and reconciliation | Release-level compatibility and security checks |
+| M3.1–2 | Go simulator and restart recovery | Integration with the Java worker |
+| M3.3–6 | Signed requests, bounded concurrency, Java and Go compatibility and Java client tests | End-to-end local transport |
+| M3.7–8 | Reserve funds and recover a lost reply across database restart | A final provider result still needs to settle or release the hold |
+| M3.9 and remaining M3 | Pending | First consume a confirmed hold exactly once. Then prove release on definitive failure, retry safety, restart races and full T05 before P4. |
+
+For the full scope, see the [product roadmap](docs/10-Roadmap.md#product-workstreams) and [acceptance tests](docs/09-Testing.md#expansion-acceptance-catalogue). P1 and M3 are both open. Finish one tested change at a time. M6 requires separate deployment authorization.
+
+## Test evidence
+
+The dated entries below describe what was known at each step. See the [current implementation history](docs/implementation.md#resume-here) for the latest results.
 
 ### Local verification · 18 December 2026
 
@@ -72,7 +132,35 @@ The local PostgreSQL build passed 24 tests with no skips. The default build pass
 - FR05 / N04 and the provider portion of T05. [The simulator contract](contracts/provider-v1.md) covers immediate and delayed decisions, stable retries, payload conflicts, missing references, cancelled calls and capacity. Go uses a bounded in-memory map and an injected clock. The package exposes no HTTP listener and never accesses the ledger.
 - Go unit tests, 50 repeated runs and vet passed. See [the history](docs/implementation.md) for toolchain limitations. No signed calls, Java holds, worker integration or restart guarantee yet.
 - Windows setup is documented in the [installation guide](guides/INSTALLATION.md). Run `.\scripts\Test-Go.ps1` from the root or the **ZubeKobo - Verify Go** task. The optional race detector requires a compatible C compiler.
-- Next prove that the first acceptance time, request binding and terminal status survive a provider restart. Full T05 and the provider race in T09 remain open.
+
+### M3.2 · 18 December 2026
+
+- FR05 / N04, provider portion of T05. [Restart tests](services/pay/internal/provider/journal_test.go) passed with a single local writer, including abrupt exit after acceptance, original deadlines, payload conflicts and final status replay. Vet and race detection passed.
+
+### M3.3 · 18 December 2026
+
+- FR05 / N04 and service checks from T12. [Go handler tests](services/pay/internal/paymenthttp/handler_test.go) cover signed requests, strict parsing, deadline propagation and concurrent replay rejection without opening a port.
+
+### M3.4 · 18 December 2026
+
+- FR05 / N04, provider prerequisite for T05 and G3. [Dispatch tests](services/pay/internal/paymenthttp/dispatch_test.go) verified four active calls across GET and PUT, immediate overload rejection, cancellation and slot recovery. Go tests, vet and race detection passed.
+
+### M3.5 · 18 December 2026
+
+- FR05 / N04 and service checks from T12. [Java-signed fixtures](contracts/provider-v1.md#java-signing-fixture) passed the Go handler through a private pipe. A fresh retry preserved the original payment. Replay and tampering failed.
+
+### M3.6 · 18 December 2026
+
+- FR05 / N04, provider prerequisite for T05. [Java tests](services/core/src/test/java/ng/zubekobo/core/ProviderClientTests.java) verified the signed deadline, uncertain and malformed replies, conflict handling and explicit recovery on the same reference. The default Maven build passed 11 tests.
+
+### M3.7 · 18 December 2026
+
+- FR05 / N01, T05 prerequisite and T09. [V4](services/core/src/main/resources/db/migration/V4__provider_reservations.sql) introduces session-scoped holds. Java reads posted funds less active holds after account locks. [Transfer tests](services/core/src/postgres-test/java/ng/zubekobo/core/TransferTests.java) cover rollback, replay, expiry and 100 races against reservations.
+
+### M3.8 · 18 December 2026
+
+- FR05 / N01 / N04, recovery portion of T05. [V5](services/core/src/main/resources/db/migration/V5__provider_recovery.sql) records provider attempts and observations. [Restart verification](services/core/src/postgres-test/java/ng/zubekobo/core/ProviderRecoveryTests.java) preserved UNKNOWN and the hold while recovering the original reference. The PostgreSQL profile passed 39 tests.
+- Next consume a hold and post exactly once after confirmed success. Definitive failure, live delivery and full T05 remain open.
 
 ## Planned file locations
 

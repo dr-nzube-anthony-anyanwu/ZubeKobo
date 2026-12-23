@@ -1,5 +1,9 @@
 # Present ZubeKobo live
 
+## Choose the demonstration
+
+Only the existing Ada and Emeka demo is available today. Registration, savings, loans, bills and Command are planned. Future presentations use Try demo and a separate read-only /demo/command with a permanent **Sample data** banner. Use a clean browser profile with no staff login. Never project the private dashboard, enrollment material, personal activity or production connections.
+
 ## Before the audience arrives
 
 Run the three README commands, check the projected screen at 100% zoom, close notifications and leave the terminal running in the background. Use a fresh tab on your own machine. Localhost is accessible only there. Share the screen, not the localhost URL. This version does not provide a public hosted link.

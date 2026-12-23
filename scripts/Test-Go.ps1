@@ -1,6 +1,6 @@
 # Check the provider from any working directory. No downloads or global settings.
 [CmdletBinding()]
-param([switch]$Race)
+param([switch]$Race, [switch]$Java)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -26,14 +26,18 @@ try {
     $env:GOPROXY = 'off'
     & $go version
     if ($LASTEXITCODE) { throw 'Cannot start Go. See guides/INSTALLATION.md.' }
-    & $go test -count=1 ./...
+    $tags = @()
+    if ($Java) {
+        $tags = @('-tags=java')
+    }
+    & $go test -count=1 @tags ./...
     if ($LASTEXITCODE) { throw 'Provider tests failed.' }
-    & $go vet ./...
+    & $go vet @tags ./...
     if ($LASTEXITCODE) { throw 'Go vet failed.' }
     Write-Output 'PASS | Go provider tests and vet'
     if ($Race) {
         $env:CGO_ENABLED = '1'
-        & $go test -race -count=1 ./...
+        & $go test -race -count=1 @tags ./...
         if ($LASTEXITCODE) { throw 'Race check failed. See guides/INSTALLATION.md for prerequisites.' }
         Write-Output 'PASS | Go race detector'
     }

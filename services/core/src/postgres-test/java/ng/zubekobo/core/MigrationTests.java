@@ -23,12 +23,28 @@ class MigrationTests {
             var v2 = Flyway.configure().dataSource(db.getJdbcUrl(), db.getUsername(), db.getPassword())
                     .target("2").cleanDisabled(true).load();
             assertThat(v2.migrate().migrationsExecuted).isEqualTo(1);
+            var v3 = Flyway.configure().dataSource(db.getJdbcUrl(), db.getUsername(), db.getPassword())
+                    .target("3").cleanDisabled(true).load();
+            assertThat(v3.migrate().migrationsExecuted).isEqualTo(1);
+            try (var connection = db.createConnection(""); var sql = connection.createStatement()) {
+                sql.executeUpdate("""
+                        INSERT INTO demo_session(id,token_hash,created_at,expires_at)
+                        VALUES (gen_random_uuid(),decode(repeat('ef',32),'hex'),now(),now()+interval '30 minutes')
+                        """);
+            }
+            var v4 = Flyway.configure().dataSource(db.getJdbcUrl(), db.getUsername(), db.getPassword())
+                    .target("4").cleanDisabled(true).load();
+            assertThat(v4.migrate().migrationsExecuted).isEqualTo(1);
             var flyway = Flyway.configure().dataSource(db.getJdbcUrl(), db.getUsername(), db.getPassword())
                     .cleanDisabled(true).load();
             assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
             flyway.validate();
             assertThat(flyway.migrate().migrationsExecuted).isZero();
             try (var connection = db.createConnection(""); var sql = connection.createStatement()) {
+                try (var rows = sql.executeQuery("SELECT count(*) FROM account WHERE kind='CLEARING'")) {
+                    rows.next();
+                    assertThat(rows.getInt(1)).isOne();
+                }
                 String insert = """
                         INSERT INTO demo_session (id, token_hash, created_at, expires_at)
                         VALUES (gen_random_uuid(), decode(repeat('ab',32),'hex'), now(), now() + interval '30 minutes')
@@ -54,7 +70,7 @@ class MigrationTests {
                 assertThat(failure).hasStackTraceContaining("division by zero");
                 flyway.validate();
                 assertThat(flyway.migrate().migrationsExecuted).isZero();
-                try (var result = sql.executeQuery("SELECT * FROM demo_session")) {
+                try (var result = sql.executeQuery("SELECT * FROM demo_session WHERE token_hash=decode(repeat('ab',32),'hex')")) {
                     assertThat(result.getMetaData().getColumnCount()).isEqualTo(5);
                     assertThat(result.next()).isTrue();
                     assertThat(result.next()).isFalse();

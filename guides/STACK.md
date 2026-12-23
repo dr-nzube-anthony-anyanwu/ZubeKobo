@@ -26,9 +26,27 @@ The local PostgreSQL profile serves /wallet.html, /wallet.css and /wallet.js fro
 
 On page load the browser calls GET /api/v1/sessions/current. It creates a session only after 401. SessionStore reads the original expiry under a shared lock, so refreshing cannot extend the lifetime. A transfer starts with a review, then confirmation sends an integer kobo amount and a fresh request key. The client loads balances, history and the saved receipt from the API. How it works retrieves the actual journal separately. This small local flow keeps the M1 example independent until the planned Next.js work.
 
-## M3.1 • Go simulator tests
+## M3.8 • Java recovery and Go simulator tests
+
+The [restart test](../services/core/src/postgres-test/java/ng/zubekobo/core/ProviderRecoveryTests.java) closes the first Java connection, restarts its disposable PostgreSQL container and opens a new connection as the runtime role. A stub records whether Java submits or looks up the original payment. The worker runs only when the test calls it.
+
+Run `.\mvnw.cmd -Ppostgres verify` in services/core for the [reservation tests](../services/core/src/postgres-test/java/ng/zubekobo/core/TransferTests.java). A hold reduces what Ada can spend while the posted journal balance stays unchanged. The tests call the reservation method directly. Customer routes cannot start a provider payment.
+
+In services/core run `.\mvnw.cmd verify` to test [reply handling](../contracts/provider-v1.md#java-reply-handling). A stub supplies a Java future, a placeholder for a reply that can arrive later. The client waits up to the signed deadline. An unanswered call leaves the original reference available for lookup. These tests use no provider server or database.
+
+From the root run `.\scripts\Test-Go.ps1 -Java` to verify [Java signing](../contracts/provider-v1.md#java-signing-fixture) against the Go handler. A private process pipe carries the test requests. The wallet has no route to the simulator.
+
+The handler uses a buffered Go channel as a four-slot counter. A worker reserves a slot before starting and releases it when its provider call ends. The [batch exercise](../services/pay/internal/paymenthttp/dispatch_test.go) uses separate channels for jobs and replies. Only the test batches work.
+
+The [handler tests](../services/pay/internal/paymenthttp/handler_test.go) use the Go standard library, ephemeral keys and in-process requests. No listener, certificates or configured secrets are needed.
+
+The [restart tests](../services/pay/internal/provider/journal_test.go) use temporary files and a separate Go test process. No database or additional installation is required. Each file has one owner. Java remains the only ledger writer.
 
 The Go module under services/pay uses only the standard library. From the root run `.\scripts\Test-Go.ps1` or use the VS Code task **ZubeKobo - Verify Go**. The [installation guide](INSTALLATION.md) covers the portable toolchain, permanent installation, editor support and optional race detector. The [provider contract](../contracts/provider-v1.md) describes expected outcomes.
+
+## Planned P1 identity boundary
+
+Keep the existing 8068 teaching lab and 8080 demo as fixtures. Spring Security will resolve customer and staff principals independently. PostgreSQL will hold durable wallet ownership outside the demo purge graph. Go remains a payment simulator with no user or admin authority. See the [impact map](../docs/P1-Ownership.md#repository-impact-map). No identity tooling or additional service is required for this design review.
 
 ## Runtime locations
 

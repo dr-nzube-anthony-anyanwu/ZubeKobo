@@ -1,23 +1,39 @@
 # ZubeKobo
 
+**[Open the full stage tracker](PHASES.md)** for the current build, next test, customer features, Command and engineering milestones.
+
 **A Nigerian digital banking and payment simulation built for learning and live demonstrations.**
 
 Explore a transfer from review to receipt, see how account balances change and inspect the paired accounting entries behind it. Every person and amount in the demo is fictional. **No real funds move. Keep the application on localhost.**
 
 [Installation guide](guides/INSTALLATION.md) · [Implementation history and handoff](docs/implementation.md) · [Milestones](PHASES.md) · [Product guide](guides/PRODUCT.md) · [API reference](contracts/openapi.yaml) · [Security](guides/THREATS.md)
 
+## Product direction
+
+The planned personal banking platform offers **Create account**, **Log in** and optional **Try demo**. Registered wallets and obligations will survive logout. **ZubeKobo Command** will have a separate staff login and MFA. Registration runs in isolated backend tests. Public registration and Command remain unavailable.
+
+Read the [personal banking brief](docs/Personal-Banking.md), [Command brief](docs/Command.md), [ownership decision](docs/P1-Ownership.md) and [phased plan](docs/10-Roadmap.md#product-workstreams). P1.1 now includes an [opt-in database test](services/core/src/postgres-test/java/ng/zubekobo/core/IdentityBoundaryTests.java) for independent customer and login lifetimes, plus [staff isolation tests](services/core/src/postgres-test/java/ng/zubekobo/core/StaffBoundaryTests.java). [Staff session checks](docs/05-Database.md#staff-session-checks) use synthetic MFA evidence in disposable PostgreSQL. Normal demo startup stays on V5. M3.9 remains the separate settlement task.
+
+P1.2 now tests [internal registration](docs/05-Database.md#p12-registration-transaction) on disposable PostgreSQL. A successful transaction creates a fictional profile, salted credential, NGN wallet, balanced ₦100,000 opening grant, audit record and queued event. [RegistrationTests](services/core/src/postgres-test/java/ng/zubekobo/core/RegistrationTests.java) checks rollback and retries. [Restart tests](services/core/src/postgres-test/java/ng/zubekobo/core/RegistrationRestartTests.java) exercise two Java processes and a disposable PostgreSQL restart. Public signup, login and registered wallet access remain unavailable.
+
+P1.3 connects [shared login limits](docs/05-Database.md#p13-customer-login-limits) to [username and password verification](services/core/src/postgres/java/ng/zubekobo/core/CustomerLogin.java). [CustomerLoginTests](services/core/src/postgres-test/java/ng/zubekobo/core/CustomerLoginTests.java) exercises registered and missing accounts in disposable PostgreSQL. [Internal customer sessions](docs/05-Database.md#p13-customer-sessions) use fresh tokens and check expiry and account changes. [Two-device tests](services/core/src/postgres-test/java/ng/zubekobo/core/CustomerLogoutTests.java) cover per-session logout and activity renewal up to 12 hours from login. [Pre-authentication tests](services/core/src/postgres-test/java/ng/zubekobo/core/CustomerPreAuthTests.java) check the site origin and a one-use browser proof before simulated credential processing. [Password work](services/core/src/postgres/java/ng/zubekobo/core/PasswordWork.java) is limited to two simultaneous customer hashes or comparisons per Java process. [Signup limits](docs/05-Database.md#p13-customer-signup-limits) allow five attempts per trusted client in a rolling hour. No customer routes are open.
+
 ## Project status
 
 | Component | State | Entry point |
 |---|---|---|
-| Persistent wallet | M2 verified locally with Spring Boot and PostgreSQL | [Open wallet](http://127.0.0.1:8080/wallet.html) |
+| PostgreSQL demo wallet | M2 verified locally. The current 30-minute simulation has no registered login. | [Open wallet](http://127.0.0.1:8080/wallet.html) |
 | Standalone teaching wallet | M1 verified locally with JDK 21 | [Open lab](http://127.0.0.1:8068) |
-| Go payment simulator | M3 in progress, local library with contract tests | [Provider contract](contracts/provider-v1.md) |
+| Payment simulator | M3.8 verifies recovery after a lost reply and PostgreSQL restart. Holds remain active during lookup. Provider calls use stubs and settlement is pending. | [Recovery contract](contracts/provider-v1.md#reservation-recovery) |
 | Financial intelligence, Next.js and hosting | Planned | [Roadmap](docs/10-Roadmap.md) |
 
-Start the selected application before opening its link. The current wallet supports internal transfers from Ada to Emeka, simulated receipts, transaction history and reset. The Go package models immediate and delayed success or failure in memory. It remains isolated from the wallet and loses its records when the process exits. No cloud account, live provider or AI key is required.
+Start the selected application before opening its link. The current wallet supports internal transfers from Ada to Emeka, simulated receipts, transaction history and reset. The separate Go simulator supports in-memory tests and [single-writer restart recovery](contracts/provider-v1.md#local-restart-contract) for immediate and delayed outcomes. It has no connection to the wallet. No cloud account, live provider or AI key is required.
+
+New Windows PowerShell sessions on the development machine load GCC through the [PowerShell profile](guides/INSTALLATION.md#keep-gcc-available-in-new-terminals). Run `.\scripts\Test-Go.ps1 -Race` from the repository root.
 
 ## Run the persistent wallet
+
+The next database-enabled core startup applies pending migrations through V5. For an existing database, stop old writers and follow the [backup and recovery guide](guides/POSTGRES.md#recovery) first. The browser still supports internal transfers only.
 
 Use **JDK 21**, PowerShell and Docker Desktop with Linux containers. The repository includes the Maven Wrapper. The first run needs access to download dependencies and container images. Open the repository root in VS Code and run the following from its terminal.
 
@@ -81,8 +97,9 @@ Run each command from the directory shown. The [installation guide](guides/INSTA
 |---|---|---|
 | Root | `java scripts/Guard.java` | Limited local pattern check |
 | Root | `.\scripts\Scan-Secrets.ps1` | Scan staged changes and history with Gitleaks. Use `-Download` on first setup |
-| services/core | `.\mvnw.cmd verify` | Docker-free readiness and route-denial tests |
-| services/core | `.\mvnw.cmd -Ppostgres verify` | Disposable PostgreSQL tests, including posting, replay, rollback and concurrent spending |
+| services/core | `.\mvnw.cmd verify` | Docker-free readiness, route-denial, provider signing and [reply handling](contracts/provider-v1.md#java-reply-handling) tests |
+| Repository root | `.\scripts\Test-Go.ps1 -Java` | Compile the Java signer and verify its requests in Go with a temporary key. Requires JDK 21 and Go |
+| services/core | `.\mvnw.cmd -Ppostgres verify` | Disposable PostgreSQL tests for migrations, posting, rollback, concurrent reservations and lost-reply recovery across restart |
 | Root | `node scripts/core-browser-check.cjs` | [Chrome wallet checks](guides/POSTGRES.md) with the local core running |
 | Root | `node scripts/browser-check.cjs` | [Chrome lab checks](guides/CHECKS.md) with the standalone lab running |
 | Root | `.\scripts\Test-Go.ps1` | Run Go tests and vet on Windows using installed or portable Go. Also available as **ZubeKobo - Verify Go** in VS Code |

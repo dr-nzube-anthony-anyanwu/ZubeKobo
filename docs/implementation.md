@@ -1,16 +1,18 @@
 # ZubeKobo implementation history
 
-**Simulation only · Last reviewed 18 December 2026 · Africa/Lagos**
+**Simulation only · Last reviewed 23 December 2026 · Africa/Lagos**
 
 ## Resume here
+
+The [Windows PowerShell profile](../guides/INSTALLATION.md#keep-gcc-available-in-new-terminals) now loads GCC automatically. A fresh shell passed `.\scripts\Test-Go.ps1 -Race`.
 
 | Question | Current answer |
 |---|---|
 | What works? | M0–M2 passed their local exit checks. The primary wallet uses Spring Boot and PostgreSQL. The original JDK lab remains independent. |
-| What changed most recently? | M3.1 introduces the Go provider contract and an isolated in-process simulation. The Java wallet continues to accept internal payments only. |
-| What comes next? | M3.2. Prove durable recovery of the same provider reference and original decision time after restart. Start with a failing test. See the [provider contract](../contracts/provider-v1.md). |
+| What changed most recently? | P1.3 [shared signup limits](05-Database.md#p13-customer-signup-limits) passed the final-slot race on two connections. Public customer routes remain closed. |
+| What comes next? | P1.3 offline password screening before signup hashing. M3.9 remains separate. |
 | What must remain true? | Java alone changes balances. A missed reply, deadline, missing lookup or pending status never authorizes a release, second payment or redirect. Keep every operation synthetic and local. |
-| What remains unverified? | End-to-end T05, the provider half of T09, signed service traffic, deployment controls and all future AI features. See [open work](#open-work). |
+| What remains unverified? | End-to-end T05, reservation races after restart, live signed service traffic, deployment controls and all future AI features. See [open work](#open-work). |
 
 For installation and editor setup, see [the central installation guide](../guides/INSTALLATION.md). From the root, run `.\scripts\Test-Go.ps1` to check Go without a global PATH change.
 
@@ -36,7 +38,7 @@ Run commands from the repository root unless a service folder is specified. For 
 | Session boundary | [SessionApi](../services/core/src/postgres/java/ng/zubekobo/core/SessionApi.java), [SessionStore](../services/core/src/postgres/java/ng/zubekobo/core/SessionStore.java) | Restrict routes and browser origin, validate sessions and write proofs, issue and reset synthetic accounts, expire and purge complete sessions. |
 | Financial writes | [TransferInput](../services/core/src/postgres/java/ng/zubekobo/core/TransferInput.java), [TransferStore](../services/core/src/postgres/java/ng/zubekobo/core/TransferStore.java) | Validate instructions, claim request keys, lock accounts in order, check funds and commit decisions atomically. |
 | Financial reads | [TransferReads](../services/core/src/postgres/java/ng/zubekobo/core/TransferReads.java), [HistoryCursor](../services/core/src/postgres/java/ng/zubekobo/core/HistoryCursor.java) | Reconstruct receipts and signed entries. Return posted activity ordered by timestamp and payment ID. Enforce ownership on every lookup. |
-| Database | [Compose](../infra/compose.yaml), [roles](../infra/roles.sql), [Flyway migrations](../services/core/src/main/resources/db/migration) | PostgreSQL stores sessions, accounts, claims, decisions, immutable entries, audit records and outbox events. Flyway applies ordered schema changes. |
+| Database | [Compose](../infra/compose.yaml), [roles](../infra/roles.sql), [Flyway migrations](../services/core/src/main/resources/db/migration) | PostgreSQL stores sessions, accounts, claims, decisions, active holds, immutable entries, audit records and outbox events. Flyway applies ordered schema changes. |
 | Provider simulation | [Go module](../services/pay/go.mod), [provider package](../services/pay/internal/provider) | Test deterministic outcomes without a listener, real provider, database access or money movement. |
 | Verification | [Scripts](../scripts), [default tests](../services/core/src/test/java/ng/zubekobo/core), [PostgreSQL tests](../services/core/src/postgres-test/java/ng/zubekobo/core) | Separate fast checks, independent database tests and browser evidence. Follow the [verification guide](#verification-and-recovery). |
 
@@ -50,7 +52,9 @@ Run commands from the repository root unless a service folder is specified. For 
 6. Insufficient funds saves a decline without a receipt or posted entries. A validation error can also return 422. The client checks the response shape. A lost response leaves the outcome uncertain until the same instruction is retried.
 7. The browser reads balances, activity and the saved receipt. The optional engineering view loads the actual ledger. The database reconciliation view reports discrepancies without editing the ledger.
 
-### Decisions that future changes must preserve
+### Existing demo decisions to preserve
+
+The following session rules apply to the demo. Registered data will follow [durable ownership](P1-Ownership.md). Do not use the demo capability or its cleanup function for a customer login.
 
 - A session is shared across tabs in one browser profile. Separate contexts isolate simulations. The session digest lives in PostgreSQL. Expiry uses the original database time. Reloading never renews it. Reset revokes the previous session and issues a new one atomically.
 - A shared database lock keeps reset from interleaving with a protected read. A missing or foreign object returns the same 404. Expiry or revocation returns 401. Hiding a button cannot grant or remove authority.
@@ -64,7 +68,7 @@ Run commands from the repository root unless a service folder is specified. For 
 |---|---|---|
 | Root | `java scripts/Guard.java`, `.\scripts\Scan-Secrets.ps1`, `git diff --cached --check` | Limited source patterns, staged and historical Gitleaks scans, staged whitespace. Inspect untracked paths separately. |
 | Root | `java scripts/Build.java test`, then [lab checks](../guides/CHECKS.md) | M1 ledger and HTTP tests, optional Node and Chrome tests against the running lab. |
-| services/core | `.\mvnw.cmd verify` | Default readiness and denial of application routes without a database. |
+| services/core | `.\mvnw.cmd verify` | Default readiness, route denial, signing and stubbed provider replies without a database. |
 | services/core | `.\mvnw.cmd -Ppostgres verify` | Docker-backed disposable databases for migration, session, transfer and history tests. The total includes the default tests. |
 | Root with local core running | `node scripts/core-browser-check.cjs` using [browser prerequisites](../guides/POSTGRES.md) | Local Chrome with synthetic sessions. Screenshots and PDF evidence stay under ignored build/. |
 | services/pay | `go test ./...`, `go vet ./...`, `go test -race ./...` where supported | Provider contract, static analysis and optional race detection. See [Go setup](../guides/INSTALLATION.md). |
@@ -73,10 +77,12 @@ Use [PostgreSQL startup and recovery](../guides/POSTGRES.md) for role provisioni
 
 ## Open work
 
-- **M3** needs durable reference recovery, authenticated internal calls, strict transport validation, bounded workers, cancellation, Java holds and outbox leases. Test lost replies, repeated final confirmations, definitive failure and an internal payment racing a reservation after restart.
+- **M3** needs settlement, release, scheduled outbox delivery, network replay protection across restarts and TLS integration. Test repeated settlement, definitive failure and an internal payment racing a reservation after restart.
 - **Operational risk** includes shared rate limits, cleanup during prolonged downtime, hosted TLS and cookie settings, monitoring, dependency checks, rollback drills and resource measurements. The current installation is loopback only. T12 has partial evidence.
 - **Product validation** still needs screen-reader testing, native print preview, projector checks, a five-person usability study and broader accessibility tests. Local Chrome evidence covers selected screens and widths.
 - **Later design** includes Python FastAPI with a dedicated service environment, scoring, LangGraph and OpenRouter, then Next.js and TypeScript with their own package management. No live model call, provider integration, public deployment or hosting claim follows from the design documents.
+
+- **Product expansion** needs the [P1 isolation test](09-Testing.md#expansion-acceptance-catalogue), customer authentication and separate staff provisioning, MFA and revocation. No registered or staff route is currently available. Keep all [V5 recovery precautions](../guides/POSTGRES.md#recovery).
 
 ## How to maintain this record
 
@@ -178,3 +184,269 @@ The portable Go 1.27.5 SDK passed ordinary tests, but a new terminal could not f
 The [installation guide](../guides/INSTALLATION.md) now centralizes prerequisite checks and instructions by milestone. AGENTS.md and CLAUDE.md require guide updates before requesting setup. The workspace recommends golang.go without installing it. [Test-Go.ps1](../scripts/Test-Go.ps1) selects an installed Go executable or the ignored local SDK and runs the module checks without persistent configuration changes. The VS Code task invokes the same script.
 
 Verified both VS Code JSON files, ran the configured task command from PowerShell and ran the script from services/core. Fresh provider tests and vet passed with the fallback and a temporary PATH. Working directory and environment restoration passed after success and after the optional race check failed because GCC was missing. No extension, compiler or global settings were installed or changed. The editor UI and an actual race-enabled run remain unverified. The next product task remains M3.2 restart recovery.
+
+### 2026-12-18 · Windows Go installation verified
+
+After the builder installed Go and the extension, Get-Command go resolved the Windows installation and go version reported go1.27.5 windows/amd64. With normal log access, code --list-extensions --show-versions confirmed golang.go 0.60.0 in the default profile. This supersedes the earlier setup inventory.
+
+The root Test-Go.ps1 script passed go test -count=1 ./... and go vet ./... in services/pay. Editor activation and gopls remain unverified. Skipped the optional race check because cgo was disabled and GCC was absent from PATH. No change to T05 or T09 coverage. Next up is M3.2 restart recovery.
+
+### 2026-12-18 · M3.1 race detector setup
+
+Go reported windows/amd64, CGO_ENABLED=0 and CC=gcc. PowerShell found neither gcc nor pacman on PATH. The standard MSYS2 UCRT64 compiler path was absent. Expanded the installation guide with the MSYS2 update and VS Code steps. No installation, settings change or race run took place.
+
+### 2026-12-18 · M3.1 race detector verified
+
+After the builder installed GCC, adding the MSYS2 UCRT64 bin directory to the process PATH exposed GCC 16.2.0. `gcc --print-file-name libsynchronization.a` returned a full path. From the root, `.\scripts\Test-Go.ps1 -Race` passed fresh provider tests, vet and race-enabled tests. No data race was reported on the exercised paths. No permanent settings changed. End-to-end T05 and provider T09 remain open. Next is M3.2 restart recovery.
+
+### 2026-12-18 · M3.1 optional Windows user PATH
+
+Confirmed the UCRT64 compiler exists and its directory is absent from the current process, user and machine PATH. Documented per-user setup, verification and rollback. No settings changed. Permanent setup remains unverified.
+
+### 2026-12-18 · M3.1 Windows PowerShell profile verified
+
+The Windows editor rejected the longer PATH. Created the previously absent current-user all-hosts Windows PowerShell profile with a guarded UCRT64 PATH addition. The saved Windows PATH was unchanged. A new shell resolved GCC 16.2.0 automatically. Reloading the profile kept one entry. Provider tests, vet and race detection passed with Go 1.27.5. VS Code UI and PowerShell 7 were not tested. T05 and T09 coverage is unchanged. Next is M3.2 restart recovery.
+
+### 2026-12-18 · M3.2 · Recover a provider decision after restart
+
+**Scope.** FR05 / N04, provider prerequisite for T05. Added optional single-writer synthetic file storage in [provider](../services/pay/internal/provider) without changing the public Submit and Lookup contract. No migration, network access or ledger writes.
+
+**Evidence.** Before implementation, `go test -run TestLostReplyRestart ./...` failed all four scenarios with unknown reference. After implementation, `.\scripts\Test-Go.ps1 -Race` passed tests, vet and race detection. A child process exited without Close after accepting a delayed success. The parent recovered PENDING at three seconds and SUCCESS at five. Reopen tests covered both outcomes, clock rollback, conflicts and capacity. Missing, damaged and unwritable state tests passed.
+
+**Limits and next test.** The caller must prevent simultaneous owners. Storage failure leaves payment status uncertain. Full T05 and provider T09 remain unverified. Next reject unauthenticated requests before they reach Submit or Lookup.
+
+### 2026-12-18 · M3.3 · Verify signed requests before provider dispatch
+
+**Scope.** FR05 / N04 and service authentication checks from T12. Added [paymenthttp](../services/pay/internal/paymenthttp) and shared the provider validators with its strict decoder. The [wire contract](../contracts/provider-v1.md#signed-request-contract) binds method, path, timestamp, deadline, nonce, trace and body digest to a Java-Go key. Tests generate temporary keys.
+
+**Evidence.** `go test -run TestRejectedBeforeProvider ./internal/paymenthttp` initially failed against the placeholder 404 handler. The completed handler passed `.\scripts\Test-Go.ps1 -Race` including vet and both packages under race detection. Sixteen simultaneous copies reached the provider once. Freshly signed retries preserved the decision. Changed amounts returned 409. Invalid calls never reached the spy. Formatting, staged and history scans and a separate redacted Gitleaks directory scan of services/pay passed.
+
+**Limits and next test.** TLS metadata was simulated. The replay cache is local to one handler. Java signing, real TLS, durable replay protection and full T05, T09 and T12 remain open. No migration or deployment. Next hold provider calls behind a barrier and test bounded dispatch and cancellation.
+
+### 2026-12-18 · M3.4 · Bound provider work under load
+
+**Scope.** FR05 / N04, provider prerequisite for T05 and G3. [Dispatch](../services/pay/internal/paymenthttp/dispatch.go) reserves up to four shared GET and PUT slots per handler. Additional calls receive 503 without queuing. A cancelled caller can leave while the worker finishes. The worker releases its slot on exit.
+
+**Evidence.** Before the change, `go test -run TestDispatchLimit ./internal/paymenthttp` returned 200 on the fifth call. The fixed test passed 20 runs. The 100-lookup batch peaked at four. Cancelling after 50 completed lookups stopped the four active calls and returned all capacity. Worker failure tests verified generic 503 responses and recovery. Root `.\scripts\Test-Go.ps1 -Race` passed tests, vet and race detection for both packages.
+
+**Limits and next test.** The cap covers provider execution only. A stalled provider retains a slot. No Java, database or network changes. Full T05, provider T09 and live T12 remain open. Next prove Java and Go agree on signed request bytes without exposing a listener.
+
+### 2026-12-18 · M3.5 · Verify Java signatures in Go
+
+**Scope.** FR05 / N04 and the request portion of T12. Added a typed [Java signer](../services/core/src/main/java/ng/zubekobo/core/ProviderSigner.java), Java validation tests and a [Go interoperability test](../services/pay/internal/paymenthttp/java_test.go). The optional `-Java` switch compiles a test fixture with JDK 21. Only ephemeral test keys cross the private pipe.
+
+**Evidence.** The initial Java tests failed compilation before the signer existed. A separate Maven test process later failed to load ReadinessTests. Both `.\mvnw.cmd verify "-DforkCount=0"` and the subsequent standard `.\mvnw.cmd verify` passed all five default tests. The Go handler rejected a changed scenario and replay with 401. Original and freshly signed identical submissions returned PENDING. A changed amount returned 409 and the five-second lookup returned SUCCESS.
+
+Root `.\scripts\Test-Go.ps1 -Java -Race` passed both packages, vet and race detection. The repository secret scanner and separate redacted directory scans of services/core/src, services/pay and scripts passed.
+
+**Limits and next test.** TLS metadata was simulated. No payment listener, wallet integration, migration or deployment. The PostgreSQL profile and end-to-end T05, provider T09 and live T12 remain open. Next test Java interpretation of uncertain responses using a stub.
+
+### 2026-12-18 · M3.6 · Preserve uncertainty after a lost provider reply
+
+**Scope.** FR05 / N04 and the Java reply prerequisite for T05. [ProviderClient](../services/core/src/main/java/ng/zubekobo/core/ProviderClient.java) signs each attempt and classifies a stubbed reply against the original trace and deadline. An uncertain result keeps the reference. Matching 409 responses flag a conflict for investigation. The client never resubmits on its own.
+
+**Evidence.** The targeted Maven test initially failed compilation because ProviderClient was absent. From services/core, `.\mvnw.cmd verify` passed 11 tests with no failures, errors or skips. The six [reply tests](../services/core/src/test/java/ng/zubekobo/core/ProviderClientTests.java) cover status, trace, malformed JSON, cancellation, lost submission, explicit lookup and expiry. The unanswered call test took 3.06 seconds. A completed failure at the deadline remained UNKNOWN.
+
+**Limits and next test.** The transport is a stub. No database, ledger, UI, listener or migration changes. Live TLS, actual hold retention, repeated settlement and provider T09 remain open. Next test reservation effects on available funds in disposable PostgreSQL.
+
+### 2026-12-18 · M3.7 · Reserve available funds without posting
+
+**Scope.** FR05 / N01, T05 prerequisite and T09. Java locks both session accounts in UUID order and reads posted less held in a fresh statement. A successful reservation commits one key claim, provider payment, active hold, audit record and outbox event. Customer routes still reject provider commands. The clearing account stays private.
+
+**Evidence.** The upgrade test expected one migration after V3 and initially found zero. V4 passed the upgrade fixture and new database tests. A ₦70,000 hold left ₦100,000 posted and ₦30,000 available. Replaying the same key preserved one hold. A missing hold forced the complete transaction to roll back. Expiry removed the retried reservation. T09 ran 100 two-connection races for each of two cases, an internal transfer versus another transfer and an internal transfer versus a reservation. All rounds left ₦30,000 available and reconciliation found no issues.
+
+**Verification.** From services/core, `.\mvnw.cmd -Ppostgres verify` passed 37 tests with no failures, errors or skips. The HTTP test rejected ₦30,000.01, allowed exactly ₦30,000 and returned 404 for clearing, provider payment and ledger details. OpenAPI YAML parsing, local documentation paths, Git diff checks and secret scans passed.
+
+**Recovery and limits.** Only disposable PostgreSQL was migrated. Before upgrading a persistent volume, stop old writers and follow [V4 recovery](../guides/POSTGRES.md#recovery). No live dispatch, settlement or release. Next prove a lost reply cannot free the reservation.
+
+### 2026-12-18 · M3.8 · Recover a lost provider reply
+
+**Scope.** FR05 / N01 / N04 and the recovery portion of T05. [ProviderRecovery](../services/core/src/postgres/java/ng/zubekobo/core/ProviderRecovery.java) commits a five-second claim before calling a stub outside database locks. [V5](../services/core/src/main/resources/db/migration/V5__provider_recovery.sql) preserves the original RESERVED payment and derives its current UNKNOWN state from durable attempt history. A fresh worker uses GET on the original reference. Only the current lease may append an observation.
+
+**Evidence.** The migration test initially found zero upgrades after V4. The first restart test could not reconnect using the cached JDBC address. Reading the current Docker loopback binding fixed the fixture. From services/core, `.\mvnw.cmd -Ppostgres verify` passed 39 tests with no failures, errors or skips. The [restart test](../services/core/src/postgres-test/java/ng/zubekobo/core/ProviderRecoveryTests.java) observed one PUT and three GETs through 404, PENDING and SUCCESS. Repeated confirmation added no call. Posted funds remained ₦100,000 and available funds ₦30,000 with no journal. A superseded worker could not replace SUCCESS with a late FAILED. Secret scans passed.
+
+**Limits and recovery.** The provider is stubbed. No settlement, release, scheduler or listener was added. Only disposable databases were upgraded. Follow [V5 recovery](../guides/POSTGRES.md#recovery) before persistent startup. Next test exactly-once posting after confirmed success.
+
+### 2026-12-18 · Personal banking and Command architecture review
+
+**Scope and correction.** The supplied [personal banking](Personal-Banking.md) and [Command](Command.md) proposals referenced M3.7 and longer filenames. The working tree already contained M3.8 and V5, including uncommitted work. Rechecked recovery before planning. M3.8 covers uncertainty, not settlement. The earlier P1 backlog label now means the identity and ownership foundation. Command means private staff oversight. Demo engineering controls stay separate.
+
+**Decision.** [P1 ownership](P1-Ownership.md) maps all twelve current session-scoped tables, supporting views and locks, login and cleanup boundaries, provider recovery, APIs and cursor checks. Keep the temporary world intact. Use separate durable customer and staff principals, a shared registered ledger, owner-specific projections and independent cleanup permissions. Controlled owner enrollment, MFA and permission tests precede read-only Command. The proposed security budgets, schema names, cookie lifetimes and opening credit are design choices for validation.
+
+**Files.** Updated AGENTS, README, PHASES, documents 01–11, this handoff, product, stack, presentation, installation, PostgreSQL and threat guides, and NEXT and PRODUCT prompts. Added the decision record. Preserved both briefs and previous dated evidence. No source, test, migration, deployment or OpenAPI changes in this review.
+
+**Verification.** From services/core, `.\mvnw.cmd -Ppostgres verify` passed all 39 tests with no failures, errors or skips, including the disposable restart. Root `.\scripts\Test-Go.ps1 -Java -Race` passed both packages, signing interoperability, vet and race detection. Guard, staged and historical scans, redacted Gitleaks scans of the working documentation and Git whitespace checks passed. A local Node check verified linked paths, anchors, FR09–FR20 and T13–T23 catalogue entries. The staged diff was empty. Git reported line-ending and global ignore access warnings.
+
+**Limits and next step.** FR09–FR20, N06–N07 and T13–T23 are planned. No new authentication, registration, provisioned owner, private dashboard, browser exercise or identity tests ran. No persistent database change. Write T13 first on a disposable upgrade and empty schema. On the separate engineering track, M3.9 must prove one posting for repeated confirmation. Full T05, release and restart race checks remain open.
+
+### 2026-12-18 · P1.1 customer and login lifetimes
+
+**Scope.** FR09 and N06, first T13 cases. A customer survives deletion of the final expired login. A live second login survives both demo and login cleanup. The cleanup role can only invoke the bounded identity purge within this schema. No login UI or scheduled job.
+
+**Files and decision.** Added infra/identity-roles.sql, db/identity/V1__customer_logins.sql and IdentityBoundaryTests. Shared the ProviderRecoveryTests fixture within the Java test package. Updated README, PHASES, documents 05 and 09, P1-Ownership, the PostgreSQL and installation guides, NEXT and this handoff. The default migrator lacks schema creation rights. Separate NOLOGIN roles and a separate Flyway history keep the demo on public V5.
+
+**Verification.** In services/core, `.\mvnw.cmd -Ppostgres "-Dtest=IdentityBoundaryTests" test` first failed twice on missing migration count. After implementation `.\mvnw.cmd -Ppostgres verify` passed 41 tests with zero failures, errors or skips. Tested a fresh database and populated V5, preserving a 7,000,000 kobo hold, 10,000,000 posted, 3,000,000 available, one attempt, one observation and zero ledger issues. Verified permission denials and 101 expired rows removed in batches of 100 and one. Root `.\scripts\Test-Go.ps1 -Java -Race`, Guard, staged and history scans, working file secret checks, link and whitespace checks passed. No staged changes.
+
+**Recovery and limits.** Follow the [additive recovery plan](P1-Ownership.md#additive-rollout-and-recovery). Keep identity disabled and verify both histories after a failure. Apply forward corrections after commit. No persistent changes, backup restore rehearsal, browser exercise or staff provisioning. Next prove independent staff and audit isolation. Registered wallets, authentication and durable restart checks remain pending.
+
+### 2026-12-18 · P1.1 staff identity and audit isolation
+
+**Scope.** FR17 and N07, extending T13 with a database prerequisite for T17. Customer creation left staff empty. A synthetic pending staff principal and denied overview event survived the Java demo reset and expired login purge. The audit writer could append only the defined denial through the function. Direct table access and audit alteration were denied. No enabled staff, public endpoint or live access decision.
+
+**Files.** Added infra/staff-roles.sql, db/staff/V1__staff_access.sql and StaffBoundaryTests.java. Expanded PHASES.md with the current build and next test, all customer and Command stages and engineering milestones. Updated README, documents 04, 05 and 09, the PostgreSQL guide, NEXT and this handoff.
+
+**Verification.** In services/core, `.\mvnw.cmd -Ppostgres "-Dtest=StaffBoundaryTests" test` failed on zero staff migrations before implementation. Then `.\mvnw.cmd -Ppostgres verify` passed 42 tests with zero failures, errors or skips. Guard, staged and history scans, redacted working file scans, documentation link and whitespace checks passed. The staged diff was empty. Git warned about global ignore access. Go and browser checks were skipped because neither path changed.
+
+**Recovery and next step.** Default startup stays on public V5. Separate disposable staff setup and Flyway history only. Follow [recovery guidance](../guides/POSTGRES.md), keep staff access disabled, verify all histories after failure and correct committed changes forward. No persistent upgrade or restore test. Next prove denial before MFA and on expiry or revocation. T17 remains open.
+
+### 2026-12-18 · P1.1 staff session checks
+
+**Scope.** FR17, N07 and part of T17. A separate read-only role resolves an actor only for an active principal with matching grant version, recorded MFA at issuance and a valid session. Tested a pending actor, activation, missing MFA, unknown digest, ten-minute idle and four-hour absolute expiry, session and principal revocation, grant change and version rollback refusal. Separate connections verified the next lookup after commit. Default 403 responses covered the Command page, overview and activity with and without a demo session. Future configured routes have separate authentication contracts.
+
+**Files.** Added infra/staff-session-role.sql, staff V2 and StaffSessionTests. Extended StaffBoundaryTests and SessionTests. Updated README, PHASES, documents 04, 05 and 09, POSTGRES, NEXT and this handoff.
+
+**Verification.** From services/core, `.\mvnw.cmd -Ppostgres "-Dtest=StaffSessionTests" test` failed on zero new migrations before implementation. `.\mvnw.cmd -Ppostgres verify` passed all 43 compiled tests. The additional HTTP regression was added after compilation, so `.\mvnw.cmd -Ppostgres "-Dtest=SessionTests" test` ran all seven session cases including the new one. Both successful runs had no skips. Guard, staged and history scans and redacted working scans passed. No staged changes. Git warned about global ignore access. Go and browser suites were skipped because their code was unchanged.
+
+**Recovery and limits.** Tested fresh and populated V1 staff schemas in disposable PostgreSQL. Keep staff disabled, verify histories and correct forward per the [database guide](../guides/POSTGRES.md). No persistent upgrade or restore. No real MFA, session issuance, permissions or Command data access. Next test concurrent fictional username normalization for P1.2.
+
+### 2026-12-18 · P1.2 fictional profiles
+
+**Scope.** FR09 and N06, parts of T13–T14. Identity V2 adds a separate profile linked to a durable customer. Username policy for this slice trims ASCII whitespace, folds ASCII case and accepts 3–32 letters, digits or underscores. Display names retain case and allow 1–60 characters. No public signup.
+
+**Files.** Added V2__customer_profiles.sql and CustomerProfileTests. Extended IdentityBoundaryTests and StaffBoundaryTests. Updated README, PHASES, documents 05, 06 and 09, POSTGRES, NEXT and this handoff.
+
+**Verification.** In services/core, `.\mvnw.cmd -Ppostgres "-Dtest=CustomerProfileTests" test` failed on the absent migration. Then `.\mvnw.cmd -Ppostgres verify` passed 45 tests with zero skips. Two connections produced one customer and one duplicate rejection. Invalid input and rollback left no extra row. V1 identity and login survived, cleanup retained profiles and demo and cleanup roles were denied.
+
+**Recovery and next step.** Disposable upgrades only. Verify V1 history and existing rows after a failure, correct forward after commit and keep signup disabled. Next test registered wallet ownership. Credentials, grants, full registration and restart checks remain open.
+
+### 2026-12-18 · P1.2 registered wallet ownership
+
+**Scope.** FR10 and N06, parts of T13–T14. Two profiles share a registered ledger with distinct NGN wallets, references and backing accounts. Tested cleanup, ownership mismatch, duplicate owners and wallets, invalid references, currency and role denials. The schema enforces at most one primary wallet per owner. Registration must still ensure every new profile receives one.
+
+**Files.** Added infra/finance-roles.sql, finance/V1__wallet_ownership.sql and WalletOwnershipTests. Updated README, PHASES, documents 05 and 09, POSTGRES, NEXT and this handoff.
+
+**Verification.** In services/core, `.\mvnw.cmd -Ppostgres "-Dtest=WalletOwnershipTests" test` failed on the missing migration. Then `.\mvnw.cmd -Ppostgres verify` passed all 46 tests with no skips. Guard, staged and historical scans, redacted working scans, documentation links and whitespace checks passed. No staged changes. Git warned about global ignore access. Go and browser suites skipped because no changes touched them.
+
+**Recovery and limits.** No persistent change, public registration, customer access checks, funding or restore rehearsal. Keep signup disabled, verify both histories and reconcile profiles, owners and accounts. Retain the ledger and correct forward per the [PostgreSQL guide](../guides/POSTGRES.md#disposable-registered-wallets). Next test one balanced opening credit and rollback.
+
+### 2026-12-18 · P1.2 simulated opening grant
+
+**Scope.** FR10 / N01, grant portion of T14. Java posts exactly 10,000,000 kobo from OPENING to the registered NGN wallet. Ordered account locks and a unique owner and currency key protect retries. The journal check at commit requires the exact debit and matching owner credit. No signup endpoint or runtime membership.
+
+**Files.** Added infra/opening-role.sql, finance/V2__opening_grants.sql, OpeningGrant.java and OpeningGrantTests.java. Extended WalletOwnershipTests.java. Updated README, PHASES, documents 05 and 09, POSTGRES, NEXT and this handoff.
+
+**Verification.** In services/core, `.\mvnw.cmd -Ppostgres "-Dtest=OpeningGrantTests" test` failed before V2 with one finance migration instead of two. `.\mvnw.cmd -Ppostgres verify` then passed 47 tests with no skips, errors or failures. Concurrent retries returned the same journal. Credit fault and outer rollback left no partial grant. Empty and misdirected journals failed. Writer modifications were denied. A populated V1 upgrade preserved two wallets without funding either. Guard, staged and history scans and redacted working checks passed. The staged diff was empty. Git warned about global ignore access. Go and browser checks were skipped because their paths were unchanged.
+
+**Recovery and next step.** Only disposable PostgreSQL was used. Keep signup closed and follow [finance recovery](../guides/POSTGRES.md#disposable-registered-wallets). Verify counts, preserve grants and correct forward. No restore rehearsal or full signup test. Next verify credential hashing and restricted storage before joining the registration writes.
+
+### 2026-12-18 · P1.2 customer credential storage
+
+**Scope.** FR09, T14–T15 prerequisites. Spring Security Argon2id with 16-byte random salts and fixed 19 MiB, two iterations and one lane. Hashing and comparison run outside Spring transactions. Insert requires an active transaction. Identity V3 adds one encoded credential per profile without backfill. Separate NOLOGIN roles for insertion and single-ID lookup. No public route, new application permission or real password.
+
+**Files.** Added CustomerPassword, CustomerCredentials, their two test classes, identity V3 and infra/credential-roles.sql. Updated the PostgreSQL Maven profile with Bouncy Castle 1.87, migration counts in CustomerProfileTests, IdentityBoundaryTests, OpeningGrantTests, StaffBoundaryTests and WalletOwnershipTests, README, PHASES, documents 04, 05 and 09, INSTALLATION, POSTGRES, NEXT and this handoff.
+
+**Verification.** In services/core, `.\mvnw.cmd -Ppostgres "-Dtest=CustomerPasswordTests" test` first failed compilation before CustomerPassword existed. `.\mvnw.cmd -Ppostgres verify` passed 49 tests with no failures, errors or skips. Synthetic checks covered independent hashes, exact matching, rollback, restricted reads and populated V2 upgrade. Guard, staged and historical scans, redacted working scans, local Markdown links and Git whitespace checks passed. Staging was empty. Git warned about global ignore access and line endings. Go and browser suites were skipped because their paths were unchanged.
+
+**Recovery and limits.** Disposable databases only. Follow the [recovery guide](../guides/POSTGRES.md#disposable-customer-credentials). Verify history and role grants separately and correct forward without resetting credentials. Next test atomic registration. Before public use add offline password screening, comparable failure work, throttling and bounded load measurements. No persistent migration, restore rehearsal or deployment.
+
+### 2026-12-18 · P1.2 internal registration transaction
+
+**Scope.** FR09–FR10, N01 and part of T14. Java hashes before the transaction and creates a fictional customer, credential, NGN wallet, balanced opening grant, audit and queued event together. Request keys bind normalized non-secret fields only. A duplicate username on another key retains a request binding without granting access. No login session, staff account or public route.
+
+**Files.** Added Registration.java, RegistrationTests.java, registration/V1__registration.sql and infra/registration-roles.sql. Updated README, PHASES, documents 04–06 and 09, POSTGRES, NEXT and this handoff.
+
+**Verification.** In services/core, `.\mvnw.cmd -Ppostgres "-Dtest=RegistrationTests" test` initially failed compilation before the service existed, then passed. Added the shared-key race and ran `.\mvnw.cmd -Ppostgres verify`. All 50 tests passed with no skips. Forced credit and event failures rolled back all registration writes. Both race variants created one funded customer apiece. Replays preserved the credential and original grant. Guard, staged and historical scans, redacted working scans, local links and whitespace checks passed. Staging was empty. Git warned about global ignore access. Go and browser suites were skipped because neither path changed.
+
+**Recovery and next step.** Only disposable PostgreSQL was used. Keep signup closed, reconcile committed evidence and correct forward using the [registration recovery guide](../guides/POSTGRES.md#disposable-registration). No persistent upgrade, restore rehearsal or event delivery. Next verify two registrations across restart and replay. Public access still requires abuse controls, credential screening and authentication checks.
+
+### 2026-12-18 · P1.2 registration persistence and replay
+
+**Scope.** FR09–FR10 and N06, durability portions of T13–T14. One JVM registered two customers and exited. The test restarted its own PostgreSQL container, verified a later database start time, reset a demo, purged its expired predecessor and removed two expired customer logins. A fresh JVM replayed the requests with swapped password inputs. Each customer retained the original credential, wallet reference, account, ₦100,000 opening balance, journal, audit timestamp and event. No staff principal or login session resulted.
+
+**Files.** Added RegistrationRestartTests.java. Shared test setup, restart and loopback reconnection in TestDatabase.java, ProviderRecoveryTests.java and RegistrationTests.java. Updated README, PHASES, documents 09 and 10, POSTGRES, NEXT and this handoff. No application, migration or API changes.
+
+**Verification.** In services/core, `.\mvnw.cmd -Ppostgres "-Dtest=RegistrationRestartTests" test` passed on its first run. Added the reset and purge checks and ran `.\mvnw.cmd -Ppostgres verify`. All 51 tests passed with no failures, errors or skips. Guard, staged and historical scans, redacted working scans, local links and Git whitespace checks passed. Staging was empty. Git warned about global ignore access. Go and browser checks were skipped because neither path changed.
+
+**Limits and next step.** Password verification used the restricted credential reader. Full Spring Boot login, cookies, return visits and backup restoration remain untested. No persistent database operations. Next test P1.3 concurrent login budgets and cooldowns.
+
+### 2026-12-18 · P1.3 shared customer login limits
+
+**Scope.** FR09, N02 and part of T15. Ten client attempts and five failed or in-progress checks per normalized username in rolling ten-minute windows. The Java guard derives separate keyed tags from a trusted peer and account, reserves before invoking a synthetic verifier and releases the account slot on success. No public route or persistent key.
+
+**Files.** Added LoginThrottle.java, LoginThrottleTests.java, throttle/V1__customer_login.sql and infra/throttle-roles.sql. Updated README, PHASES, documents 04–06 and 09, POSTGRES, NEXT and this handoff.
+
+**Verification.** In services/core, `.\mvnw.cmd -Ppostgres "-Dtest=LoginThrottleTests" test` failed compilation before the guard existed and passed after implementation. Extended coverage for interruption, in-flight release, bounded purge and denied database access. `.\mvnw.cmd -Ppostgres verify` passed 52 tests with no failures, errors or skips. Separate connections competed for the final slots. Expired fixtures permitted new checks. Guard, staged and historical scans, redacted working scans, local Markdown links and whitespace checks passed. Staging was empty. Git warned about global ignore access. No changes to Go or UI, so those suites were skipped.
+
+**Recovery and next step.** Disposable PostgreSQL only. Keep login closed, check grants and throttle history and correct forward per the [database guide](../guides/POSTGRES.md#disposable-login-throttling). No persistent rollout or restore rehearsal. Next join username-based password verification and test equivalent failure work. HTTP 429, trusted proxy resolution, key management, scheduled cleanup, registration limits and session issuance remain open.
+
+### 2026-12-18 · P1.3 username and password verification
+
+**Scope.** FR09, N02 and part of T15. The internal customer verifier receives the canonical username through the limiter. With valid inputs, wrong passwords, unknown usernames, disabled profiles and missing credentials produce the same failure with one Argon2id comparison. A blocked attempt performs none. Only successful verification returns a server-side customer UUID. No session is created.
+
+**Files.** Added CustomerLogin.java, CustomerLoginTests.java, identity/V4__customer_login_lookup.sql and infra/login-verifier-role.sql. Updated migration expectations in CustomerCredentialTests, CustomerProfileTests, IdentityBoundaryTests, OpeningGrantTests, RegistrationTests, StaffBoundaryTests and WalletOwnershipTests. Updated README, PHASES, documents 04, 05 and 09, POSTGRES, NEXT and this handoff.
+
+**Verification.** In services/core, `.\mvnw.cmd -Ppostgres "-Dtest=CustomerLoginTests" test` initially failed compilation before the verifier existed. `.\mvnw.cmd -Ppostgres verify` then passed all 53 tests with no failures, errors or skips. Verified role denials, password comparisons, cooldown and the existing restart regressions. Guard, staged and historical scans, working file scans, local links and whitespace checks passed. Staging was empty. Git warned about global ignore access. Go and browser checks were skipped since those paths were unchanged.
+
+**Recovery and next step.** Disposable PostgreSQL only. Keep login closed, verify version history and grants separately, preserve enablement flags and correct forward per the [database guide](../guides/POSTGRES.md#disposable-username-verification). No timing benchmark, restore rehearsal, public login or persistent upgrade. Next test session issuance and changes to credentials or status between verification and issuance.
+
+### 2026-12-19 · P1.3 internal customer session issuance
+
+**Scope.** FR09, N02, N06 and parts of T14–T15. Identity V5 captures a version during verification and checks it under a customer lock at issuance. A credential or enablement change invalidates earlier versions. A successful login receives 32 fresh random bytes encoded for transport. The database stores only the digest, with 30-minute idle and 12-hour absolute deadlines. Resolution checks both without renewal.
+
+**Files.** Added CustomerSessions.java, CustomerSessionTests.java, identity/V5__customer_sessions.sql and infra/session-issuer-role.sql. Updated CustomerLogin, CustomerLoginTests and RegistrationRestartTests. Adjusted migration counts in CustomerCredentialTests, CustomerProfileTests, IdentityBoundaryTests, OpeningGrantTests, RegistrationTests, StaffBoundaryTests and WalletOwnershipTests. Updated README, PHASES, documents 04, 05 and 09, POSTGRES, NEXT and this handoff.
+
+**Verification.** In services/core, `.\mvnw.cmd -Ppostgres "-Dtest=CustomerSessionTests" test` initially failed compilation before implementation. `.\mvnw.cmd -Ppostgres verify` passed 54 tests with zero failures, errors or skips. Independent connections exercised stale checks. Two customer sessions had distinct tokens. Expiry, throttling and credential and status changes denied access. Both original customers signed in internally after PostgreSQL restart and replay. Guard, staged and historical scans, working scans, local links and Git whitespace checks passed. Staging was empty. Git warned about global ignore access. Go and browser suites were skipped because their paths were unchanged.
+
+**Recovery and next step.** Disposable PostgreSQL only. Follow the [database guide](../guides/POSTGRES.md#disposable-username-verification), preserve versions, require fresh login for unversioned rows and correct forward after commit. No persistent upgrade, restore rehearsal or public routes. Next prove single-session logout with two devices, followed by bounded activity renewal. Cookies, CSRF and browser return visits remain pending.
+
+### 2026-12-19 · P1.3 customer logout and bounded renewal
+
+**Scope.** FR09, N02, N06 and part of T15. Logout marks only the presented login revoked. Read-only checks leave expiry unchanged. Activity checks the customer version and login under lock, then uses database time to enforce the 30-minute idle window and 12-hour maximum.
+
+**Files.** Added identity/V6__session_activity.sql, infra/session-activity-grants.sql and CustomerLogoutTests. Updated CustomerSessions, CustomerLoginTests and CustomerSessionTests. Advanced the expected identity migration counts in CustomerCredentialTests, CustomerProfileTests, IdentityBoundaryTests, OpeningGrantTests, RegistrationTests, StaffBoundaryTests and WalletOwnershipTests. Updated README, PHASES, documents 04–06 and 09, POSTGRES, NEXT and this history.
+
+**Verification.** In services/core, `.\mvnw.cmd -Ppostgres "-Dtest=CustomerLogoutTests" test` failed compilation before the methods existed. `.\mvnw.cmd -Ppostgres verify` then passed all 55 tests with zero failures, errors or skips. Local link and Git whitespace checks passed. Staging was empty. Git warned about global ignore access. Two connections raced renewal and logout. Both sessions were denied after their respective logouts. Credentials, wallet, audit, grant and opening entries survived. Renewal rejected expired and superseded sessions. Guard and staged, historical and working secret scans passed. No Go or browser paths changed, so those suites were skipped.
+
+**Recovery and next step.** Keep login closed on identity V6 or grant failure. Follow the [recovery steps](../guides/POSTGRES.md#disposable-username-verification) and preserve revocations after commit. No persistent database changes or restore rehearsal. Next test exact origin and short-lived browser-bound CSRF proofs before credential processing. Public authentication and browser return visits remain pending.
+
+### 2026-12-19 · P1.3 customer pre-authentication checks
+
+**Scope.** FR09, N02, N07 and part of T15. The internal Java guard checks secure transport, method, customer path, exact origin and a single browser-bound proof before invoking credential work. Each pair expires after five minutes. One process keeps at most 4,096 outstanding digests and issue times. Consumption is synchronized. The credential callback runs outside the lock.
+
+**Files.** Added CustomerPreAuth.java and CustomerPreAuthTests.java. Updated README, PHASES, documents 04, 06 and 09, prompts/NEXT and this handoff.
+
+**Verification.** In services/core, `.\mvnw.cmd -Ppostgres "-Dtest=CustomerPreAuthTests" test` initially failed to compile with the guard missing and a test type error. After implementation and an explicit Boolean type the first four tests passed. Added failure and fresh-instance cases for the full suite. `.\mvnw.cmd -Ppostgres verify` passed 61 tests including six pre-authentication tests with zero failures, errors or skips. Guard, staged and historical scans, redacted working scans, local links and whitespace checks passed. Staging was empty. Git warned about global ignore access.
+
+**Recovery and next step.** No schema or persistent data changes. A restart invalidates outstanding proofs. Request a fresh context and preserve any registration key. No public endpoints, cookie delivery, multi-instance store, issuance throttling or authenticated CSRF integration yet. Next test a shared limit on concurrent password work. Go and live browser tests were skipped because their paths did not change.
+
+### 2026-12-19 · P1.3 bounded password work
+
+**Scope.** FR09, N02, N07 and part of T15. The customer encoder and verifier share two permits per JVM. Busy operations fail immediately. The limit allows two existing concurrent signup writers and still needs load testing. Login reservations remain counted on capacity failure. A rejected signup has not opened a transaction.
+
+**Files.** Added PasswordWork.java and PasswordWorkTests.java. Updated CustomerPassword.java, README, PHASES, documents 04, 06 and 09, guides/POSTGRES, prompts/NEXT and this handoff.
+
+**Verification.** In services/core, `.\mvnw.cmd -Ppostgres "-Dtest=PasswordWorkTests" test` failed compilation before the class existed. `.\mvnw.cmd -Ppostgres verify` passed 63 tests with zero failures, errors or skips. Two workers excluded a third. Both slots were reusable after an exception. Real and dummy verification respected the limit and cooldown. Retrying signup with the original key created one additional wallet and balanced opening journal. Guard, staged and historical secret scans, redacted working scans, links and whitespace checks passed. Staging was empty. Git warned about global ignore access.
+
+**Recovery and next step.** Disposable PostgreSQL only. No migration or persistent changes. Preserve signup keys on retry and respect login cooldowns. Public error handling and performance benchmarks remain pending. No changes to Go or browser paths, so their suites were skipped. Next test shared signup throttling before hashing.
+
+### 2026-12-19 · P1.3 shared signup throttling
+
+**Scope.** FR09, N02, N07 and parts of T14–T15. CustomerSignup reserves one of five attempts per trusted client per rolling hour. The reservation commits before validation and hashing. Retries consume slots but reuse registration keys to prevent duplicate grants. Denials report seconds until the earliest expiry without extending it.
+
+**Files.** Added CustomerSignup.java, CustomerSignupTests.java, throttle/V2__customer_signup.sql and infra/signup-throttle-grants.sql. Updated throttle migration assertions in CustomerLoginTests and LoginThrottleTests. Updated README, PHASES, documents 04–06 and 09, guides/POSTGRES, prompts/NEXT and this history.
+
+**Verification.** In services/core, `.\mvnw.cmd -Ppostgres "-Dtest=CustomerSignupTests" test` failed compilation before implementation. `.\mvnw.cmd -Ppostgres verify` passed 64 tests with zero failures, errors or skips. Two independent connections competed for the last slot. Only one succeeded. Checked denial with full password capacity, independent client limits, expiry, role restrictions, unchanged login counters and balanced grants. Guard, staged and history scans, redacted working scans, local links and whitespace checks passed. Staging was empty. Git warned about global ignore access. Go and browser tests were skipped because their paths were unchanged.
+
+**Recovery and next step.** Disposable databases only. Keep signup disabled on failure. Verify throttle V1 history and preserve existing counters, then follow the [database guide](../guides/POSTGRES.md) for grants and forward correction. No persistent upgrade, restore rehearsal, public routes or multi-server deployment. Next test offline compromised-password screening using synthetic fixtures.
+
+### 2026-12-23 · Baseline verification and first GitHub checkpoint
+
+**Purpose.** Claude Code joined the project. Before continuing P1.3, it reran the existing checks against the working tree and published a single checkpoint of all uncommitted work since M3.1 (M3.2–M3.8 and P1.0–P1.3) to the project's GitHub remote at the builder's request. No source, test, migration or contract changed in this step.
+
+**Checks actually run.** Root `java scripts/Guard.java` passed. `java scripts/Build.java test` passed both lab groups. Root `.\scripts\Test-Go.ps1 -Java -Race` passed tests, vet, Java signing interoperability and race detection. The tool's shell did not load the PowerShell profile, so the first race run could not find GCC. Adding the UCRT64 directory to that process PATH only fixed it. In services/core, `.\mvnw.cmd verify` passed 11 tests and `.\mvnw.cmd -Ppostgres verify` passed 64 tests, both with zero failures, errors or skips. The logged Flyway error is the intentional V9999 rollback probe. A stale MigrationTests report from 18 December remained in the default target folder and was ignored. `.\scripts\Scan-Secrets.ps1` passed staged and history scans. Redacted Gitleaks directory scans of services/core/src, services/pay, infra, scripts, contracts, docs, guides, prompts and the root Markdown files found nothing.
+
+**Setup note.** Git rejects the repository on the external drive as dubious ownership because the file system records no owner. Commands used a per-command `safe.directory` override. No global Git setting changed. The secret scanner accepts the same override through `GIT_CONFIG_COUNT` variables.
+
+**Publication.** The branch was renamed from main to master and pushed to origin following the builder's usual GitHub steps. The Word review snapshots under reference/ remain untracked by decision. Ignored paths such as build/, target/, logs and .env stay local. No deployment, cloud resource or live provider traffic.
+
+**Next test.** Unchanged. P1.3 offline compromised-password screening before signup hashing, using synthetic fixtures.

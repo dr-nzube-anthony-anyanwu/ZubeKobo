@@ -6,6 +6,18 @@ Copy the standing instructions and one section below. Repeat a phase with the ne
 
 Read AGENTS.md, README.md, docs/implementation.md, PHASES.md and applicable contracts and tests. Inspect the actual repository and Git state. Choose the first unfinished behaviour in the named milestone. Explain it using a concrete example, identify affected files and write a failing acceptance test first. Implement the smallest complete change, run relevant checks, inspect the diff and update README.md and docs/implementation.md with verified progress, limitations and the next step. Preserve unrelated files. Do not invent results. Explain the Java or Go syntax I need to understand. Finish with one practical exercise. Stop at the current phase boundary. Never print secrets, provision paid resources, publish remotely or deploy without separate authorization. Keep money simulated and all assistant tests offline from LLM providers.
 
+## P1.3 · Offline signup password screening
+
+Read [Personal Banking](../docs/Personal-Banking.md), [Command](../docs/Command.md), [ownership](../docs/P1-Ownership.md) and document 04. Continue T15 with failing tests for an offline compromised-password blocklist at signup. Use synthetic fixtures only. Test unavailable screening data, rejection before hashing and wallet creation, exact password handling and unchanged login verification. Preserve the signup throttle and registration replay guarantees. No real password datasets, external requests, persistent changes or public routes.
+
+## Command · After P1
+
+Verify T13–T15 and T17 against actual code. If a prerequisite is absent, address only the first missing access control. Once verified, start with failing authorization, masking and counting tests for GET /api/v1/command/overview. Use T18, committed records and explicit unavailable states. Stop before the feed or UI. Never create real staff credentials, provision an owner, enable sensitive actions or connect preview data to private APIs.
+
+## M3.9 · Separate provider track
+
+Verify M3.8 before editing. Start with a confirmed success for the same payment twice. Require one consumed hold, one balanced journal and one debit. Preserve the original reference across restart and stop before definitive failure handling. Keep provider traffic stubbed. Never apply migrations to persistent storage.
+
 ## M2A • Preserve the lab and start Spring Boot
 
 Read docs 02, 03, 04, 05, 06 and 09. Verify a local checkpoint. Preserve this runnable M1 application under examples/java-lab, updating paths, CI, VS Code tasks and README so the lab still runs. Rerun both lab test groups after moving it. Do not overwrite files. Generate a Java 21 Maven Spring Boot core with pinned wrapper and compatible dependencies listed in guides/ACCOUNTS.md. Review generated files before merging. Start with a tested generic readiness route and deny access elsewhere. Keep the API loopback only. Provide exact PowerShell commands and explain constructor injection. If dependency downloads are unavailable, preserve the existing lab and report the precise missing dependency.
@@ -24,11 +36,11 @@ Follow doc 07. Generate reproducible synthetic data, compare a rule baseline wit
 
 ## M5 • Next.js public banking experience
 
-Preserve guides/PRODUCT.md and guides/PRESENT.md. Implement the three-minute PRD flow screen by screen. Start with an accessible no-registration session and a same-origin server proxy. Never expose private URLs, credentials or arbitrary upstream selection. Add transfer, receipt, scoped history, Command and the four isolated Lab cases. Distinguish live outcomes, cold starts and sample previews. Run Playwright at 360 px and desktop widths, keyboard, empty and network-failure paths. Record T08 and T11 evidence.
+Follow guides/PRODUCT.md and guides/PRESENT.md. Build one verified customer flow at a time. Keep no-registration sessions behind Try demo. Use an allowlisted same-origin proxy. Private Command has separate staff gates. Public presentations use isolated samples only. Test keyboard, empty and failure paths at 360, 768 and 1440 px. Record T08, T11 and applicable expansion evidence.
 
 ## M6 • Verify before release
 
-Read docs 04, 08 and 09. Inventory all T01–T12 checks and close the highest-risk gap first. Run local isolated security and performance checks with no cloud load. Verify secret scans, dependency scans, rollback rehearsal, AI budget controls and memory measurements. Prepare a costed Vercel, Neon and Render plan with current provider limits and a clear fallback. Do not actually provision or publish. Report blockers separately from measured evidence.
+Read docs 04, 08 and 09. Inventory T01–T12 and applicable T13–T23 checks. Close the highest-risk gap first. Run isolated checks with no cloud load. Verify secret scans, dependencies, rollback, budgets and memory. Document the candidate topology and fallback without provisioning or publishing. Separate blockers from measured evidence.
 
 ## M7 • Optional systems work
 

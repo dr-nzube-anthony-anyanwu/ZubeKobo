@@ -11,6 +11,21 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class SessionTests extends CoreHttpTest {
     @Test
+    void commandStaysClosedToAnonymousAndDemoRequests() throws Exception {
+        var demo = open();
+        for (String path : List.of("/command", "/api/v1/command/overview", "/api/v1/command/activity")) {
+            for (boolean withDemo : List.of(false, true)) {
+                var request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(origin() + path))
+                        .timeout(java.time.Duration.ofSeconds(10));
+                if (withDemo) request.header("Cookie", demo.cookie);
+                var response = client.send(request.build(), java.net.http.HttpResponse.BodyHandlers.discarding());
+                assertThat(response.statusCode()).as(path).isEqualTo(403);
+                assertThat(response.headers().firstValue("Set-Cookie").isEmpty()).isTrue();
+            }
+        }
+    }
+
+    @Test
     void walletResumesOnlyTheActiveSessionWithoutExtendingIt() throws Exception {
         for (String asset : List.of("wallet.html", "wallet.js", "wallet.css")) {
             var response = client.send(java.net.http.HttpRequest.newBuilder(

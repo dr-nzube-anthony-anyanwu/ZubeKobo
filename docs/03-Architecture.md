@@ -4,11 +4,28 @@
 
 ## Responsibilities and boundaries
 
-Use one repository and three backend applications. Start with a modular Java application. Add Go and Python at the milestones where they provide visible behaviour. The Next.js interface exposes one public entry point.
+Use one repository and a modular Spring Boot core. The M3.8 wallet uses static HTML and a PostgreSQL demo. Go runs in isolated tests. Python and Next.js remain planned. The [P1 ownership decision](P1-Ownership.md) separates access from money and inventories every affected store and handler.
+
+### Planned access boundaries
+
+~~~text
+Customer origin → customer chain → active login → own resources → Java ledger transaction
+Try demo        → demo chain     → demo_session → existing demo tables and reset
+Private origin  → staff chain    → MFA + grants → masked read models + append-only audit
+Sample preview  → sample API     → separate fixture store with no private connection
+~~~
+
+Route each host and exact path to one Spring Security chain. Reject ambiguous host, cookie or principal combinations. Protect pages, APIs, downloads, workers and nested resources independently. Keep a final deny-all chain. The future Next.js server forwards only allowlisted requests for its own audience. No browser talks directly to a database, Go, Python or the staff bootstrap process.
+
+The registered ledger supports transfers between owners. The initiator owns the debit account. The counterparty is eligible to receive a credit without granting the initiator access to that wallet. A saved beneficiary is a private pointer. Resolve the target again at confirmation. Java authorizes both the command and subsequent participant-specific reads.
+
+A durable provider worker accepts committed payment work under a service grant. Customer cookies, sessions and CSRF tokens cannot become queue credentials. Commit first, release locks, call the bounded Go simulator and then re-lock the payment to apply evidence. Keep M3.8's no-second-PUT rule and retain the hold through uncertainty. Go has no database or user administration authority.
+
+Command uses separate staff authentication and read-only projections from committed registered business records. Aggregate without account locks. Mask before serialization, audit accesses through a separate append-only writer and deny sensitive reads when required audit cannot be recorded. Exports and AI inherit the same restrictions. See [Command requirements](Command.md) and [planned APIs](06-Contracts.md#private-command-api).
 
 ### Ownership
 
-- **web/** renders the customer, Command and Lab screens. A same-origin server route forwards allowlisted calls to Java. It holds no database credentials. The browser never chooses an upstream host.
+- **web/** will render the customer and Lab screens. The private Command entry point has a separate staff origin. Each uses its own same-origin proxy and no database credentials. The browser never chooses an upstream host.
 - **services/core/** contains Spring Boot modules for sessions, accounts, transfers, ledger, review and reconciliation. Java owns the database, financial decisions, authorization and outbox. Keep HTTP controllers thin and make amounts explicit domain types.
 - **services/pay/** implements the Go provider adapter, timeout handling, bounded workers and deterministic provider simulator. It cannot write balances. The first simulator derives status reproducibly from a signed scenario and stable reference so restarts cannot erase a result.
 - **services/intelligence/** implements FastAPI scoring, evidence validation and optional OpenRouter calls. Pass a minimal feature snapshot. No database login or transfer execution tool.

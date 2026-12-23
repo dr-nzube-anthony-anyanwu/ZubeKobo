@@ -4,13 +4,17 @@
 
 ## Local first, then a public demo
 
-Keep the Markdown pack at the root of D:\tecnologies\zubekobo. Open this directory in VS Code. The pack contains design documents only. The application, Compose files, wrappers and CI workflows must be created during implementation.
+Use the repository root. Spring Boot, local PostgreSQL, the lab and Go simulator tests exist through M3.8. Follow the [current run instructions](../README.md). Keep provider listeners disabled during planning.
+
+Separate future registered, staff, presentation and test environments by origin, configuration, database roles, secrets and caches. Route private Command through a dedicated staff origin with HTTPS, MFA and a restricted backend. Never expose owner provisioning through the web proxy or ship private routes, sessions or database access to the sample preview.
+
+Require [P1 migration rehearsal](P1-Ownership.md#additive-rollout-and-recovery), a tested backup restore, revocation and redaction evidence before considering release. No current authorization to provision services, migrate persistent data or publish.
 
 ### Windows development sequence
 
 1. Check git --version, java -version, docker version and docker compose version in PowerShell. Target JDK 21 and Maven Wrapper. Add Go, Python and Node when their milestones begin. Record exact tested versions in the repository.
 2. Create an ignored .env from placeholders. Use independent local secrets. Bind local PostgreSQL to loopback on 5432. Store its data in a named volume. Keep an export before changing storage or disconnecting the SSD.
-3. Implement the Compose db service. After it exists, run docker compose up -d db and docker compose ps. Start Java on 8080, Go on 8081, Python on 8000 and Next.js on 3000. Run migrations once before accepting traffic.
+3. For current local startup use the [PostgreSQL guide](../guides/POSTGRES.md). The Go, Python and Next.js listeners are future deployment work. Never assume a service already exists.
 4. Add /health/live and /health/ready to each service with generic responses. A down LLM must not fail banking readiness. Run the demo with synthetic seeds and stub providers first.
 5. On the 16 GB laptop run only the active profile. Add Kafka, Valkey, Prometheus, Grafana, OpenTelemetry and Kind separately for focused labs. Keep heavy training and load generation outside the public deployment.
 
@@ -34,7 +38,7 @@ Render’s 750 monthly free instance hours are shared. Three services awake eigh
 2. Create the cloud database with separate migration and runtime roles. Use a small connection pool. Apply backward-compatible Flyway additions and verify opening journals.
 3. Deploy Go and Python with service authentication, then Java. Restrict public ingress where supported. Verify unsigned calls fail even where private networking is unavailable.
 4. Deploy the web proxy, set the expected origin and secure cookies, and run a fresh session transfer, replay, risk review and reset. Measure cold start and memory. Enable paid inference only after the key cap is verified.
-5. If resources fail, keep a labelled recorded walkthrough and a smaller live Core path. Publish the full three-service local run separately. Never present sampled results as live.
+5. If resources fail, keep a labelled recorded walkthrough and a smaller local Core path. Any publication requires explicit authorization. Never present sampled results as live.
 
 ### Rollback
 
