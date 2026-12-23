@@ -1,17 +1,17 @@
 # ZubeKobo build sequence
 
-**23 December 2026 · Simulation only · Phases A–F complete · Next: local setup for phase F, then the later milestones**
+**23 December 2026 · Simulation only · Phases A–F complete · Next: enroll your Command owner, then the later milestones**
 
 | Where we are | What that means for you |
 |---|---|
 | **Available today** | [Create an account](README.md#create-an-account), finish setup to Tier 1 with a sample identity, send money to another account by wallet reference within ₦25,000 per payment and ₦50,000 per Lagos day, and see receipts and activity. **Try demo** still opens the Ada and Emeka walkthrough. |
 | **Verified** | 120 PostgreSQL tests and 11 default tests, including two-device races for the last allowance and for funds, the Lagos midnight boundary, forged-posting refusal and the phase F staff security tests. Chrome at 1440, 768, 390 and 360 px on throwaway databases, including an upgrade from phase E. |
-| **Your local machine** | Database upgraded to phase E and every Chrome check passed on 23 December 2026. Phase F waits for your approval to upgrade it and create your owner invitation. |
+| **Your local machine** | Database upgraded to phase F on 23 December 2026 and every Chrome check passed. Your one-time Command owner link is waiting in `infra/.secrets/command-enrollment.url` until about 19:15 on 24 December. |
 | **Also available** | Phase C: upgrade to Tier 2 with a camera step that never leaves your device, or a sample selfie, and to Tier 3 with a sample address and bill and a simulated review. Notices and verification history. |
 | **Also available** | Phase D: pay a simulated electricity bill. The Go simulator runs as a real local service. Pending bills hold your money and count against your daily limit, then settle exactly once or release exactly once, even across a provider crash. |
 | **Also available** | Phase E: savings goals with progress, deposits, withdrawals and close-when-empty, and simulated fee-free loans for Tier 2 and above with a Lagos-dated schedule, one disbursement and oldest-first repayments. |
 | **Also available** | Phase F: private [Command](README.md#open-command) for staff. One-time owner setup, password plus authenticator code, read-only overview in Lagos time, masked activity, Tier 3 review by a person with a fresh code, and an append-only staff audit. |
-| **Building next** | Your local phase F setup, then the later milestones: AI insights, Next.js, release checks and the mobile app. |
+| **Building next** | The later milestones: AI insights, Next.js, release checks and the mobile app. |
 
 **How to follow the plan.** Work now moves in [delivery phases](#delivery-phases). Each phase ends with something you can open and use. P stages describe what customers can do, Command stages describe private staff tools and M milestones cover the supporting technology. A phase groups several of them.
 

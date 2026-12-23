@@ -66,6 +66,9 @@ async function run() {
     watch(staff);
     page = await staff.newPage();
     page.on('pageerror', () => errors++);
+    // Open the sign-in page first: the link then changes only the fragment, without a reload.
+    await page.goto(origin + '/command.html');
+    await page.waitForSelector('#passwordForm', {state: 'visible'});
     await page.goto(link);
     await page.waitForSelector('#enroll', {state: 'visible'});
     assert.ok(!page.url().includes('enroll='), 'one-time token removed from the address bar');

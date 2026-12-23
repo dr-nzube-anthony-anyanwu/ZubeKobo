@@ -389,12 +389,17 @@
 
   // ---- start ---------------------------------------------------------------------------------------
 
-  const hash = location.hash;
-  if (hash.startsWith('#enroll=')) {
+  // Also handles a setup link opened in a tab that already shows this page: only the fragment
+  // changes then, so the page is not reloaded.
+  function route() {
+    const hash = location.hash;
+    if (!hash.startsWith('#enroll=')) return false;
     // Keep the one-time token out of the address bar and history.
     history.replaceState(null, '', location.pathname);
+    status('');
     startEnrollment(hash.slice('#enroll='.length));
-  } else {
-    load();
+    return true;
   }
+  window.addEventListener('hashchange', route);
+  if (!route()) load();
 })();
