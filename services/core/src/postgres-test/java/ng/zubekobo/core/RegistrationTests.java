@@ -111,13 +111,16 @@ class RegistrationTests {
         sql.execute(Files.readString(Path.of("../../infra/credential-roles.sql")));
         sql.execute(Files.readString(Path.of("../../infra/opening-role.sql")));
         migrate(db, sql, "finance", 4);
-        migrate(db, sql, "staff", 2);
+        migrate(db, sql, "staff", 3);
         migrate(db, sql, "registration", 1);
     }
 
     private static void migrate(PostgreSQLContainer db, Statement sql, String schema, int expected) throws Exception {
         sql.execute(Files.readString(Path.of("../../infra/" + schema + "-roles.sql")));
-        if (schema.equals("staff")) sql.execute(Files.readString(Path.of("../../infra/staff-session-role.sql")));
+        if (schema.equals("staff")) {
+            sql.execute(Files.readString(Path.of("../../infra/staff-session-role.sql")));
+            sql.execute(Files.readString(Path.of("../../infra/staff-auth-role.sql")));
+        }
         var migrations = Flyway.configure().dataSource(db.getJdbcUrl(), db.getUsername(), db.getPassword())
                 .initSql("SET ROLE zk_" + schema + "_owner").defaultSchema(schema).createSchemas(false)
                 .locations("classpath:db/" + schema).cleanDisabled(true).load();

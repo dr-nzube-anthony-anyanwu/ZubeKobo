@@ -195,7 +195,7 @@ class CustomerApi {
                 && "GET".equals(request.getMethod()))) throw new Malformed();
     }
 
-    private static UUID uuid(String text) {
+    static UUID uuid(String text) {
         try {
             UUID value = UUID.fromString(text);
             if (!value.toString().equalsIgnoreCase(text)) throw new Malformed();
@@ -245,13 +245,13 @@ class CustomerApi {
         return token;
     }
 
-    private static void noBody(HttpServletRequest request) {
+    static void noBody(HttpServletRequest request) {
         if (request.getContentLengthLong() > 0 || request.getHeader("Transfer-Encoding") != null) {
             throw new Malformed();
         }
     }
 
-    private static JsonNode body(HttpServletRequest request, Set<String> required, Set<String> optional) {
+    static JsonNode body(HttpServletRequest request, Set<String> required, Set<String> optional) {
         var data = bodyOf(request);
         int present = 0;
         for (String field : required) {
@@ -265,11 +265,11 @@ class CustomerApi {
         return data;
     }
 
-    private static JsonNode body(HttpServletRequest request, Set<String> fields) {
+    static JsonNode body(HttpServletRequest request, Set<String> fields) {
         return body(request, fields, Set.of());
     }
 
-    private static JsonNode bodyOf(HttpServletRequest request) {
+    static JsonNode bodyOf(HttpServletRequest request) {
         try {
             String type = request.getContentType();
             if (type == null || !MediaType.APPLICATION_JSON.includes(MediaType.parseMediaType(type))) {
@@ -285,7 +285,7 @@ class CustomerApi {
         }
     }
 
-    private static String text(JsonNode data, String field) {
+    static String text(JsonNode data, String field) {
         var node = data.get(field);
         if (node == null || !node.isString()) throw new Malformed();
         return node.asString();

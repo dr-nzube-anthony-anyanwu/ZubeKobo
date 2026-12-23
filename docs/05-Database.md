@@ -134,6 +134,14 @@ The writer can execute only the dedicated staff function within this schema. The
 
 Only the dedicated [NOLOGIN reader](../infra/staff-session-role.sql) receives an explicit grant to execute staff.current_actor. It has no table access. A valid digest resolves to an actor UUID only with active status, matching version, MFA recorded at issuance, no revocation, and valid idle and absolute lifetimes. Otherwise the result is null. Use a fresh READ COMMITTED statement for every check. The function neither issues nor extends sessions. Application login, actual factor verification and permission decisions are pending.
 
+### Phase F · staff enrollment, MFA and Command
+
+[Staff V3](../services/core/src/main/resources/db/staff/V3__enrollment_and_mfa.sql) adds a singleton `bootstrap` row, digest-only `invitation`, `credential` (username, Argon2id hash, authenticator key and last accepted step), `recovery_code` with used and revoked markers, `permission` rows that are revoked rather than deleted, `challenge` for the password stage and `login_failure` keyed by a digest of the typed name. Sessions gain `step_up_at` and `restricted`. Permission changes advance the grant version through a trigger. The audit vocabulary widens and the table becomes append-only through triggers. Every function is SECURITY DEFINER and granted only to `zk_staff_auth`, except `actor_with` and `append_audit`, which the command owner may call.
+
+[Verify V3](../services/core/src/main/resources/db/verify/V3__staff_review.sql) adds `decided_by`, required exactly when the actor is STAFF, and `staff_decision`, which uses the same customer advisory lock as payments.
+
+[Command V1](../services/core/src/main/resources/db/command/V1__command_reads.sql) is a new schema owned by `zk_command_owner` with column-level reads on identity, verify, payments and staff audit. Its functions re-check the staff session and permission themselves. `zk_command_staff` may only execute them. The runtime login may switch into `zk_staff_auth` and `zk_command_staff` but inherits neither.
+
 ## Planned registered and reporting data
 
 Use [the impact map](P1-Ownership.md#repository-impact-map) for V1–V5 dependencies. Additional owner-scoped tables arrive only with their workstreams.

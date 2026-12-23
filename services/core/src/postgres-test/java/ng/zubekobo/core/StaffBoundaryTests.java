@@ -25,11 +25,14 @@ class StaffBoundaryTests {
                 for (String schema : new String[]{"identity", "staff"}) {
                     sql.execute(Files.readString(Path.of("../../infra/" + schema + "-roles.sql")));
                     boolean staff = schema.equals("staff");
-                    if (staff) sql.execute(Files.readString(Path.of("../../infra/staff-session-role.sql")));
+                    if (staff) {
+                        sql.execute(Files.readString(Path.of("../../infra/staff-session-role.sql")));
+                        sql.execute(Files.readString(Path.of("../../infra/staff-auth-role.sql")));
+                    }
                     var migrations = Flyway.configure().dataSource(db.getJdbcUrl(), db.getUsername(), db.getPassword())
                             .initSql("SET ROLE zk_" + schema + "_owner").defaultSchema(schema)
                             .createSchemas(false).locations("classpath:db/" + schema).cleanDisabled(true).load();
-                    assertThat(migrations.migrate().migrationsExecuted).isEqualTo(staff ? 2 : 6);
+                    assertThat(migrations.migrate().migrationsExecuted).isEqualTo(staff ? 3 : 6);
                     migrations.validate();
                     assertThat(migrations.migrate().migrationsExecuted).isZero();
                 }

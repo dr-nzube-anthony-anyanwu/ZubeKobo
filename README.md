@@ -25,6 +25,7 @@ P1.3 connects [shared login limits](docs/05-Database.md#p13-customer-login-limit
 | Registered accounts | Phases A and B complete. Create account, finish setup to Tier 1, send to another account within [Verify](docs/KYC.md) limits, receipts and activity. Verified over HTTP on disposable PostgreSQL and in Chrome. Needs the [local setup](guides/POSTGRES.md#customer-accounts), rerun for each phase. | [Open ZubeKobo](http://127.0.0.1:8080) |
 | PostgreSQL demo wallet | M2 verified locally. The 30-minute Ada and Emeka simulation behind **Try demo**. | [Open wallet](http://127.0.0.1:8080/wallet.html) |
 | Standalone teaching wallet | M1 verified locally with JDK 21 | [Open lab](http://127.0.0.1:8068) |
+| Command (staff) | Phase F. Private owner dashboard at `/command.html` with its own login, authenticator codes, permissions and audit. Off until you bootstrap the owner. | [Open Command](#open-command) |
 | Payment simulator | Phase D. Go serves signed requests over pinned TLS on 127.0.0.1:8090 with a durable journal. Java settles or releases registered bill holds exactly once and recovers after a lost reply or provider crash. | [Local service](contracts/provider-v1.md#local-service--phase-d) |
 | Financial intelligence, Next.js and hosting | Planned | [Roadmap](docs/10-Roadmap.md) |
 
@@ -87,6 +88,16 @@ Start the simulator in a second terminal from the repository root with `.\script
 
 After Tier 1 the same card offers **Tier 2 · Plus** (₦100,000 per payment, ₦200,000 per day). Choose a sample selfie, or **Use my camera**: the picture stays in the page, the camera turns off after capture and only the step name is sent. Sample B shows a rejection. Then **Tier 3 · Enhanced** (₦500,000 and ₦1,000,000): choose a fictional address and a watermarked sample bill. A labelled simulated reviewer decides after about 20 seconds. A five-month-old bill or a bill for another address is rejected, and you keep your current tier. Decisions appear as notices, and **Verification history** lists every step. Phase C adds verify V2, so run the setup script again with the core stopped. Phase B adds new database schemas, so run `.\scripts\Enable-CustomerAccounts.ps1` again with the core stopped. It backs up first and skips what already exists.
 
+## Open Command
+
+Command is the private staff side. Nobody can sign up for it. With the core stopped, run `.\scripts\Enable-CustomerAccounts.ps1 -Staff Bootstrap` once. It backs up, provisions, creates the owner and writes a single-use link, valid 24 hours, to `infra/.secrets/command-enrollment.url`. That file is ignored by git. Never paste the link anywhere. Start the core with `--zubekobo.customers.enabled=true --zubekobo.command.enabled=true`, then open the link yourself.
+
+1. Add the key shown to an authenticator app (manual entry, time-based, six digits), then choose a staff username and a password of at least 15 characters.
+2. Save the ten recovery codes. They are shown once. A recovery code signs you in only far enough to replace a lost authenticator.
+3. Sign in at [Command](http://127.0.0.1:8080/command.html) with your password, then a code. Sessions end after 10 idle minutes or 4 hours.
+
+The owner starts read-only: overview, masked activity and the staff audit. To review Tier 3 applications, grant the permission with `.\scripts\Enable-CustomerAccounts.ps1 -Staff Grant -Permission VERIFY_REVIEW`. Your current session ends and you sign in again. Approving or rejecting asks for a fresh code if your last one is more than five minutes old. While Command is on, Tier 3 applications wait for a person. With Command off, the labelled simulated reviewer decides as before. Use `-Staff Revoke` to take a permission away and `-Staff Reissue` for a new link before enrollment.
+
 ## Run the standalone lab
 
 For the quickest walkthrough, use JDK 21 from the repository root.
@@ -134,6 +145,7 @@ Run each command from the directory shown. The [installation guide](guides/INSTA
 | services/core | `.\mvnw.cmd -Ppostgres verify` | Disposable PostgreSQL tests for migrations, posting, rollback, concurrent reservations and lost-reply recovery across restart |
 | Root | `node scripts/core-browser-check.cjs` | [Chrome wallet checks](guides/POSTGRES.md) with the local core running |
 | Root | `node scripts/account-browser-check.cjs` | Chrome account journey at 1440, 768 and 360 px with customers enabled. Creates one fictional account per run |
+| Root | `node scripts/command-browser-check.cjs` | Phase F with customers and Command enabled and a fresh owner granted VERIFY_REVIEW: enrollment from the link in `ENROLL_FILE`, single-use link, password then code, masked overview, staff Tier 3 approval, audit and sign-out. Acts as the authenticator. Use a throwaway database, because the owner can enroll only once |
 | Root | `node scripts/savings-loans-browser-check.cjs` | Phase E through the real pages: Tier 2 via samples, a savings goal at 20%, a withdrawal, close refused, a ₦30,000 three-month loan, overpayment refused and repayment to zero |
 | Root | `node scripts/bill-browser-check.cjs` | Phase D end to end with the real Go simulator, which the script starts and crashes itself. Needs `ZK_PAY_BIN`, `ZK_PAY_SECRETS` and `ZK_PAY_STATE` and the core with bills enabled |
 | Root | `node scripts/verify-browser-check.cjs` | Chrome phase C journey with a synthetic fake camera: capture, retake and erase, denied-camera fallback, Tier 2 and 3, simulated review, notices and history. Checks that no request carries image data. Creates two accounts. Takes about two minutes because of the review wait |

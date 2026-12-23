@@ -40,8 +40,8 @@ class ProvisionProfileTests {
     void provisionProfileStartsAndCreatesCustomerSchemas() throws Exception {
         assertThat(runner.failure()).isNull();
         assertThat(runner.report()).isNotNull();
-        // identity 6, finance 4, staff 2, registration 1, throttle 2, verify 2, payments 3, portal 2
-        assertThat(runner.report().migrationsApplied()).isEqualTo(22);
+        // identity 6, finance 4, staff 3, registration 1, throttle 2, verify 3, payments 3, portal 2, command 1
+        assertThat(runner.report().migrationsApplied()).isEqualTo(25);
         try (var c = DriverManager.getConnection(db.getJdbcUrl(), db.getUsername(), db.getPassword());
              var rows = c.createStatement().executeQuery(
                      "SELECT to_regprocedure('portal.customer_self(bytea)') IS NOT NULL")) {

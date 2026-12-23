@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>ZubeKobo Command</title>
+<link rel="stylesheet" href="/account.css">
+<link rel="stylesheet" href="/command.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Command">
+    <span class="brand"><strong>ZubeKobo</strong> Command</span>
+    <span class="identity">
+      <span class="sim">Simulation · synthetic money only</span>
+      <span id="who" hidden></span>
+      <button type="button" id="signOut" hidden>Sign out</button>
+    </span>
+  </nav>
+</header>
+<main>
+  <p id="status" role="status" tabindex="-1"></p>
+
+  <section id="signIn" class="panel narrow" hidden aria-labelledby="signInTitle">
+    <h1 id="signInTitle">Staff sign-in</h1>
+    <p>For ZubeKobo staff only. Customers sign in on the main page.</p>
+    <form id="passwordForm" novalidate>
+      <label for="username">Staff username</label>
+      <input id="username" name="username" autocomplete="username" required maxlength="32">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button class="primary" type="submit">Continue</button>
+    </form>
+    <form id="codeForm" hidden novalidate>
+      <label for="code">Six-digit code from your authenticator app</label>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6">
+      <button class="primary" type="submit">Sign in</button>
+      <button type="button" class="back" id="useRecovery">Use a recovery code instead</button>
+    </form>
+    <form id="recoveryForm" hidden novalidate>
+      <label for="recoveryCode">Recovery code (each works once)</label>
+      <input id="recoveryCode" autocomplete="off" placeholder="xxxx-xxxx-xxxx" maxlength="14">
+      <button class="primary" type="submit">Sign in</button>
+      <button type="button" class="back" id="useCode">Use an authenticator code</button>
+    </form>
+  </section>
+
+  <section id="enroll" class="panel narrow" hidden aria-labelledby="enrollTitle">
+    <h1 id="enrollTitle">Set up your Command access</h1>
+    <p>This one-time link sets up the owner account. It stops working once used.</p>
+    <ol class="steps">
+      <li>Add this key to an authenticator app (manual entry, time-based, six digits).</li>
+    </ol>
+    <code id="secret" class="secret"></code>
+    <p class="small">Account name: ZubeKobo Command. Keep this key private.</p>
+    <form id="enrollForm" novalidate>
+      <label for="newUsername">Choose a staff username</label>
+      <input id="newUsername" autocomplete="username" pattern="[a-z0-9_]{3,32}" maxlength="32">
+      <small>3–32 lowercase letters, digits or underscores.</small>
+      <label for="newPassword">Choose a password</label>
+      <input id="newPassword" type="password" autocomplete="new-password" minlength="15">
+      <small>At least 15 characters. A short phrase of unrelated words works well.</small>
+      <label for="firstCode">Six-digit code your app shows now</label>
+      <input id="firstCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+      <button class="primary" type="submit">Finish setup</button>
+    </form>
+  </section>
+
+  <section id="reset" class="panel narrow" hidden aria-labelledby="resetTitle">
+    <h1 id="resetTitle">Set up your authenticator again</h1>
+    <p>You signed in with a recovery code. Before any Command data, replace your authenticator. Your old key and unused recovery codes stop working, and you sign in again.</p>
+    <code id="resetSecret" class="secret"></code>
+    <form id="resetForm" novalidate>
+      <label for="resetCode">Six-digit code your app shows for the new key</label>
+      <input id="resetCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+      <button class="primary" type="submit">Replace authenticator</button>
+    </form>
+  </section>
+
+  <section id="codes" class="panel narrow" hidden aria-labelledby="codesTitle">
+    <h1 id="codesTitle">Save your recovery codes</h1>
+    <p>Each code signs you in once if your authenticator is unavailable. They are shown only now.</p>
+    <ol id="codeList" class="codeList"></ol>
+    <button class="primary" type="button" id="codesSaved">I saved them · go to sign-in</button>
+  </section>
+
+  <section id="board" hidden aria-labelledby="boardTitle">
+    <div class="line boardHead">
+      <div>
+        <h1 id="boardTitle">Overview</h1>
+        <p id="asOf"></p>
+      </div>
+      <div class="range" role="group" aria-label="Date range">
+        <button type="button" data-range="today">Today</button>
+        <button type="button" data-range="7d" aria-pressed="true">7 days</button>
+        <button type="button" data-range="30d">30 days</button>
+        <button type="button" id="refresh">Refresh</button>
+      </div>
+    </div>
+    <p id="unavailable" class="warn" hidden>Figures are not connected right now. Nothing below is a zero.</p>
+
+    <div class="cards" id="cards"></div>
+
+    <section id="reviews" class="panel lowerPanel" hidden aria-labelledby="reviewsTitle">
+      <h2 id="reviewsTitle">Tier 3 reviews</h2>
+      <p>Simulated applications with sample addresses and bills. The fixture check is a hint; you decide.</p>
+      <div id="reviewList"></div>
+      <p id="reviewsEmpty" class="empty" hidden>No applications are waiting.</p>
+    </section>
+
+    <div class="split">
+      <section class="panel lowerPanel" aria-labelledby="activityTitle">
+        <h2 id="activityTitle">Activity</h2>
+        <p>Newest first. Customer names are masked.</p>
+        <ol id="activity" class="feed"></ol>
+        <p id="activityEmpty" class="empty" hidden>No activity yet.</p>
+      </section>
+      <section id="auditPanel" class="panel lowerPanel" hidden aria-labelledby="auditTitle">
+        <h2 id="auditTitle">Staff audit</h2>
+        <p>Every staff sign-in, read and decision. Append-only.</p>
+        <ol id="audit" class="feed"></ol>
+      </section>
+    </div>
+  </section>
+
+  <dialog id="stepUp" aria-labelledby="stepUpTitle">
+    <h3 id="stepUpTitle">Confirm it is you</h3>
+    <p>Decisions need a code from the last five minutes.</p>
+    <form id="stepUpForm" method="dialog" novalidate>
+      <label for="stepUpCode">Six-digit code</label>
+      <input id="stepUpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+      <button class="primary" type="submit">Confirm</button>
+      <button type="button" id="stepUpCancel">Cancel</button>
+    </form>
+  </dialog>
+</main>
+<footer>ZubeKobo Command · local simulation · no real customers, money or identity checks</footer>
+<script src="/command.js"></script>
+</body>
+</html>

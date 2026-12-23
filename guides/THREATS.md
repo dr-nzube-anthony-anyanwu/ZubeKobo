@@ -86,3 +86,18 @@ Only the internal test fixture calls the approved reservation method. The custom
 ## M3.8 · Lost replies and expired claims
 
 Commit the first submission intent before calling the provider. A crash immediately afterward can leave delivery uncertain. Recover by lookup using the persisted reference. Reject foreign or revoked sessions and ignore replies from superseded claims. The five-second lease limits worker ownership only. Expiry never frees funds. Keep attempt and observation history append-only and restrict provider calls to isolated tests.
+
+## Phase F · Staff access and Command (FR17, FR19, FR23, T17, T27)
+
+| Threat | Control | Evidence |
+|---|---|---|
+| Public or repeated owner creation | No HTTP bootstrap. A local admin tool, one locked singleton row, refused on a second run. Invitation stored as a digest, single use, 24 hours, written only to the ignored secrets folder | CommandHttpTests, throwaway upgrade run |
+| Stolen password | Password alone gives a five-minute challenge and no data. Authenticator code required. Five failures per typed name in 15 minutes lock that name, unknown names included | CommandHttpTests |
+| Replayed or shared code | Each 30-second step is accepted once per person. Recovery codes are single use and only open a restricted session that must replace the authenticator, revoking old codes and every session | TotpTests, CommandHttpTests |
+| Customer or demo session reaching Command | Separate cookies, path, CSRF derivation and database roles. Customer or demo cookies get 403. Command roles are never inherited by the runtime login | CommandHttpTests |
+| Stale permission | Every request is authorized in PostgreSQL against status, grant version and permission. Grant or revocation advances the version and ends sessions at once | CommandHttpTests |
+| Unreviewed or replayed verification decision | VERIFY_REVIEW plus a code within five minutes. Allowlisted reasons. Same decision replays, a different one is 409. Decision names the staff member. Customers cannot reach the function | CommandHttpTests |
+| Data exposure in Command | Aggregates and masked usernames (two letters). No customer IDs, names, credentials or session digests. The command owner has column grants only | CommandHttpTests |
+| Audit tampering | Append-only trigger on update, delete and truncate, including for the owner | CommandHttpTests |
+
+**Accepted for now.** The factor is TOTP, not phishing-resistant WebAuthn. The authenticator key is stored readable by the staff functions, because the server must check codes. Both stay open for the release security milestone. A single owner cannot approve high-impact actions, because none exist yet.

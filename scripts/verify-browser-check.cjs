@@ -72,7 +72,7 @@ async function run() {
     await ife.check('input[value="DEMO-ADDR-01"]');
     await ife.check('input[value="DEMO-BILL-02"]');
     await ife.click('#setupSubmit');
-    await status(ife, 'simulated reviewer');
+    await status(ife, 'reviewer (simulated)');
     await ife.waitForSelector('#openApplication', {state: 'visible'});
     await ife.screenshot({path: 'build/verify-review-1440.png', fullPage: true});
     await ife.waitForFunction(() => document.getElementById('notices').textContent.includes('more than three months'),
@@ -88,7 +88,7 @@ async function run() {
     assert.equal(await ife.textContent('#setupTitle'), 'Highest tier reached');
     await ife.click('#historyBox summary');
     const history = await ife.textContent('#history');
-    for (const part of ['Approved', 'Not approved', 'In simulated review', 'On-device camera', 'five months old']) {
+    for (const part of ['Approved', 'Not approved', 'In review (simulated)', 'On-device camera', 'five months old']) {
       assert.ok(history.includes(part), 'history shows ' + part);
     }
     await ife.screenshot({path: 'build/verify-tier3-1440.png', fullPage: true});

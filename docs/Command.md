@@ -83,3 +83,7 @@ Reference: [OWASP Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/
 ## Verification oversight · added 23 December 2026
 
 Command will also cover [ZubeKobo Verify](KYC.md): tier distribution, upgrade backlog and review time, rejection reasons and limit declines, all with masked references. Reviewing a Tier 3 application needs the explicit `verify.review` permission, staff MFA, a reason and an audit record. The platform owner stays read-only by default. Downgrades and suspensions need a second reviewer. Nobody can edit a tier directly or approve their own case. This arrives in phase F, after staff access. FR23 and T27.
+
+## Status · phase F, 23 December 2026
+
+Built locally: one-time owner setup, password plus authenticator code, the overview for today, 7 days and 30 days in Lagos time, masked activity, Tier 3 review with a fresh code and the append-only staff audit. The owner starts read-only. Review is a separate grant. Not yet built: the public sample preview, trends, fraud and health panels, filters, exports, staff management and AI cost reporting. See [README](../README.md#open-command).

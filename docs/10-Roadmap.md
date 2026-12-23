@@ -13,7 +13,7 @@
 | C · Verify | [KYC](KYC.md) Tiers 2–3 | Selfie step on the device or a sample, sample address and bill, status, history, notices and a simulated review. |
 | D · Payments engine | Rest of M3, then P4 | Settle or release holds, run the Go simulator as a service and pay simulated electricity bills. Bill holds join the daily pool. |
 | E · Savings and loans | P3, P5 | Savings goals, loan application, disbursement and repayments. |
-| F · Staff and Command | P1.4, Command 1–5 | Separate staff login with MFA and the private owner dashboard, including verification review. |
+| F · Staff and Command | P1.4, Command 1–5 | **Complete 23 Dec 2026.** Separate staff login with MFA and the private owner dashboard, including verification review. Authenticator codes now, passkeys at release. |
 | Later | M4, M5, M6, M7, M8 | AI insights, Next.js, release checks, optional depth and the [mobile app](Mobile.md). |
 
 ## Product workstreams

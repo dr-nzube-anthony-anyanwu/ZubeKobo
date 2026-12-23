@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: ZubeKobo local banking simulation
-  version: 1.7.0
-  description: All operations use no-store and return X-Trace-Id. Only history accepts query parameters. Only transfer submission, customer registration and customer login accept a body. Customer operations need zubekobo.customers.enabled and a provisioned database.
+  version: 1.8.0
+  description: All operations use no-store and return X-Trace-Id. Only history and the Command overview, activity and audit reads accept query parameters. Only transfer submission, customer registration and customer login accept a body. Customer operations need zubekobo.customers.enabled and a provisioned database. Command operations need zubekobo.command.enabled.
 servers:
   - url: http://127.0.0.1:8080/api/v1
 security:
@@ -892,6 +892,238 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
+  /command/enrollment/start:
+    post:
+      operationId: startStaffEnrollment
+      tags: [command]
+      description: Checks a one-time owner invitation and returns a new authenticator key. Stores nothing. 404 for an unknown, used, withdrawn or expired invitation.
+      security: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [invitation], properties: {invitation: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}}}
+      responses:
+        '200': {description: Key for manual entry in an authenticator app, content: {application/json: {schema: {type: object, required: [secret, uri], properties: {secret: {type: string, pattern: '^[A-Z2-7]{32}$'}, uri: {type: string}}}}}}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /command/enrollment:
+    post:
+      operationId: completeStaffEnrollment
+      tags: [command]
+      description: Sets username, screened password and authenticator in one step after the first code matches. Consumes the invitation and activates the owner. Returns ten one-use recovery codes, shown once. 401 SIGN_IN_FAILED for a wrong code, 409 CONFLICT for a taken username, 422 PASSWORD_REJECTED.
+      security: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [invitation, username, password, secret, code]
+              properties:
+                invitation: {type: string}
+                username: {type: string, pattern: '^[a-z0-9_]{3,32}$'}
+                password: {type: string, minLength: 15, maxLength: 128}
+                secret: {type: string, pattern: '^[A-Z2-7]{32}$'}
+                code: {type: string, pattern: '^[0-9]{6}$'}
+      responses:
+        '201': {description: Enrolled, content: {application/json: {schema: {type: object, required: [recoveryCodes], properties: {recoveryCodes: {type: array, minItems: 10, maxItems: 10, items: {type: string, pattern: '^[a-z2-7]{4}-[a-z2-7]{4}-[a-z2-7]{4}$'}}}}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /command/login:
+    post:
+      operationId: staffPassword
+      tags: [command]
+      description: First stage. A matching password sets a five-minute, one-use challenge cookie (zk_staff_mfa on loopback) and grants no access. 401 SIGN_IN_FAILED is the same for unknown names. Five failures in fifteen minutes lock that typed name (429).
+      security: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [username, password], properties: {username: {type: string}, password: {type: string}}}
+      responses:
+        '200': {description: Code required, content: {application/json: {schema: {type: object, required: [stage, expiresInSeconds], properties: {stage: {const: MFA_REQUIRED}, expiresInSeconds: {const: 300}}}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Limited'}
+  /command/mfa/verify:
+    post:
+      operationId: staffVerify
+      tags: [command]
+      description: Second stage with exactly one of a six-digit authenticator code or a recovery code. Codes and recovery codes never work twice. Issues the staff session (10 minutes idle, 4 hours absolute). A recovery code issues a restricted session that gets 403 FACTOR_RESET_REQUIRED everywhere except /command/me and /command/factor/* and ends the staff member's other sessions. Five wrong codes exhaust the challenge.
+      security: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - {type: object, additionalProperties: false, required: [code], properties: {code: {type: string, pattern: '^[0-9]{6}$'}}}
+                - {type: object, additionalProperties: false, required: [recoveryCode], properties: {recoveryCode: {type: string}}}
+      responses:
+        '200': {description: Signed in, content: {application/json: {schema: {type: object, required: [csrfToken, absoluteUntil], properties: {csrfToken: {type: string}, absoluteUntil: {type: string, format: date-time}}}}}}
+        '401': {$ref: '#/components/responses/Error'}
+  /command/step-up:
+    post:
+      operationId: staffStepUp
+      tags: [command]
+      description: A fresh authenticator code for sensitive actions, valid five minutes. Five wrong codes in fifteen minutes end the session.
+      security:
+        - staffSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [code], properties: {code: {type: string, pattern: '^[0-9]{6}$'}}}
+      responses:
+        '200': {description: Fresh, content: {application/json: {schema: {type: object, required: [freshUntil], properties: {freshUntil: {type: string, format: date-time}}}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /command/factor/start:
+    post:
+      operationId: staffFactorStart
+      tags: [command]
+      description: Only for a restricted session opened with a recovery code. Returns a new authenticator key. Stores nothing.
+      security:
+        - staffSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      responses:
+        '200': {description: New key for manual entry}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /command/factor/reset:
+    post:
+      operationId: staffFactorReset
+      tags: [command]
+      description: Restricted session only. After the first code matches the new key, replaces the key, revokes every unused recovery code, returns ten new ones once and ends every session of this staff member. Sign in again afterwards.
+      security:
+        - staffSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [secret, code], properties: {secret: {type: string, pattern: '^[A-Z2-7]{32}$'}, code: {type: string, pattern: '^[0-9]{6}$'}}}
+      responses:
+        '201': {description: Replaced, content: {application/json: {schema: {type: object, required: [recoveryCodes], properties: {recoveryCodes: {type: array, minItems: 10, maxItems: 10, items: {type: string}}}}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /command/logout:
+    post:
+      operationId: staffLogout
+      tags: [command]
+      security:
+        - staffSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      responses:
+        '204': {description: Session ended}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /command/me:
+    get:
+      operationId: staffMe
+      tags: [command]
+      description: Username, current permissions, session clocks and the CSRF proof. Counts as activity. 401 without a staff session, 403 when only a customer or demo session is present.
+      security:
+        - staffSession: []
+      responses:
+        '200': {description: Signed-in staff member}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /command/overview:
+    get:
+      operationId: commandOverview
+      tags: [command]
+      description: Needs OVERVIEW_READ. Figures for [from, to) in Africa/Lagos calendar days with asOf and per-source availability. Unavailable figures are null and sources say NOT_CONNECTED, never zero. Counts business events once, never retries, test or demo data, and never counts holds as spending.
+      security:
+        - staffSession: []
+      parameters:
+        - {name: range, in: query, required: false, schema: {type: string, enum: [today, 7d, 30d], default: 7d}}
+      responses:
+        '200': {description: Overview}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /command/activity:
+    get:
+      operationId: commandActivity
+      tags: [command]
+      description: Needs OVERVIEW_READ. Twenty newest business events with masked customers (first two letters of the username). Pass nextBefore as before for older items.
+      security:
+        - staffSession: []
+      parameters:
+        - {name: before, in: query, required: false, schema: {type: string, format: date-time}}
+      responses:
+        '200': {description: Activity page}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /command/reviews:
+    get:
+      operationId: commandReviews
+      tags: [command]
+      description: Needs VERIFY_REVIEW. Tier 3 applications waiting, oldest first, masked, with the sample address and bill labels and the deterministic fixture check as a hint.
+      security:
+        - staffSession: []
+      responses:
+        '200': {description: Review queue}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /command/reviews/{key}/decision:
+    post:
+      operationId: commandDecideReview
+      tags: [command]
+      description: Needs VERIFY_REVIEW and an authenticator code from the last five minutes (403 STEP_UP_REQUIRED). Approve, or reject with ADDRESS_MISMATCH, STALE_DOCUMENT or UNREADABLE_DOCUMENT. The same decision again returns replay true. A different one after a decision is 409 ALREADY_DECIDED. Audited.
+      security:
+        - staffSession: []
+      parameters:
+        - {name: key, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [decision], properties: {decision: {enum: [APPROVE, REJECT]}, reason: {enum: [ADDRESS_MISMATCH, STALE_DOCUMENT, UNREADABLE_DOCUMENT]}}}
+      responses:
+        '200': {description: Decided, content: {application/json: {schema: {type: object, required: [tier, outcome, replay], properties: {tier: {$ref: '#/components/schemas/Tier'}, outcome: {enum: [APPROVED, REJECTED]}, reason: {type: [string, 'null']}, replay: {type: boolean}}}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /command/audit:
+    get:
+      operationId: commandAudit
+      tags: [command]
+      description: Needs AUDIT_READ. Fifty newest staff audit events, append-only, with subjects shortened.
+      security:
+        - staffSession: []
+      parameters:
+        - {name: before, in: query, required: false, schema: {type: string, format: date-time}}
+      responses:
+        '200': {description: Audit page}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
 components:
   parameters:
     Origin:
@@ -912,6 +1144,11 @@ components:
       in: cookie
       name: zk_customer
       description: Loopback name. Over HTTPS the cookie is __Host-zk-customer. Writes also need X-CSRF-Token from login or /customer/me.
+    staffSession:
+      type: apiKey
+      in: cookie
+      name: zk_staff
+      description: Loopback name, scoped to /api/v1/command. Over HTTPS the cookie is __Host-zk-staff. Needs zubekobo.command.enabled. Writes also need X-CSRF-Token from /command/mfa/verify or /command/me, derived separately from customer proofs.
   responses:
     Limited:
       description: Too many attempts from this client or for this account

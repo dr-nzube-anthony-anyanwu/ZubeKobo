@@ -33,8 +33,9 @@ class StaffSessionTests {
                 sql.execute("INSERT INTO staff.principal(id) VALUES ('" + actor + "')");
                 sql.execute("RESET ROLE");
                 sql.execute(Files.readString(Path.of("../../infra/staff-session-role.sql")));
+                sql.execute(Files.readString(Path.of("../../infra/staff-auth-role.sql")));
                 var latest = migrations(db, "latest");
-                assertThat(latest.migrate().migrationsExecuted).isOne();
+                assertThat(latest.migrate().migrationsExecuted).isEqualTo(2);
                 latest.validate();
                 assertThat(latest.migrate().migrationsExecuted).isZero();
 

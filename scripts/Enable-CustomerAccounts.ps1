@@ -1,8 +1,22 @@
 # Turn on registered customer accounts in the LOCAL database. Safe to run again.
 # Takes a full backup first, outside the repository and off the external drive by default.
 # Never deletes, resets or rewrites existing data. Fictional data only.
+#
+# Optional Command staff administration (phase F), after the same backup and provisioning:
+#   -Staff Bootstrap               create the pending owner once and write a 24-hour, single-use
+#                                  enrollment link to infra/.secrets/command-enrollment.url
+#   -Staff Reissue                 replace an unused link while the owner has not enrolled yet
+#   -Staff Grant  -Permission X    give the owner VERIFY_REVIEW, OVERVIEW_READ or AUDIT_READ
+#   -Staff Revoke -Permission X    take one away; the owner's current session ends at once
 [CmdletBinding()]
-param([string]$BackupDirectory = (Join-Path $env:USERPROFILE 'ZubeKobo-backups'))
+param(
+    [string]$BackupDirectory = (Join-Path $env:USERPROFILE 'ZubeKobo-backups'),
+    [ValidateSet('None', 'Bootstrap', 'Reissue', 'Grant', 'Revoke')][string]$Staff = 'None',
+    [ValidateSet('', 'OVERVIEW_READ', 'AUDIT_READ', 'VERIFY_REVIEW')][string]$Permission = ''
+)
+if (($Staff -in 'Grant', 'Revoke') -ne [bool]$Permission) {
+    throw 'Use -Permission with -Staff Grant or -Staff Revoke, and only then.'
+}
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -38,9 +52,15 @@ Write-Output "Backup saved: $backup"
 
 Push-Location (Join-Path $root 'services/core')
 try {
-    java -jar $jar --spring.profiles.active=local,provision
+    $staffArgs = @("--zubekobo.provision.staff=$($Staff.ToLowerInvariant())")
+    if ($Permission) { $staffArgs += "--zubekobo.provision.permission=$Permission" }
+    java -jar $jar --spring.profiles.active=local,provision @staffArgs
     if ($LASTEXITCODE) { throw 'Provisioning failed. See the message above and guides/POSTGRES.md#customer-accounts.' }
 } finally {
     Pop-Location
 }
 Write-Output 'Customer accounts are ready. Start the core with --zubekobo.customers.enabled=true'
+if ($Staff -in 'Bootstrap', 'Reissue') {
+    Write-Output 'Command owner link saved to infra/.secrets/command-enrollment.url. Open it yourself; do not share it.'
+    Write-Output 'Start the core with --zubekobo.command.enabled=true as well before opening the link.'
+}

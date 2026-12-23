@@ -143,7 +143,7 @@
   const nextCopy = {
     TIER_1: ['Finish setup to start sending', 'Complete a simulated identity check with a sample identity. No real ID, BVN or NIN is used or stored. You can already receive money.'],
     TIER_2: ['Upgrade to Tier 2 · Plus', 'Raise your limits to ₦100,000 per payment and ₦200,000 per day. Take a picture with your camera, which stays on this device, or use a sample selfie. This is a simulated check and no face matching takes place.'],
-    TIER_3: ['Upgrade to Tier 3 · Enhanced', 'Raise your limits to ₦500,000 per payment and ₦1,000,000 per day. Choose a fictional address and a sample electricity bill. A simulated reviewer decides shortly after you submit.']
+    TIER_3: ['Upgrade to Tier 3 · Enhanced', 'Raise your limits to ₦500,000 per payment and ₦1,000,000 per day. Choose a fictional address and a sample electricity bill. A reviewer checks the sample documents, usually within minutes. Everything here is simulated.']
   };
   const legends = {IDENTITY: 'Choose a sample identity', SELFIE: 'Choose how to do the selfie step', ADDRESS: 'Choose a fictional address', BILL: 'Choose a sample bill'};
   const reasonText = {
@@ -235,7 +235,7 @@
     const open = verification.openApplication;
     $('openApplication').hidden = !open;
     $('openApplication').textContent = open === 'IN_REVIEW'
-      ? 'Your application is in review by the simulated reviewer. You keep your current limits until it is decided.'
+      ? 'Your application is waiting for a reviewer (simulated). You keep your current limits until it is decided.'
       : open ? 'Your application is being checked.' : '';
     if (!next) {
       $('setupTitle').textContent = 'Highest tier reached';
@@ -322,7 +322,7 @@
     const generation = state.generation;
     const result = await call('verification/history');
     if (generation !== state.generation || result.status !== 200) return;
-    const words = {CREATED: 'Account created', SUBMITTED: 'Submitted', IN_REVIEW: 'In simulated review', APPROVED: 'Approved', REJECTED: 'Not approved'};
+    const words = {CREATED: 'Account created', SUBMITTED: 'Submitted', IN_REVIEW: 'In review (simulated)', APPROVED: 'Approved', REJECTED: 'Not approved'};
     $('history').replaceChildren(...result.data.items.map(item => {
       const li = document.createElement('li');
       const parts = [lagosTime.format(new Date(item.at)), words[item.kind] || item.kind];
@@ -376,7 +376,7 @@
       if (!result || result.status !== 200) { say(explain(result, 'The simulated check could not run. Please try again.')); return; }
       const outcome = result.data.outcome;
       if (outcome === 'IN_REVIEW') {
-        say('Submitted. The simulated reviewer will decide shortly.', true);
+        say('Submitted. A reviewer (simulated) will decide shortly.', true);
       } else if (outcome === 'APPROVED') {
         say('Simulated check approved. You are now ' + (tierNames[next] || next) + '.', true);
       } else if (outcome === 'REJECTED') {

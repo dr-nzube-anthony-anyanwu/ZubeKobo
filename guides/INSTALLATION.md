@@ -133,7 +133,7 @@ The PostgreSQL Maven profile uses [Spring Security Argon2](https://docs.spring.i
 
 From PowerShell or the VS Code terminal in services/core, run `.\mvnw.cmd -Ppostgres "-Dtest=CustomerPasswordTests,CustomerCredentialTests" test` with Docker running. Expect synthetic password and disposable PostgreSQL tests. If the dependency is missing, check Maven Central connectivity and Maven proxy settings and retry the wrapper online. Never substitute a weaker encoder. See [database recovery](POSTGRES.md).
 
-No staff provisioning is required. Check MFA dependencies separately before implementation. Never place enrollment secrets in code, documentation or chat.
+Command (phase F) needs no new dependency. Staff sign-in uses an authenticator app on your phone, such as any app that supports time-based six-digit codes with manual key entry. Nothing is installed on the computer. Never place enrollment links, keys or recovery codes in code, documentation or chat.
 
 ## Other project tools
 

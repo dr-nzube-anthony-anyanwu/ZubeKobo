@@ -27,7 +27,8 @@ final class RegisteredProvisioning {
             new Script("identity-roles.sql"), new Migrate("identity"),
             new Script("credential-roles.sql"), new Script("opening-role.sql"),
             new Script("finance-roles.sql"), new Migrate("finance"),
-            new Script("staff-roles.sql"), new Script("staff-session-role.sql"), new Migrate("staff"),
+            new Script("staff-roles.sql"), new Script("staff-session-role.sql"), new Script("staff-auth-role.sql"),
+            new Migrate("staff"),
             new Script("registration-roles.sql"), new Migrate("registration"),
             new Script("throttle-roles.sql"), new Migrate("throttle"),
             new Script("login-verifier-role.sql"), new Script("session-issuer-role.sql"),
@@ -35,7 +36,9 @@ final class RegisteredProvisioning {
             new Script("verify-roles.sql"), new Migrate("verify"),
             new Script("payments-roles.sql"), new Script("bills-roles.sql"), new Script("savings-grants.sql"), new Migrate("payments"),
             new Script("portal-roles.sql"), new Script("portal-payments-grants.sql"), new Migrate("portal"),
-            new Script("customer-app-role.sql"), new Script("customer-app-grants.sql"));
+            new Script("customer-app-role.sql"), new Script("customer-app-grants.sql"),
+            // Phase F: Command reads every other history, so it comes last.
+            new Script("command-roles.sql"), new Migrate("command"), new Script("command-runtime-grants.sql"));
 
     private static final Pattern CREATES_ROLE = Pattern.compile("CREATE ROLE (\\w+)");
 

@@ -4,18 +4,19 @@ import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Clearly labelled stand-in for a human Tier 3 review until Command reviewers exist (phase F).
- * Decides deterministically from the sample address and bill after a short wait. Uses the decider role.
+ * Clearly labelled stand-in for a human Tier 3 review, used only while Command is off. With Command on
+ * (phase F), staff holding VERIFY_REVIEW decide instead. Decides deterministically from the sample address
+ * and bill after a short wait. Uses the decider role.
  */
 @Component
 @EnableScheduling
-@ConditionalOnProperty(name = "zubekobo.customers.enabled", havingValue = "true")
+@ConditionalOnExpression("${zubekobo.customers.enabled:false} and !${zubekobo.command.enabled:false}")
 class SimulatedReviewer {
     private static final Logger LOG = LoggerFactory.getLogger(SimulatedReviewer.class);
     private final VerifyService verify;

@@ -1,0 +1,28 @@
+.sim{background:#d4ff91!important;color:#173c30!important;border-color:#bde27a!important;font-weight:700}
+.boardHead{flex-wrap:wrap;gap:16px;margin-bottom:20px}
+.range{display:flex;gap:8px;flex-wrap:wrap}.range button[aria-pressed=true]{background:#09584a;color:white;border-color:#09584a}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+.card{padding:20px;border:1px solid #dce5e2;border-radius:18px;background:white}
+.card h3{font-size:14px;letter-spacing:0;color:#4b655e;font-weight:600}
+.card strong{display:block;font-size:28px;margin-top:6px;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.card small{display:block;color:#526863;font-size:13px;margin-top:4px}
+.card.alert{border-color:#e7b24a;background:#fff8e6}.card.good strong{color:#0a6a4f}
+.lowerPanel{margin-top:24px}.split{display:grid;grid-template-columns:1fr 1fr;gap:24px}.split>*{min-width:0}
+.feed{list-style:none;padding:0;margin:14px 0 0}
+.feed li{display:flex;gap:12px;justify-content:space-between;border-top:1px solid #e4ece7;padding:10px 2px;font-size:14px}
+.feed li span{min-width:0;overflow-wrap:anywhere}.feed li small{display:block;color:#526863}
+.feed li b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.review{border:1px solid #dce5e2;border-radius:16px;padding:16px;margin-top:14px}
+.review dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:10px 0}.review dt{margin:0}.review dd{margin:0}
+.review .decide{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.review .decide .primary{width:auto;padding:11px 18px}
+.review select{font:inherit;padding:10px;border-radius:12px;border:1px solid #ccd9d4;width:auto;flex:0 1 280px;min-width:0}
+.review .decide button{width:auto;margin:0}
+#signOut{white-space:nowrap}
+.hintOk{color:#0a6a4f;font-weight:600}.hintNo{color:#8a5a12;font-weight:600}
+.warn{background:#fff5dc;color:#5d4410;padding:10px 14px;border-radius:12px;margin-bottom:16px}
+.empty{padding:12px 0;border-top:1px solid #edf0ee}
+.secret{display:block;font-size:18px;letter-spacing:.08em;padding:14px;background:#f1f6f3;border-radius:12px;margin-top:12px;text-align:center}
+.codeList{columns:2;font-family:ui-monospace,Consolas,monospace;font-size:16px;margin:16px 0;padding-left:24px}
+.steps{padding-left:20px;margin:14px 0 0;color:#526863;font-size:15px}
+#stepUp form{text-align:left}
+@media(max-width:780px){nav .identity{flex-wrap:wrap;justify-content:flex-end;gap:6px}.sim{font-size:11px!important}.review select{flex:1 1 100%}.split{grid-template-columns:1fr;gap:0}.codeList{columns:1}}
