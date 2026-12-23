@@ -31,6 +31,7 @@ const statusIncludes = (page, part) =>
   page.waitForFunction(p => document.getElementById('status').textContent.includes(p), part);
 
 async function send(page, reference, naira) {
+  // No settling wait on purpose: the page must accept Review while it is still refreshing.
   await page.fill('#recipient', reference);
   await page.fill('#amount', naira);
   await page.click('#reviewSubmit');
@@ -39,8 +40,9 @@ async function send(page, reference, naira) {
 async function run() {
   const browser = await chromium.launch({channel: 'chrome'});
   const tag = crypto.randomBytes(3).toString('hex');
+  let ngozi;
   try {
-    const ngozi = await signup(browser, 'ngozi_' + tag, 'Ngozi Check', {width: 1440, height: 900});
+    ngozi = await signup(browser, 'ngozi_' + tag, 'Ngozi Check', {width: 1440, height: 900});
     const tunde = await signup(browser, 'tunde_' + tag, 'Tunde Check', {width: 360, height: 800});
     const tundeRef = await text(tunde, 'reference');
 
@@ -106,6 +108,14 @@ async function run() {
 
     assert.equal(ngozi.errors + tunde.errors, 0, 'page errors or off-origin requests');
     console.log('PASS | setup, unverified and per-payment refusals, transfer, receipt, limits, recipient view at 1440/768/360');
+  } catch (error) {
+    // Keep evidence of where it stopped. The status line never contains secrets.
+    if (ngozi) {
+      await ngozi.screenshot({path: 'build/transfer-failure.png', fullPage: true}).catch(() => {});
+      const status = await ngozi.textContent('#status').catch(() => '');
+      console.error('Status at failure: ' + status);
+    }
+    throw error;
   } finally {
     await browser.close();
   }

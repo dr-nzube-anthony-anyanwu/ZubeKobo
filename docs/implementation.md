@@ -10,7 +10,7 @@ The [Windows PowerShell profile](../guides/INSTALLATION.md#keep-gcc-available-in
 |---|---|
 | What works? | M0–M2 passed their local exit checks. **Phase A is complete:** create account, log in, own ₦100,000 wallet, log out and return, on the local database and in Chrome. Try demo and the independent JDK lab still work. |
 | What changed most recently? | Work moved to [delivery phases](10-Roadmap.md#delivery-phases) and a [mobile plan](Mobile.md) was added. The local volume was backed up, upgraded from public V3 to V5 and provisioned with the customer schemas. |
-| What comes next? | **Phase C is complete** on disposable PostgreSQL and in Chrome: Verify Tiers 2 and 3, the on-device camera step, a simulated review, notices and history. The local volume is at phase B until the setup script runs again with approval. Next is phase D, the payments engine (M3.9 onwards) and bill payments. |
+| What comes next? | **Phase C is complete** on disposable PostgreSQL and in Chrome: Verify Tiers 2 and 3, the on-device camera step, a simulated review, notices and history. The local volume was upgraded with approval and checked in Chrome. Next is phase D, the payments engine (M3.9 onwards) and bill payments. |
 | What must remain true? | Java alone changes balances. A missed reply, deadline, missing lookup or pending status never authorizes a release, second payment or redirect. Keep every operation synthetic and local. |
 | What remains unverified? | End-to-end T05, reservation races after restart, live signed service traffic, deployment controls and all future AI features. See [open work](#open-work). |
 
@@ -536,3 +536,13 @@ With the builder's approval, `Enable-CustomerAccounts.ps1` saved a new backup un
 **Remaining limits.** The next-tier limits in the page copy duplicate policy version 1. No application cancel, no rate limit on history reads, and a single reviewer instance. Command review comes in phase F. Native camera testing waits for M8. The local volume is still at phase B.
 
 **Next test.** With approval, run the setup script on the local volume and repeat the Chrome checks there. Then phase D starts with M3.9: one consumed hold and one balanced posting for a repeated confirmed success.
+
+### 2026-12-23 · Phase C on the local database, and a page fix
+
+**Upgrade.** With the builder's approval, `Enable-CustomerAccounts.ps1` saved a new backup under `%USERPROFILE%\ZubeKobo-backups` and applied verify V2. It ran 4 scripts and skipped 14 present steps. Both ledgers showed zero issues.
+
+**Observed problem.** On the local core the verify check passed but the transfer check twice timed out waiting for the review dialog, though it had passed on throwaway databases. The server log showed no errors. The check now saves a screenshot and the status line when it fails. That evidence showed the ₦20,000 Review click being silently ignored right after the ₦25,000.01 refusal. **Cause:** `account.js` used one global busy flag for every button. Confirm kept it set while the page refreshed balances, activity and history, so a click on Review during that refresh did nothing. A real customer clicking quickly would see the same. **Fix:** a busy flag per button. A double click still cannot submit twice, and an overlapping retry reuses the same request key. A temporary settling wait in the check was removed again, so the check clicks immediately and proves the fix rather than masking it.
+
+**Evidence.** After repackaging, the fast-click transfer check passed in four consecutive runs on two fresh processes. The verify, account and demo checks passed on the final build. Afterwards payments and demo ledgers showed zero issues and registered money was exactly 280,000,000 kobo across 28 fictional wallets. Only `account.js` and the check script changed, so the Maven suites were not rerun. They stood at 97 PostgreSQL-profile and 11 default tests.
+
+**Next test.** Phase D starts with M3.9: one consumed hold and one balanced posting for a repeated confirmed success.

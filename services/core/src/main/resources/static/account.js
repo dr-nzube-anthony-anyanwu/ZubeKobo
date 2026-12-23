@@ -5,7 +5,7 @@
   const $ = id => document.getElementById(id);
   const views = ['welcome', 'signup', 'login', 'dashboard'];
   const naira = new Intl.NumberFormat('en-NG', {style: 'currency', currency: 'NGN'});
-  const state = {csrf: null, hidden: false, balance: null, lastActivity: 0, pending: null, busy: false,
+  const state = {csrf: null, hidden: false, balance: null, lastActivity: 0, pending: null,
     limits: null, review: null, cursor: null, signup: null, generation: 0,
     verification: null, fixtureSignature: null, camera: null, captured: false, reviewTimer: null};
 
@@ -534,10 +534,12 @@
     return false;
   }
 
+  // One busy flag per button: a double click cannot submit twice, but one action never silently
+  // blocks a different one (for example Review while the page refreshes after a payment).
   async function guarded(button, action) {
-    if (state.busy) return;
-    state.busy = true; button.disabled = true;
-    try { await action(); } finally { state.busy = false; button.disabled = false; }
+    if (button.dataset.busy === '1') return;
+    button.dataset.busy = '1'; button.disabled = true;
+    try { await action(); } finally { delete button.dataset.busy; button.disabled = false; }
   }
 
   $('signupForm').addEventListener('submit', event => {
