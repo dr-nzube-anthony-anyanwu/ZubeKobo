@@ -10,7 +10,7 @@ The [Windows PowerShell profile](../guides/INSTALLATION.md#keep-gcc-available-in
 |---|---|
 | What works? | M0–M2 passed their local exit checks. **Phase A is complete:** create account, log in, own ₦100,000 wallet, log out and return, on the local database and in Chrome. Try demo and the independent JDK lab still work. |
 | What changed most recently? | Work moved to [delivery phases](10-Roadmap.md#delivery-phases) and a [mobile plan](Mobile.md) was added. The local volume was backed up, upgraded from public V3 to V5 and provisioned with the customer schemas. |
-| What comes next? | **Phase D is complete** on disposable PostgreSQL and end to end in Chrome with the real Go simulator: bills, holds, exactly-once settlement and release, and crash recovery. The local volume is at phase C until the setup script runs again with approval, and the simulator keys do not exist until `Start-Pay.ps1` first runs. Next is phase E, savings and loans. |
+| What comes next? | **Phase D is complete** on disposable PostgreSQL and end to end in Chrome with the real Go simulator: bills, holds, exactly-once settlement and release, and crash recovery. The local volume was upgraded with approval, the simulator keys were created and all Chrome checks passed locally. Next is phase E, savings and loans. |
 | What must remain true? | Java alone changes balances. A missed reply, deadline, missing lookup or pending status never authorizes a release, second payment or redirect. Keep every operation synthetic and local. |
 | What remains unverified? | End-to-end T05, reservation races after restart, live signed service traffic, deployment controls and all future AI features. See [open work](#open-work). |
 
@@ -572,3 +572,9 @@ The database showed correct behaviour throughout: the crash test bill had one PU
 **Remaining limits.** No backoff while the provider is down, so GETs repeat every two seconds. One worker instance. No airtime, data or TV. The fee is fixed at ₦0. Provider CONFLICT stops for investigation with the hold kept and no staff tool yet. Demo M3.9 is deliberately not built. Logout is still not serialized with confirmations.
 
 **Next test.** With approval, run the setup script on the local volume, start the simulator with `Start-Pay.ps1` (which creates real local keys) and repeat the Chrome checks. Then phase E.
+
+### 2026-12-23 · Phase D on the local machine
+
+With the builder's approval, `Enable-CustomerAccounts.ps1` saved a new backup under `%USERPROFILE%\ZubeKobo-backups` and applied finance V3 and payments V2. It ran 5 scripts and skipped 14 present steps. Both ledgers showed zero issues and the existing 28 wallets still held exactly ₦2,800,000. The first `Start-Pay.ps1` run built the simulator with `-buildvcs=false`, created the signing key and pinned certificate in the ignored `infra/.secrets/pay`, and served on 127.0.0.1:8090.
+
+With the core started with customers and bills enabled, `bill-browser-check.cjs` used the real local keys and journal under `infra/.pay-state`. It passed, including the simulator crash and restart while a bill was pending. The verify, transfer, account and demo checks also passed, the last three after a core restart for fresh signup counters. Reconciliation: no bill with more than one PUT, no active holds, zero issues in both ledgers, and customer plus biller balances exactly 340,000,000 kobo across 34 fictional wallets, ₦8,500 of it at the biller. No code changed. The simulator and core were left running for the builder. Next is phase E.

@@ -6,7 +6,7 @@
 |---|---|
 | **Available today** | [Create an account](README.md#create-an-account), finish setup to Tier 1 with a sample identity, send money to another account by wallet reference within ₦25,000 per payment and ₦50,000 per Lagos day, and see receipts and activity. **Try demo** still opens the Ada and Emeka walkthrough. |
 | **Verified** | 93 PostgreSQL tests, including two-device races for the last allowance and for funds, the Lagos midnight boundary and forged-posting refusal. Chrome at 1440, 768 and 360 px on a throwaway database. |
-| **Your local database** | Upgraded to phase C and checked in Chrome on 23 December 2026. |
+| **Your local machine** | Database upgraded to phase D, simulator keys created and every Chrome check passed on 23 December 2026. |
 | **Also available** | Phase C: upgrade to Tier 2 with a camera step that never leaves your device, or a sample selfie, and to Tier 3 with a sample address and bill and a simulated review. Notices and verification history. |
 | **Also available** | Phase D: pay a simulated electricity bill. The Go simulator runs as a real local service. Pending bills hold your money and count against your daily limit, then settle exactly once or release exactly once, even across a provider crash. |
 | **Building next** | Phase E. Savings goals, then loan application, disbursement and repayment. |
