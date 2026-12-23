@@ -27,7 +27,8 @@ P1.3 connects [shared login limits](docs/05-Database.md#p13-customer-login-limit
 | Standalone teaching wallet | M1 verified locally with JDK 21 | [Open lab](http://127.0.0.1:8068) |
 | Command (staff) | Phase F, filters added in phase G. Private owner dashboard at `/command.html` with its own login, authenticator codes, permissions, Tier 3 review and audit. On the local machine the owner is enrolled with review access. | [Open Command](#open-command) |
 | Payment simulator | Phase D. Go serves signed requests over pinned TLS on 127.0.0.1:8090 with a durable journal. Java settles or releases registered bill holds exactly once and recovers after a lost reply or provider crash. | [Local service](contracts/provider-v1.md#local-service--phase-d) |
-| Financial intelligence, Next.js and hosting | Planned | [Roadmap](docs/10-Roadmap.md) |
+| New customer pages (M5) | Slice 1 verified locally on 24 December 2026. The ZubeKobo brand in Next.js: homepage with the payday story, create account, sign in and a dashboard built from your real wallet data. Java serves them from the same address as the API. Other screens open the current pages. | [Open the preview](http://127.0.0.1:8080/preview) |
+| Financial intelligence and hosting | Planned | [Roadmap](docs/10-Roadmap.md) |
 
 Start the selected application before opening its link. The current wallet supports internal transfers from Ada to Emeka, simulated receipts, transaction history and reset. The separate Go simulator supports in-memory tests and [single-writer restart recovery](contracts/provider-v1.md#local-restart-contract) for immediate and delayed outcomes. It has no connection to the wallet. No cloud account, live provider or AI key is required.
 
@@ -94,6 +95,18 @@ Start the simulator in a second terminal from the repository root with `.\script
 
 After Tier 1 the same card offers **Tier 2 · Plus** (₦100,000 per payment, ₦200,000 per day). Choose a sample selfie, or **Use my camera**: the picture stays in the page, the camera turns off after capture and only the step name is sent. Sample B shows a rejection. Then **Tier 3 · Enhanced** (₦500,000 and ₦1,000,000): choose a fictional address and a watermarked sample bill. With Command off, a labelled simulated reviewer decides after about 20 seconds. With Command on, a staff member with review access decides in [Command](#open-command). A five-month-old bill or a bill for another address is rejected, and you keep your current tier. Decisions appear as notices, and **Verification history** lists every step. Phase C adds verify V2, so run the setup script again with the core stopped. Phase B adds new database schemas, so run `.\scripts\Enable-CustomerAccounts.ps1` again with the core stopped. It backs up first and skips what already exists.
 
+## Open the new pages (M5 preview)
+
+The redesigned pages live at http://127.0.0.1:8080/preview, alongside the current ones. Build them once, and again after any change in web/:
+
+```powershell
+Set-Location .\web
+npm ci          # first time only: installs the pinned packages into web/node_modules
+npm run check   # builds web/out and checks it
+```
+
+Then start (or restart) the core as usual. The local profile serves web/out at `/preview`. You get the homepage with the "One payday in Abuja" story, **Create account**, **Sign in** and a dashboard with your balance, allowance, savings, loan and recent activity. Send money, bills, savings, loans and the statement still open in the current wallet, at the right section, while you stay signed in. They move to the new design one at a time. See [web/README.md](web/README.md) and the [installation guide](guides/INSTALLATION.md#m5-customer-pages).
+
 ## Open Command
 
 Command is the private staff side. Nobody can sign up for it. With the core stopped, run `.\scripts\Enable-CustomerAccounts.ps1 -Staff Bootstrap` once. It backs up, provisions, creates the owner and writes a single-use link, valid 24 hours, to `infra/.secrets/command-enrollment.url`. That file is ignored by git. Never paste the link anywhere. Start the core with `--zubekobo.customers.enabled=true --zubekobo.command.enabled=true`, then open the link yourself.
@@ -136,6 +149,8 @@ Java owns all financial writes. Amounts use whole kobo. One request key identifi
 | [examples/java-lab](examples/java-lab) | Standalone teaching application |
 | [infra](infra) | Local Compose configuration and database roles |
 | [contracts](contracts) | Public API schemas, including the six customer operations, and the internal provider contract |
+| [web](web) | M5 Next.js customer pages, built to static files that Java serves at /preview |
+| [ZubeKobo-Brand](ZubeKobo-Brand) | Approved brand guide, tokens, SVG assets, concept image and HTML reference |
 | [scripts](scripts) | Build, browser verification, database setup and secret checks |
 
 ## Verification
@@ -146,12 +161,14 @@ Run each command from the directory shown. The [installation guide](guides/INSTA
 |---|---|---|
 | Root | `java scripts/Guard.java` | Limited local pattern check |
 | Root | `.\scripts\Scan-Secrets.ps1` | Scan staged changes and history with Gitleaks. Use `-Download` on first setup |
-| services/core | `.\mvnw.cmd verify` | Docker-free readiness, route-denial, provider signing and [reply handling](contracts/provider-v1.md#java-reply-handling) tests |
+| services/core | `.\mvnw.cmd verify` | Docker-free readiness, route-denial, preview file serving, provider signing and [reply handling](contracts/provider-v1.md#java-reply-handling) tests |
 | Repository root | `.\scripts\Test-Go.ps1 -Java` | Compile the Java signer and verify its requests in Go with a temporary key. Requires JDK 21 and Go |
 | services/core | `.\mvnw.cmd -Ppostgres verify` | Disposable PostgreSQL tests for migrations, posting, rollback, concurrent reservations and lost-reply recovery across restart |
 | Root | `node scripts/core-browser-check.cjs` | [Chrome wallet checks](guides/POSTGRES.md) with the local core running |
 | Root | `node scripts/account-browser-check.cjs` | Chrome account journey at 1440, 768 and 360 px with customers enabled. Creates one fictional account per run |
 | Root | `node scripts/command-browser-check.cjs` | Phase F with customers and Command enabled and a fresh owner granted VERIFY_REVIEW: enrollment from the link in `ENROLL_FILE`, single-use link, password then code, masked overview, staff Tier 3 approval, audit and sign-out. Acts as the authenticator. Use a throwaway database, because the owner can enroll only once |
+| Root | `node scripts/web-browser-check.cjs` | M5: the new pages at 360, 768 and 1440 px, story maths, keyboard order, menu, fonts and ₦ glyph, CSP, links, sign-up, dashboard figures against the API, hand-off to the current wallet, loading, offline, sign-out and ended session. Creates one account. Screenshots in build/screens/m5 |
+| web | `npm run check` | M5: API types from OpenAPI, type check, static build and a check for inline scripts, styles and other-origin URLs |
 | Root | `node scripts/statement-browser-check.cjs` | Phase G: save a recipient, send from the list, the unified statement with filters and search, print layout and CSV download, the recipient's inbox and marking read. Creates two accounts |
 | Root | `node scripts/savings-loans-browser-check.cjs` | Phase E through the real pages: Tier 2 via samples, a savings goal at 20%, a withdrawal, close refused, a ₦30,000 three-month loan, overpayment refused and repayment to zero |
 | Root | `node scripts/bill-browser-check.cjs` | Phase D end to end with the real Go simulator, which the script starts and crashes itself. Needs `ZK_PAY_BIN`, `ZK_PAY_SECRETS` and `ZK_PAY_STATE` and the core with bills enabled |

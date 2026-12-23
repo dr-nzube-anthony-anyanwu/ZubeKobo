@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZubeKobo local banking simulation
-  version: 1.9.0
+  version: 1.9.1
   description: All operations use no-store and return X-Trace-Id. Only history, the customer statements and the Command overview, activity and audit reads accept query parameters. Only transfer submission, customer registration and customer login accept a body. Customer operations need zubekobo.customers.enabled and a provisioned database. Command operations need zubekobo.command.enabled.
 servers:
   - url: http://127.0.0.1:8080/api/v1
@@ -1006,7 +1006,7 @@ paths:
       security:
         - customerSession: []
       responses:
-        '200': {description: Inbox with unread, items and reminders}
+        '200': {description: Inbox with unread, items and reminders, content: {application/json: {schema: {$ref: '#/components/schemas/Inbox'}}}}
         '401': {$ref: '#/components/responses/Error'}
   /customer/inbox/{id}/read:
     post:
@@ -1461,6 +1461,24 @@ components:
         closedAt: {type: [string, 'null'], format: date-time}
         nextDue: {type: [object, 'null'], properties: {dueDate: {type: string, format: date}, amountKobo: {type: integer, format: int64}, state: {type: string}}}
         installments: {type: array, items: {type: object, required: [number, dueDate, amountKobo, paidKobo, state], properties: {number: {type: integer}, dueDate: {type: string, format: date}, amountKobo: {type: integer, format: int64}, paidKobo: {type: integer, format: int64}, state: {type: string, enum: [PAID, OVERDUE, DUE, UPCOMING]}}}}
+    Inbox:
+      type: object
+      required: [unread, items, reminders]
+      properties:
+        unread: {type: integer, minimum: 0}
+        items: {type: array, items: {$ref: '#/components/schemas/Message'}}
+        reminders: {type: array, items: {$ref: '#/components/schemas/Message'}}
+    Message:
+      type: object
+      required: [id, source, kind, amountKobo, detail, at, read]
+      properties:
+        id: {type: [string, 'null'], format: uuid, description: Null for reminders}
+        source: {type: string, enum: [PAYMENTS, VERIFY, REMINDER]}
+        kind: {type: string, description: 'TRANSFER_RECEIVED, BILL_PAID or BILL_FAILED from payments, the Verify outcome, or LOAN_DUE and LOAN_OVERDUE for reminders'}
+        amountKobo: {type: [integer, 'null'], format: int64}
+        detail: {type: [string, 'null']}
+        at: {type: string, format: date-time}
+        read: {type: boolean}
     CustomerPreAuth:
       type: object
       required: [csrfToken, expiresInSeconds]

@@ -80,8 +80,26 @@
     $('reference').textContent = me.wallet.reference;
     paintBalance();
     show('dashboard');
-    refreshMoney();
+    refreshMoney().then(jumpToSection);
   }
+
+  // M5: the new dashboard (/preview/dashboard) links to sections of this page, such as /#send.
+  // Only these names are recognised. The first jump waits for the panels to load, once per page.
+  const sections = {send: 'sendTitle', bills: 'billTitle', savings: 'savingsTitle', loans: 'loansTitle',
+    statement: 'activityTitle', limits: 'limitsTitle', setup: 'setupTitle'};
+  let jumped = false;
+  function jumpToSection(force) {
+    if ((jumped && force !== true) || $('dashboard').hidden) return;
+    jumped = true;
+    const name = location.hash.slice(1);
+    if (name === 'inbox') { if ($('inbox').hidden) $('inboxButton').click(); return; }
+    const heading = Object.hasOwn(sections, name) ? $(sections[name]) : null;
+    if (!heading || heading.closest('[hidden]')) return;
+    heading.tabIndex = -1;
+    heading.scrollIntoView({block: 'start'});
+    heading.focus({preventScroll: true});
+  }
+  window.addEventListener('hashchange', () => jumpToSection(true));
 
   // ---- Verify, limits, send money and activity (phase B) ------------------------------------
 

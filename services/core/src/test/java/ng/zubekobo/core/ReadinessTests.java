@@ -47,6 +47,13 @@ class ReadinessTests {
     }
 
     @Test
+    void newCustomerPagesAreOffByDefault() throws Exception {
+        assertThat(context.getBeanNamesForType(WebPreview.class)).isEmpty();
+        assertThat(request("GET", "/preview").statusCode()).isNotEqualTo(200);
+        assertThat(request("GET", "/preview/login").statusCode()).isNotEqualTo(200);
+    }
+
+    @Test
     void refusesTrafficWithoutExposingInternals() throws Exception {
         try {
             AvailabilityChangeEvent.publish(context, ReadinessState.REFUSING_TRAFFIC);

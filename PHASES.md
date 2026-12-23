@@ -1,18 +1,19 @@
 # ZubeKobo build sequence
 
-**23 December 2026 · Simulation only · Phases A–G complete and on your machine · Next: the later milestones, starting with Next.js**
+**24 December 2026 · Simulation only · Phases A–G complete and on your machine · M5 Next.js slice 1 verified locally · Next: M5 slice 2, send money**
 
 | Where we are | What that means for you |
 |---|---|
 | **Available today** | [Create an account](README.md#create-an-account), finish setup to Tier 1 with a sample identity, send money to another account by wallet reference within ₦25,000 per payment and ₦50,000 per Lagos day, and see receipts and activity. **Try demo** still opens the Ada and Emeka walkthrough. |
-| **Verified** | 120 PostgreSQL tests and 11 default tests, including two-device races for the last allowance and for funds, the Lagos midnight boundary, forged-posting refusal and the phase F staff security tests. Chrome at 1440, 768, 390 and 360 px on throwaway databases, including an upgrade from phase E. |
+| **Verified** | 127 PostgreSQL-profile tests and 14 default tests (24 Dec 2026), including two-device races for the last allowance and for funds, the Lagos midnight boundary, forged-posting refusal and the phase F staff security tests. Chrome at 1440, 768, 390 and 360 px on throwaway databases, including an upgrade from phase E. |
 | **Your local machine** | Database upgraded to phase G on 23 December 2026 and every Chrome check passed. Your Command owner is enrolled with review access. |
 | **Also available** | Phase C: upgrade to Tier 2 with a camera step that never leaves your device, or a sample selfie, and to Tier 3 with a sample address and bill and a simulated review. Notices and verification history. |
 | **Also available** | Phase D: pay a simulated electricity bill. The Go simulator runs as a real local service. Pending bills hold your money and count against your daily limit, then settle exactly once or release exactly once, even across a provider crash. |
 | **Also available** | Phase E: savings goals with progress, deposits, withdrawals and close-when-empty, and simulated fee-free loans for Tier 2 and above with a Lagos-dated schedule, one disbursement and oldest-first repayments. |
 | **Also available** | Phase F: private [Command](README.md#open-command) for staff. One-time owner setup, password plus authenticator code, read-only overview in Lagos time, masked activity, Tier 3 review by a person with a fresh code, and an append-only staff audit. |
 | **Also available** | Phase G: one statement for transfers, bills, savings and loans, with filters, search, print and CSV download for any period; saved recipients; and an inbox for money received, bill results, verification decisions and loan reminders. Command activity can be filtered by type. |
-| **Building next** | The later milestones: Next.js (M5), AI insights (M4), passkeys with release checks (M6) and the mobile app (M8). |
+| **New look, slice 1** | M5: the ZubeKobo brand in Next.js at [/preview](README.md#open-the-new-pages-m5-preview). Homepage with the payday story, create account, sign in and a dashboard built from your real wallet data. 127 PostgreSQL-profile tests and 14 default tests pass; the new Chrome check passed at 360, 768 and 1440 px. |
+| **Building next** | M5 slice 2: send money with review and receipt in the new design, then Verify, bills, savings and loans, statement and inbox. Later: AI insights (M4), passkeys with release checks (M6) and the mobile app (M8). |
 
 **How to follow the plan.** Work now moves in [delivery phases](#delivery-phases). Each phase ends with something you can open and use. P stages describe what customers can do, Command stages describe private staff tools and M milestones cover the supporting technology. A phase groups several of them.
 
@@ -27,7 +28,8 @@
 | E · Savings and loans | **Complete** 23 Dec 2026 | Savings goals, then loan application, disbursement and repayment. P3 and P5. |
 | F · Staff and Command | **Complete** 23 Dec 2026 | Separate staff login with MFA and the private owner dashboard, including verification reviews and tier analytics. P1.4 and Command 1–5. Authenticator codes stand in for passkeys until a later security milestone. |
 | G · Everyday banking | **Complete** 23 Dec 2026 | Unified statement with filters and search, period statements to print or download, saved recipients and a notifications inbox. Rest of P2 and most of P6. |
-| Later | Planned | AI insights (M4), Next.js (M5), release checks (M6), optional depth (M7) and the [mobile app](docs/Mobile.md) (M8). |
+| M5 · New customer pages | **Slice 1 complete** 24 Dec 2026 | Brand, homepage, sign-up, sign-in and dashboard in Next.js at /preview. Each remaining screen moves in its own slice. |
+| Later | Planned | AI insights (M4), release checks (M6), optional depth (M7) and the [mobile app](docs/Mobile.md) (M8). |
 
 [Delivery phases](#delivery-phases) · [Customer stages](#customer-stages) · [Command stages](#command-stages) · [Engineering milestones](#engineering-milestones) · [Test evidence](#test-evidence) · [Latest handoff](docs/implementation.md#resume-here)
 
@@ -68,7 +70,7 @@ Read [the current handoff and implementation history](docs/implementation.md) be
 | M2 • Spring Boot and SQL | M2B.6 local exit checks passed | Run PostgreSQL locally, add Flyway, sessions, transfers, read-only history and reconciliation. Pass T01–T04 and internal T09 on PostgreSQL |
 | M3 • Go | Complete locally for registered bills (phase D): real TLS service, settlement and release exactly once, worker recovery across provider crash | Add settlement, release, Java transport and outbox delivery. Complete T05 and restart checks |
 | M4 • Python and AI | Planned | Introduce FastAPI, synthetic scoring, review decisions, offline templates and gated OpenRouter. T06–T07 must pass without model credits |
-| M5 • Next.js | Planned | Build customer views and isolated Lab scenarios against verified APIs. Keep private Command separately gated. Pass T08 and T11 |
+| M5 • Next.js | **Slice 1 complete** 24 Dec 2026: brand tokens, components, homepage, sign-up, sign-in and dashboard at `/preview`, served by Java. Next slice: send money with review and receipt | Build customer views and isolated Lab scenarios against verified APIs. Keep private Command separately gated. Pass T08 and T11 |
 | M6 • Release | Planned | Verify all tests, resource limits, security and rollback. Only then consider Vercel, Render and Neon. Measure T10 and T12. No automatic deployment |
 | M7 • Optional depth | Planned | Add Kafka for a second consumer, tracing and local Kind independently. Demonstrate one recovery test per addition |
 | M8 • Mobile | Planned | Expo, React Native and TypeScript app with native authentication, device management, biometric unlock and push. See [the mobile plan](docs/Mobile.md). T24 |

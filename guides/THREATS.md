@@ -112,3 +112,14 @@ Commit the first submission intent before calling the provider. A crash immediat
 | Spreadsheet formula injection from names in CSV | Cells starting with = + - @ or a control character are prefixed with a quote; every cell is quoted | statement-browser-check |
 | Forged notifications or recipients | Customers have no table privileges; only owner-defined triggers and functions write | StatementInboxHttpTests |
 | Saved recipient used to skip review | Choosing a saved recipient only fills the reference; review and confirmation are unchanged | statement-browser-check |
+
+## M5 slice 1 · Next.js customer pages at /preview (T08, T11)
+
+| Threat | Control | Evidence |
+|---|---|---|
+| A new front end weakens browser protections | Static export served by Java from the same origin: the existing HttpOnly SameSite=Strict cookie, exact Origin check, session-bound CSRF proof and CSP apply unchanged. No proxy, no Node server, no new API route | WebPreviewTests, web-browser-check |
+| Inline or third-party script runs in the page | CSP `script-src 'self'; style-src 'self'`; the build moves Turbopack's inline bootstrap into a same-origin file and `check-export.mjs` fails on any inline script, `<style>`, style attribute or other-origin URL. Fonts ship with the site | check-export, web-browser-check (no CSP reports, no other-origin requests) |
+| Reading files outside the export through /preview | GET and HEAD only, file-name allowlist, normalised path must stay inside the folder (symbolic links resolved), every other method 403 | WebPreviewTests (encoded and plain traversal, POST/PUT/DELETE/PATCH) |
+| The client decides money or shows invented figures | The pages only display Java replies; the dashboard figures are checked against the API in Chrome. Homepage numbers are a labelled example kept in `sample.ts`, never mixed with session data | web-browser-check |
+| Staff routes exposed to customers | Command is not linked from the new pages and keeps its own chains | Homepage link audit in web-browser-check |
+| Supply chain of npm packages | Exact versions and a committed lockfile, `npm ci`, `npm audit` reported 0 vulnerabilities at install, build-time only (nothing from npm runs on the server) | web/package-lock.json |

@@ -1,0 +1,71 @@
+<!doctype html><html lang="en-NG"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZubeKobo — Every kobo accounted for.</title>
+<style>
+:root{
+ --emerald:#063F36; --lime:#C1F446; --leaf:#9BD91F; --ivory:#FAF8F2;
+ --ink:#082F29; --paper:#FFF; --muted:#49655D; --line:#D4E1D9;
+ --warning:#854300; --error:#A52B33; --focus:#2069BE;
+ --heading:"Plus Jakarta Sans",Arial,sans-serif;
+ --body:Inter,"Segoe UI",Arial,sans-serif;
+ --mono:"JetBrains Mono",monospace;
+ --panel:24px; --control:14px;
+}
+
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--ivory);font:17px/1.5 var(--body)}
+header,main,footer{max-width:1190px;margin:auto;padding:0 5%}
+header,nav,.logo,.line,footer{display:flex;align-items:center;justify-content:space-between;gap:18px}
+header{height:94px}.logo{font:800 26px var(--heading);letter-spacing:-1px;gap:5px}.logo svg{width:42px}
+a{color:inherit;text-decoration:none;font-weight:600}nav{font-size:15px;gap:28px}nav a:hover{text-decoration:underline}
+.cta,button{display:inline-block;cursor:pointer;border:0;background:var(--emerald);color:white;padding:14px 23px;border-radius:100px;font:600 16px var(--body)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
+.hero,.story{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:5%;padding:52px 0 78px}
+h1,h2,h3{margin:0;line-height:1.04;font-family:var(--heading);letter-spacing:-.055em}h1{font-size:clamp(54px,6vw,79px)}h1 span{color:#689510}
+p{color:var(--muted);max-width:45ch}.hero p{font-size:20px;line-height:1.55;margin:24px 0 30px}
+small{font-size:14px}.note{display:block;color:var(--muted);margin-top:13px}
+.stage{background:var(--emerald);padding:42px 14px;border-radius:44px 44px 44px 8px;position:relative;isolation:isolate;overflow:hidden}
+.stage>svg{position:absolute;bottom:-3%;left:-22%;width:150%;opacity:.35;z-index:-1}
+.wallet{max-width:343px;margin:auto;border-radius:30px;padding:24px;background:var(--paper);box-shadow:0 15px 44px #001e1b50}
+.wallet .line{font-weight:700}.balance{padding:19px 15px 45px;margin:16px 0;background:linear-gradient(120deg,#146452,#042e27);border-radius:17px;color:white;position:relative;overflow:hidden}
+.balance svg{width:100%;position:absolute;top:55%;left:0;opacity:.5}.balance strong{position:relative;display:block;font-size:clamp(23px,3vw,33px);letter-spacing:-.05em}
+.wallet p{margin:0;font-size:14px}.wallet strong,.sum{font-variant-numeric:tabular-nums}
+.bar{background:#e6ede3;height:8px;border-radius:10px;margin:11px 0 17px;overflow:hidden}.bar div{background:#78ac11;width:20%;height:100%}
+.row{font-size:14px;display:flex;justify-content:space-between;padding:13px 0;border-top:1px solid var(--line)}
+h2{font-size:clamp(35px,4.1vw,56px)}.story{border-top:1px solid var(--line);padding-top:66px}.label{font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.13em;display:block;margin-bottom:18px}
+.breakdown{background:#e4efdf;padding:32px;border-radius:var(--panel)}.sum{font-size:38px;letter-spacing:-1px;font-weight:700}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.steps button{background:white;color:var(--ink);padding:11px 16px;font-size:14px}.steps [aria-pressed=true]{background:var(--emerald);color:white}
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding:26px 0 70px}
+article{padding:26px 22px;background:white;border-radius:20px}article h3{font-size:25px}article p{font-size:16px;margin-bottom:0}
+#about{background:var(--emerald);border-radius:28px;padding:42px;color:white}#about p{color:#d7e7df;max-width:65ch}#about a{color:var(--lime)}
+footer{font-size:14px;padding-block:30px;flex-wrap:wrap}
+@media(max-width:800px){.hero,.story,.features{grid-template-columns:1fr;gap:26px;padding:32px 0}.hero p{font-size:18px}nav a:not(.cta){display:none}header{height:74px}.logo{font-size:21px}.logo svg{width:35px}nav .cta{font-size:14px;padding:12px}h1{font-size:clamp(42px,10.6vw,67px)}.wallet{padding:17px}.stage{padding:23px 12px}#about,.breakdown{padding:24px}.row{gap:5px;flex-wrap:wrap}}
+</style></head>
+<body id="top"><header><a class="logo" href="#top"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 64" aria-hidden="true"><path fill="#063F36" d="M15 1H69L30 47H49L60 62H0L39 16H4Z"/><path fill="#9BD91F" d="M78 1H98L71 33L93 62H71L50 33Z"/></svg> ZubeKobo</a><nav><a href="#story">Our story</a><a href="#features">Features</a><a class="cta" href="#story">Explore wallet</a></nav></header>
+<main><section class="hero"><div><h1>Every kobo<br>accounted for<span>.</span></h1>
+<p>Pay for electricity, put money towards a new laptop and see what’s left for the rest of the month.</p>
+<a class="cta" href="#story">Follow the money &nbsp; ↓</a><small class="note">Explore with sample funds. No real money moves.</small></div>
+<div class="stage"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 122" aria-hidden="true"><g fill="none" stroke-width="2"><path stroke="#C1F446" d="M0 68L60 26L120 68L180 26L240 68"/><path stroke="#479672" d="M0 76L60 34L120 76L180 34L240 76"/><path stroke="#479672" d="M0 84L60 42L120 84L180 42L240 84"/><path stroke="#479672" d="M0 92L60 50L120 92L180 50L240 92"/><path stroke="#479672" d="M0 100L60 58L120 100L180 58L240 100"/><path stroke="#479672" d="M0 108L60 66L120 108L180 66L240 108"/><path stroke="#479672" d="M0 116L60 74L120 116L180 74L240 116"/><path stroke="#479672" d="M0 124L60 82L120 124L180 82L240 124"/></g></svg><div class="wallet"><div class="line">Hi, Tony <small>NGN wallet</small></div>
+<div class="balance"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 122" aria-hidden="true"><g fill="none" stroke-width="2"><path stroke="#C1F446" d="M0 68L60 26L120 68L180 26L240 68"/><path stroke="#479672" d="M0 76L60 34L120 76L180 34L240 76"/><path stroke="#479672" d="M0 84L60 42L120 84L180 42L240 84"/><path stroke="#479672" d="M0 92L60 50L120 92L180 50L240 92"/><path stroke="#479672" d="M0 100L60 58L120 100L180 58L240 100"/><path stroke="#479672" d="M0 108L60 66L120 108L180 66L240 108"/><path stroke="#479672" d="M0 116L60 74L120 116L180 74L240 116"/><path stroke="#479672" d="M0 124L60 82L120 124L180 82L240 124"/></g></svg><small>Available balance</small><strong>₦75,000.00</strong></div>
+<div class="line">New laptop <small>20%</small></div><p>₦20,000 of ₦100,000 saved</p><div class="bar"><div></div></div>
+<div class="row">Electricity <strong>−₦5,000</strong></div><div class="row">Moved to savings <strong>−₦20,000</strong></div><div class="row">Opening balance <strong>+₦100,000</strong></div>
+</div></div></section>
+<section id="story" class="story"><div><small class="label">One payday in Abuja</small><h2>₦25,000 left your wallet. How much did you spend?</h2><p>It’s Friday. The meter is running low, and you’ve promised yourself you’ll start saving for a laptop. By evening, your balance has gone from ₦100,000 to ₦75,000.</p><p><strong>Only ₦5,000 went on electricity.</strong> The other ₦20,000 is still yours. You’re already 20% of the way to your goal.</p></div>
+<div class="breakdown"><div aria-live="polite"><small id="title">Available to spend</small><div id="sum" class="sum">₦75,000</div><p id="detail">This is what you can use today without touching your laptop savings.</p></div>
+<div class="steps"><button aria-pressed="true">Available</button><button aria-pressed="false">Saved</button><button aria-pressed="false">Spent</button></div></div></section>
+<section id="features"><h2>From payday to the next plan.</h2><div class="features">
+<article><h3>Send with confidence</h3><p>Check the recipient and amount before you confirm. Open the receipt again whenever you need it.</p></article>
+<article><h3>Keep the lights on</h3><p>Follow an electricity payment from confirmation to its final status. If it’s pending, check it here before paying again.</p></article>
+<article><h3>Give savings a name</h3><p>Choose a goal, set a target and watch each contribution bring it closer.</p></article>
+<article><h3>See what’s due</h3><p>Explore a sample loan schedule. See what you’ve repaid, what you owe and when the next payment falls.</p></article>
+<article><h3>Know your limits</h3><p>See how much you can send today and explore the next verification level with sample details.</p></article>
+<article><h3>Find the full story</h3><p>Choose a date range, check each movement and print or download your statement.</p></article>
+</div></section>
+<section id="about"><h2>Why ZubeKobo?</h2><p>Zube comes from our founder’s name, Nzubechukwu. Kobo is the smallest unit of the naira. Together they describe a simple promise. You should be able to follow your money down to the last kobo.</p><a href="#top">Back to your wallet preview ↑</a></section></main>
+<footer><strong>ZubeVision Technologies Ltd</strong><span>Banking simulation · Fictional funds only</span></footer>
+<script>
+const views=[['Available to spend','₦75,000','This is what you can use today without touching your laptop savings.'],['Saved for your laptop','₦20,000','You’re 20% of the way there. Another ₦80,000 reaches your target.'],['Spent on electricity','₦5,000','Your wallet and savings still add up to ₦95,000.']];
+const buttons=document.querySelectorAll('.steps button');
+buttons.forEach((button,i)=>button.onclick=()=>{
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+ ['title','sum','detail'].forEach((id,j)=>document.getElementById(id).textContent=views[i][j]);
+});
+</script></body></html>

@@ -105,6 +105,10 @@ When both password slots are busy, the planned login and signup handlers return 
 | GET /payments/{id}, /activity, /statements/{id}, /receipts/{id} | Require participation or ownership, including file retrieval. Only the relevant debit or credit appears. No full customer journal. Bound cursors to actor, wallet and filter. |
 | Later /goals, /bills, /loans, /notifications, /insights | Owner-scoped resources with narrowly defined actions. Require fresh authorization and idempotency for money movement. No model-initiated action. |
 
+## M5 • customer pages and generated types
+
+OpenAPI 1.9.1 adds no route. It documents the existing inbox reply as `Inbox` and `Message` schemas, exactly as CustomerRecords returns them (reminders have a null id and source REMINDER). The Next.js pages in [web](../web/README.md) generate their TypeScript types from this file with `npm run types`, so a contract change shows up as a type error in the build. The pages are files served by Java at `/preview`, which is not an API: GET and HEAD only, no cookies set, the same Content-Security-Policy as the customer pages.
+
 ## Private Command API
 
 Use a separate staff origin and session for `/command` and `/api/v1/command`. Check the page and API independently. Only designated authentication endpoints may issue a restricted sign-in or enrollment challenge. POST /login and POST /mfa/verify establish access in two stages. POST /logout revokes it. No public owner creation. Apply the [permission matrix](04-Security.md#command-permissions) at route, object and field level. Anonymous calls return 401, recognized customer, demo and insufficiently privileged principals return 403, revoked credentials lose access immediately.

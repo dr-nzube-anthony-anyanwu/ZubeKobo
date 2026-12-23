@@ -1,0 +1,9 @@
+:root{
+ --emerald:#063F36; --lime:#C1F446; --leaf:#9BD91F; --ivory:#FAF8F2;
+ --ink:#082F29; --paper:#FFF; --muted:#49655D; --line:#D4E1D9;
+ --warning:#854300; --error:#A52B33; --focus:#2069BE;
+ --heading:"Plus Jakarta Sans",Arial,sans-serif;
+ --body:Inter,"Segoe UI",Arial,sans-serif;
+ --mono:"JetBrains Mono",monospace;
+ --panel:24px; --control:14px;
+}

@@ -1,0 +1,140 @@
+@import "tailwindcss";
+
+/* Dark mode is prepared, not switched on: set data-theme="dark" on <html> to use it.
+   Every component reads semantic tokens below, so no component needs a second colour list. */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+/* ---- Brand tokens (ZubeKobo-Brand/tokens.css) ----------------------------------------------- */
+:root {
+  --zk-emerald: #063f36;
+  --zk-lime: #c1f446;
+  --zk-leaf: #9bd91f;
+  --zk-ivory: #faf8f2;
+  --zk-ink: #082f29;
+  --zk-paper: #ffffff;
+  --zk-muted: #49655d;
+  --zk-line: #d4e1d9;
+  --zk-warning: #854300;
+  --zk-error: #a52b33;
+  --zk-focus: #2069be;
+
+  /* Semantic tokens: light */
+  --surface: var(--zk-ivory);
+  --card: var(--zk-paper);
+  --ink: var(--zk-ink);
+  --muted: var(--zk-muted);
+  --line: var(--zk-line);
+  --brand: var(--zk-emerald);
+  --on-brand: #ffffff;
+  --accent: var(--zk-lime);
+  --on-accent: var(--zk-ink);
+  --soft: #e4efdf;
+  --positive: #1d6b3c;
+  --warning: var(--zk-warning);
+  --error: var(--zk-error);
+  --focus: var(--zk-focus);
+  --wallet-from: #146452;
+  --wallet-to: #042e27;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --surface: #041f1b;
+  --card: #0a2e28;
+  --ink: #faf8f2;
+  --muted: #a9c2b8;
+  --line: #1d4a41;
+  --brand: #c1f446;
+  --on-brand: #082f29;
+  --accent: #c1f446;
+  --on-accent: #082f29;
+  --soft: #0f3a33;
+  --positive: #9bd91f;
+  --warning: #f0b46b;
+  --error: #ff9aa0;
+  --focus: #7fb3ff;
+  --wallet-from: #0f5546;
+  --wallet-to: #021a16;
+  color-scheme: dark;
+}
+
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-soft: var(--soft);
+  --color-positive: var(--positive);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-focus: var(--focus);
+  --color-emerald: var(--zk-emerald);
+  --color-ivory: var(--zk-ivory);
+  --color-lime: var(--zk-lime);
+  --color-leaf: var(--zk-leaf);
+  --color-mist: #d7e7df;
+
+  --font-heading: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", Arial, sans-serif;
+  --font-body: "Inter Variable", Inter, "Segoe UI", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+
+  --radius-control: 14px;
+  --radius-panel: 24px;
+
+  --animate-rise: rise 480ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes shimmer {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+  }
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--surface);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 17px;
+    line-height: 1.5;
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3 { font-family: var(--font-heading); font-weight: 750; letter-spacing: -0.04em; line-height: 1.06; }
+  h3 { font-weight: 700; letter-spacing: -0.03em; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
+  ::selection { background: var(--zk-lime); color: var(--zk-ink); }
+  [hidden] { display: none !important; }
+}
+
+/* Amounts line up in columns and never wrap mid-figure. */
+.amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* The savings bar uses a native <progress>, so its width never needs an inline style (CSP). */
+progress.goal {
+  appearance: none; width: 100%; height: 8px; border: 0; border-radius: 99px; overflow: hidden;
+  background: var(--soft); color: #78ac11;
+}
+progress.goal::-webkit-progress-bar { background: var(--soft); border-radius: 99px; }
+progress.goal::-webkit-progress-value { background: #78ac11; border-radius: 99px; }
+progress.goal::-moz-progress-bar { background: #78ac11; border-radius: 99px; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

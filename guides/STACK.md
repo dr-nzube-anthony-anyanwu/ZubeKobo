@@ -48,6 +48,10 @@ The Go module under services/pay uses only the standard library. From the root r
 
 Keep the existing 8068 teaching lab and 8080 demo as fixtures. Spring Security will resolve customer and staff principals independently. PostgreSQL will hold durable wallet ownership outside the demo purge graph. Go remains a payment simulator with no user or admin authority. See the [impact map](../docs/P1-Ownership.md#repository-impact-map). No identity tooling or additional service is required for this design review.
 
+## M5 • Next.js pages served by Java
+
+The new customer pages live in [web](../web/README.md). Node.js is only a build tool: `npm run check` in web/ writes plain HTML, CSS, JavaScript and font files to web/out. The core serves that folder at http://127.0.0.1:8080/preview when `zubekobo.web.root` is set, as the local profile does ([WebPreview.java](../services/core/src/main/java/ng/zubekobo/core/WebPreview.java)). The pages and the API share one origin, so the HttpOnly session cookie, exact Origin check, CSRF proof and Content-Security-Policy work unchanged. No proxy or Node server runs. The handler serves GET and HEAD only, allowlists file names, stays inside the folder and answers 404 with the export's own page. The current pages at `/` keep working until each screen moves.
+
 ## Runtime locations
 
 | Location in the target project | Runtime | Dependency management |
@@ -55,7 +59,7 @@ Keep the existing 8068 teaching lab and 8080 demo as fixtures. Spring Security w
 | services/core | JDK 21 and Spring Boot | pom.xml and Maven Wrapper |
 | services/pay | Go | go.mod and go.sum for dependencies |
 | services/intelligence | Python and FastAPI | .venv plus pyproject.toml and a lock file |
-| web | Node.js and Next.js | package.json and package lock |
+| web | Node.js and Next.js at build time only. Java serves the export | package.json and package-lock.json |
 | infra | Docker Compose for PostgreSQL | compose.yaml and a named volume |
 
 A .venv holds a private Python interpreter environment and installed Python libraries. A .env holds configuration values. The similar names refer to different things. Never store application code inside .venv and never commit real credentials. This build uses neither. The included .env.example contains placeholders only.

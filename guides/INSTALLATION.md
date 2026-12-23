@@ -1,6 +1,6 @@
 # ZubeKobo installation guide
 
-**Windows x64 · VS Code · PowerShell · Last checked 18 December 2026**
+**Windows x64 · VS Code · PowerShell · Last checked 24 December 2026**
 
 Start here whenever a project task needs a tool, extension, account or configuration change. Sections are ordered by need. The [README](../README.md) covers running the wallets and the [implementation history](../docs/implementation.md) records past setup problems and fixes.
 
@@ -135,6 +135,27 @@ From PowerShell or the VS Code terminal in services/core, run `.\mvnw.cmd -Ppost
 
 Command (phase F) needs no new dependency. Staff sign-in uses an authenticator app on your phone, such as any app that supports time-based six-digit codes with manual key entry. Nothing is installed on the computer. Never place enrollment links, keys or recovery codes in code, documentation or chat.
 
+## M5 customer pages
+
+**Why.** The new customer pages (homepage, sign-up, sign-in and dashboard, more screens later) are built with Next.js, React, TypeScript and Tailwind CSS. The build produces plain files that Java serves at http://127.0.0.1:8080/preview. Nothing runs in Node while you use ZubeKobo, and the pages call the same Java API as today.
+
+**Check what you have first.** In a new PowerShell terminal run `node --version` and `npm --version`. You need Node 20.9 or newer. On the checked machine Node 24.18.0 and npm 11.5.2 were already installed, so nothing new was needed. If Node is missing, install the LTS version from [nodejs.org](https://nodejs.org/) with the Windows installer and default options, then open a new terminal and check again. It is free and needs no account.
+
+**Install the pinned packages, once.** From the repository root:
+
+```powershell
+Set-Location .\web
+npm ci
+```
+
+`npm ci` installs exactly the versions in web/package-lock.json into web/node_modules, which Git ignores. It changes nothing outside web/. It downloads from the public npm registry and takes a few minutes the first time. Expected result: `added … packages` and `found 0 vulnerabilities`. If it fails part-way, delete web/node_modules and run it again.
+
+**Build after each change.** Still in web/, run `npm run check`. It regenerates the API types from contracts/openapi.yaml, type-checks, builds into web/out and checks the output for anything the browser policy would block. Expected last line: `Export check passed`. Restart the core (it reads web/out through `zubekobo.web.root` in the local profile), then open http://127.0.0.1:8080/preview.
+
+**Fonts** (Inter, Plus Jakarta Sans and JetBrains Mono, all under the SIL Open Font License) come from the pinned Fontsource packages and are served by Java with the pages. Pages never contact a font service, analytics or any other site.
+
+**Known issue on exFAT drives.** Webpack builds fail on exFAT with `EISDIR … readlink`. The project uses the default Turbopack build, which works on this SSD.
+
 ## Other project tools
 
 | Stage | Install or configure only when needed | Detailed instructions |
@@ -145,7 +166,7 @@ Command (phase F) needs no new dependency. Staff sign-in uses an authenticator a
 | Browser tests | Node.js, Chrome and playwright-core for automated UI checks. Manual wallet use only requires a browser | [Lab tests](CHECKS.md), [persistent wallet tests](POSTGRES.md) |
 | M3 | Go Modules under services/pay. Use the instructions above | [Provider contract](../contracts/provider-v1.md), [first Go lesson](LEARN.md) |
 | M4 | Deferred. Python environment only under services/intelligence/.venv. No project-wide virtual environment | [Runtime boundaries](STACK.md) |
-| M5 | Deferred. Next.js and TypeScript dependencies belong under web with their own package manifest and lockfile | [Milestones](../PHASES.md) |
+| M5 | Node.js 20.9 or newer (checked: 24.18.0) and the packages pinned in web/package-lock.json. Nothing global. See [M5 customer pages](#m5-customer-pages) | [web/README.md](../web/README.md) |
 | Hosting and AI services | Deferred. No paid accounts, hosted resources or live keys needed for current work | [Account planning](ACCOUNTS.md) |
 
 ## Troubleshooting and maintenance

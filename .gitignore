@@ -21,3 +21,6 @@ __pycache__/
 *.zip
 .DS_Store
 Thumbs.db
+/web/out/
+*.tsbuildinfo
+/web/next-env.d.ts
