@@ -35,8 +35,13 @@ FR01–FR03 describe the existing demo scope. Registered operations use FR09–F
 | FR18 · Command oversight | Authorized aggregates, masked activity, service health, reconciliation, security and cost monitoring, audit and executive reports. Isolated presentation preview. | T18–T19 |
 | FR19 · Staff operations | Future scoped staff administration and time-limited investigations require distinct permissions and audit. High-impact actions need independent approval. No direct financial edits. | T17–T19 |
 | FR20 · Executive assistance | Future read-only answers use only authorized projections and cite their sources. No private conversations, unrestricted search, actions or invented figures. | T19, T23 |
+| FR21 · Verification | Every registered customer has a durable [Verify](KYC.md) state: Unverified, Tier 1 Basic, Tier 2 Plus or Tier 3 Enhanced. Customers request only the next tier using allowlisted synthetic fixtures. A server-side simulated verifier or authorized staff decides. Approval and tier change are atomic, idempotent and audited. | T26 |
+| FR22 · Transaction limits | Java enforces per-payment and Africa/Lagos daily outgoing limits for the approved tier inside the posting transaction. Count posted transfers, posted bills and active holds. Claim the key before evaluating quota. Serialize per customer across devices and instances. A decline uses no quota. Report used, reserved, remaining and reset time. | T25 |
+| FR23 · Verification oversight | Command shows tier distribution, backlog, review time, rejection reasons and limit declines with masked references. Decisions need `verify.review`, staff MFA, a reason and audit. No self-approval or direct tier edits. | T27 |
 
 **N06 · Durability.** Login expiry, logout, revocation, restart, demo reset and cleanup must not change registered profiles, money, holds, goals, loans or audit evidence. A durable worker can complete previously authorized work after logout.
+
+**N08 · Identity data minimization.** Never request, store or transmit a real BVN, NIN, identity document, address, utility bill or facial image. Offer no free-text identity or upload fields. A camera preview stays in local memory, stops after use and confers no trust. Store only fixture IDs, states, reasons and timestamps.
 
 **N07 · Least privilege.** Enforce realm, current permissions, MFA and resource scope at the server on each request. Minimize returned fields, cap requests and page sizes, clear private caches and audit access. Deny access when authorization state is unavailable.
 

@@ -37,4 +37,4 @@ Reviewed against the working tree on 23 December 2026.
 
 ## Mobile milestone summary
 
-M8 starts after the web customer flows (phases A–D) and M6 release checks. It adds the Expo project under `mobile/`, a generated API client, native authentication routes, device registry, secure storage, biometric unlock, push delivery and phone-specific tests. Acceptance is planned as [T24](09-Testing.md#expansion-acceptance-catalogue). Installation steps will go in the [installation guide](../guides/INSTALLATION.md) when M8 begins.
+M8 starts after the web customer flows (phases A–E) and M6 release checks. The app reads the same [Verify](KYC.md) tier and daily allowance as the web. Its selfie step uses the device camera locally under the same rules: explicit permission, no upload, no storage and a sample alternative. It adds the Expo project under `mobile/`, a generated API client, native authentication routes, device registry, secure storage, biometric unlock, push delivery and phone-specific tests. Acceptance is planned as [T24](09-Testing.md#expansion-acceptance-catalogue). Installation steps will go in the [installation guide](../guides/INSTALLATION.md) when M8 begins.

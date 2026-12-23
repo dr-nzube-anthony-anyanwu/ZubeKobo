@@ -8,6 +8,7 @@ ZubeKobo is a simulated digital banking and financial services platform. The tar
 
 - **Registered customer.** Choose a fictional profile, sandbox username and dedicated password. Return to a private wallet with a unique simulated ID, available and held funds, balance visibility control, statements, receipts and activity. Confirm a payment to another registered customer or saved beneficiary. Never show the recipient's balance. Offer sign out and account security.
 - **Personal finance.** Save toward goals, buy simulated electricity and later other bills, apply for a fictional loan, review the schedule before acceptance, track disbursement, repay and monitor arrears. Add notifications, analytics, fraud alerts and read-only explanations grounded in authorized records. Borrowing is not income. Saving is a movement between assets.
+- **ZubeKobo Verify.** Every registered customer has a simulated verification tier: Unverified, then Tier 1 Basic, Tier 2 Plus and Tier 3 Enhanced. Each tier allows larger payments per transaction and per Lagos day, enforced by Java. Upgrades use sample identities, an optional on-device selfie step or a sample, and sample address and bills. No real documents or photos ever leave the device. See [Verify](KYC.md).
 - **Platform owner and authorized staff.** Private **ZubeKobo Command** requires a separate identity and MFA. Begin with permitted aggregates and masked exceptions. Cover customer growth, transactions, savings, loan portfolios, bills, fraud investigations, reconciliation, health, security, AI usage and expense, audit and executive reporting. Staff management comes later under explicit permissions. An optional executive assistant is read-only. No direct balance or ledger controls.
 - **Presenter.** Try demo opens an isolated Ada and Emeka scenario. Show a separate read-only Command preview marked **Sample data** using isolated fixtures. No real staff login during presentations.
 
@@ -44,7 +45,7 @@ Dr. Anthony Nzubechukwu Anyanwu • ZubeVision Technologies Ltd
 
 ### Boundaries
 
-Never collect identity documents, real bank credentials or real card details. No real money, credit decisions, arbitrary payment destinations or production bank integrations. No visitor access to infrastructure controls. Label prerecorded walkthroughs and sample previews explicitly.
+Never collect identity documents, real BVNs or NINs, utility bills, facial images, real bank credentials or real card details. Verification uses synthetic fixtures only. No real money, credit decisions, arbitrary payment destinations or production bank integrations. No visitor access to infrastructure controls. Label prerecorded walkthroughs and sample previews explicitly.
 
 ### How to judge success
 

@@ -10,7 +10,7 @@ The [Windows PowerShell profile](../guides/INSTALLATION.md#keep-gcc-available-in
 |---|---|
 | What works? | M0–M2 passed their local exit checks. **Phase A is complete:** create account, log in, own ₦100,000 wallet, log out and return, on the local database and in Chrome. Try demo and the independent JDK lab still work. |
 | What changed most recently? | Work moved to [delivery phases](10-Roadmap.md#delivery-phases) and a [mobile plan](Mobile.md) was added. The local volume was backed up, upgraded from public V3 to V5 and provisioned with the customer schemas. |
-| What comes next? | Phase B, registered transfers by wallet reference (T16). M3.9 remains inside phase C. |
+| What comes next? | Phase B: Unverified and Tier 1 [Verify](KYC.md) states, the limit policy, then registered transfers by wallet reference within those limits (T16, T25). M3.9 is part of phase D. |
 | What must remain true? | Java alone changes balances. A missed reply, deadline, missing lookup or pending status never authorizes a release, second payment or redirect. Keep every operation synthetic and local. |
 | What remains unverified? | End-to-end T05, reservation races after restart, live signed service traffic, deployment controls and all future AI features. See [open work](#open-work). |
 
@@ -488,3 +488,15 @@ Root `.\scripts\Test-Go.ps1 -Java -Race` passed both packages, vet and race dete
 **Remaining limits.** Local loopback only. Hosted TLS cookies, trusted-proxy client addresses, a shared customer key, a multi-instance pre-authentication store, scheduled login and throttle cleanup and the mobile-ready rate-limit redesign remain for later phases. Screen-reader and native print checks are still open.
 
 **Next test.** Phase B: transfer ₦20,000 between two registered ₦100,000 wallets by reference. Require ₦80,000 and ₦120,000, one journal and participant-only receipts (T16).
+
+### 2026-12-23 · ZubeKobo Verify planning
+
+**Request.** The builder supplied a tiered KYC and transaction-limit requirement to fit into the plan. It refers to `docs/ZubeKobo-KYC.md`. The builder's brief already existed as [docs/KYC.md](KYC.md) and had been included in the phase A checkpoint 38cd34c without being noticed.
+
+**Correction.** While drafting, Claude overwrote docs/KYC.md with its own version, which had different limits and a maximum-balance rule that the brief explicitly excludes. The tool reported an update to an existing file. The original was restored unchanged from 38cd34c. Only a dated "Repository mapping" section was appended. The brief's limits stand: Tier 1 ₦25,000 per payment and ₦50,000 per Lagos day, Tier 2 ₦100,000 and ₦200,000, Tier 3 ₦500,000 and ₦1,000,000.
+
+**Decisions.** Verify core (Unverified, Tier 1, policy, limits readout and enforcement inside the registered posting transaction) joins phase B, because registered payments must not exist without limits. A new phase C covers Tiers 2–3, the on-device selfie step, sample address and bills, status, history and notices. Payments engine, savings and loans, and staff and Command move to D, E and F. Command review arrives with staff access in F. Fixture choices replace any free-text ID or upload field. Approvals and tier changes lock the tier row for update and registered payments lock it for share, so the two serialize.
+
+**Files.** docs/KYC.md (appended), PRD, SRS (FR21–FR23, N08), database, contracts, testing (T25–T27), Command brief, mobile plan, roadmap, PHASES, AGENTS, README, THREATS, prompts/NEXT and this history. No code, migration, test or database change.
+
+**Next test.** Phase B begins with failing T25 cases for the Tier 1 limits on disposable PostgreSQL.

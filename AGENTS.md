@@ -8,7 +8,7 @@ This is document 12. Apply these instructions throughout ZubeKobo. Start each se
 
 ### Product expansion · 18 December 2026
 
-Read [Personal Banking](docs/Personal-Banking.md), [Command](docs/Command.md) and the [P1 ownership decision](docs/P1-Ownership.md) before identity, ownership or staff work. They define planned scope. Check actual evidence in the handoff. Preserve M0–M8 alongside P1–P6. Deliver work in the [delivery phases](docs/10-Roadmap.md#delivery-phases) A–E. Read the [mobile plan](docs/Mobile.md) before changing authentication, sessions, API contracts or rate limits, and keep the backend usable by a future native app.
+Read [Personal Banking](docs/Personal-Banking.md), [Command](docs/Command.md) and the [P1 ownership decision](docs/P1-Ownership.md) before identity, ownership or staff work. They define planned scope. Check actual evidence in the handoff. Preserve M0–M8 alongside P1–P6. Deliver work in the [delivery phases](docs/10-Roadmap.md#delivery-phases) A–F. Read [ZubeKobo Verify](docs/KYC.md) before changing payments, limits or verification. Read the [mobile plan](docs/Mobile.md) before changing authentication, sessions, API contracts or rate limits, and keep the backend usable by a future native app.
 
 - Create account and Log in are the planned main experience. Ada and Emeka remain optional Try demo fixtures. Login expiry cannot delete registered records. Demo reset and cleanup can affect only disposable demo worlds.
 - Keep all applied Flyway files intact. Use additive migrations and disposable PostgreSQL first. Never reset the persistent volume, delete financial records or enable live provider traffic. Persistent changes, pushes, publication, deployment and expenses require explicit authorization.
@@ -30,6 +30,7 @@ Read the PRD and requirements for a new feature. Use the index below to find des
 - [10 · Implementation roadmap](docs/10-Roadmap.md)
 - [11 · Java and Go learning plan](docs/11-Curriculum.md)
 - [Future mobile application](docs/Mobile.md)
+- [ZubeKobo Verify · tiered KYC and limits](docs/KYC.md)
 
 ### Working agreement
 

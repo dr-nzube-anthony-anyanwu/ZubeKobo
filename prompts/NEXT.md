@@ -10,9 +10,13 @@ Read AGENTS.md, README.md, docs/implementation.md, PHASES.md and applicable cont
 
 Read [Personal Banking](../docs/Personal-Banking.md), [ownership](../docs/P1-Ownership.md), document 04 and the [mobile plan](../docs/Mobile.md). Finish T15. Screen new passwords against an offline blocklist before hashing, then open the customer HTTP routes for pre-authentication, registration, login, current profile and wallet, activity renewal and logout behind disabled-by-default configuration. Use exact Origin, one-use browser proofs, HttpOnly cookies and session-bound CSRF. Add welcome, create account, log in and wallet pages in the existing static style, with Try demo kept separate. Provide a tested privileged provisioning step for the identity, finance, registration and throttle schemas. Apply it to the persistent database only after explicit approval and a backup. Test the full flow over HTTP on disposable PostgreSQL, including restart and return visits.
 
-## Phase B · Personal banking
+## Phase B · Personal banking with Verify limits
 
-Read T16 and the transfer boundary in the ownership decision. Add registered transfers by wallet reference with a server-held review, confirmation proof, scoped receipts, activity and statements, plus a dashboard. Reuse ordered locks, idempotency and reconciliation. Repeat T03, T04 and T09 on the registered ledger.
+Read T16, T25, the transfer boundary in the ownership decision and [Verify](../docs/KYC.md), including its repository mapping. First add the `verify` history with the versioned limit policy, Unverified state at registration plus an additive backfill, the Tier 1 sample check and `GET /customer/limits`. Write failing T25 limit tests before any transfer code. Then add registered transfers by wallet reference with a server-held review, confirmation proof, per-payment and Lagos-day limit checks inside the posting transaction, scoped receipts, activity and statements, plus a dashboard showing what remains today. Reuse ordered locks, idempotency and reconciliation. Repeat T03, T04 and T09 on the registered ledger. No cosmetic upgrade button without server enforcement.
+
+## Phase C · Verify
+
+Read [Verify](../docs/KYC.md), T26 and N08. Add Tier 2 and Tier 3 applications with allowlisted fixtures only, the optional on-device camera step with a sample alternative, sample address and bills, status, history, notices and the labelled simulated review. Prove that no image bytes leave the page and that customers cannot approve, skip or replay decisions.
 
 ## Command · After P1
 

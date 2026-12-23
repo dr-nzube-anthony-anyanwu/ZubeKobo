@@ -61,6 +61,9 @@ Owner Dr. Tony. Use [P1 controls](../docs/04-Security.md#p1-authentication-desig
 | Review, beneficiary, history and exports | Redirected payment or foreign data | Server-derived source, one-use confirmation and participant projections. T16. |
 | Staff enrollment and case lookup | Founder takeover, stale grants or excessive access | One-time bootstrap, mandatory MFA, deny by default, fresh grant check and append-only audit. T17–T19. |
 | Reporting, preview and AI | Leaks, inflated metrics or privileged actions | Separate fixtures, masked authorized projections, deduplicated totals and no command tools. T18–T19, T23. |
+| [Verify](../docs/KYC.md) limits across tabs, devices and retries | Daily limit exceeded by racing, splitting or replaying payments, or quota used twice | Key claimed before quota. Tier row locked for share, then accounts in UUID order. Daily sum in a fresh statement after locks. Declines use no quota. Lagos day computed in PostgreSQL. T25. |
+| Verify applications and decisions | Self-approval, skipped tiers, forged or stale approvals | No customer route or role can set a tier. Only `zk_verify_decider` or staff with `verify.review` decide. State and version guards, atomic approval and append-only events. T26–T27. |
+| Verify identity and selfie steps | Real BVN, NIN, documents or photos collected, uploaded or leaked | Fixture choices only, no free-text identity or file inputs, strict JSON, camera frames kept in page memory and stopped after use, `Permissions-Policy` camera only on the account page, nothing sent to OpenRouter. N08, T26. |
 
 ## Safety decision
 

@@ -6,8 +6,8 @@
 |---|---|
 | **Available today** | [Create an account](README.md#create-an-account), log in, see your own ₦100,000 wallet, sign out and come back. **Try demo** still opens the Ada and Emeka transfer walkthrough. |
 | **Verified** | Over HTTP on disposable PostgreSQL and in Chrome on the local database at 1440, 768 and 360 px. Java still preserves a payment hold after a lost reply. |
-| **Building next** | Phase B. Send money to another registered user by wallet reference, with review, confirmation, receipts and activity. |
-| **Phase B is done when** | Two accounts can pay each other, each sees only their own side and receipt, and a retried payment never moves money twice. |
+| **Building next** | Phase B. Finish setup to Tier 1, then send money to another registered user by wallet reference within your [Verify limits](docs/KYC.md), with review, confirmation, receipts and activity. |
+| **Phase B is done when** | Two Tier 1 accounts can pay each other, each sees only their own side and receipt, a retried payment never moves money twice, and nobody can exceed ₦25,000 per payment or ₦50,000 per Lagos day, even from two devices at once. |
 
 **How to follow the plan.** Work now moves in [delivery phases](#delivery-phases). Each phase ends with something you can open and use. P stages describe what customers can do, Command stages describe private staff tools and M milestones cover the supporting technology. A phase groups several of them.
 
@@ -16,10 +16,11 @@
 | Phase | Status | What you will be able to do |
 |---|---|---|
 | A · Accounts | **Complete** 23 Dec 2026 | Create account, log in, log out and return to your own wallet. Try demo stays separate. Finishes P1.3. |
-| B · Personal banking | **Next** | Send money to another registered user by wallet reference, review and confirm, receipts, activity, statements and a dashboard. P2. |
-| C · Payments engine | Planned | Holds settle or release correctly, the Go simulator runs as a service and you can pay a simulated electricity bill. Rest of M3, then P4. |
-| D · Savings and loans | Planned | Savings goals, then loan application, disbursement and repayment. P3 and P5. |
-| E · Staff and Command | Planned | Separate staff login with MFA and the private owner dashboard. P1.4 and Command 1–5. |
+| B · Personal banking | **Next** | Finish setup to Tier 1, then send money to another registered user by wallet reference within daily and per-payment limits. Review and confirm, receipts, activity, statements and a dashboard showing what you can still send today. P2 and the core of [Verify](docs/KYC.md). |
+| C · Verify | Planned | Upgrade to Tier 2 with a selfie step (your camera stays on your device, or use a sample) and to Tier 3 with sample address and bill. Application status, history and decision notices. |
+| D · Payments engine | Planned | Holds settle or release correctly, the Go simulator runs as a service and you can pay a simulated electricity bill. Bill holds count towards daily limits. Rest of M3, then P4. |
+| E · Savings and loans | Planned | Savings goals, then loan application, disbursement and repayment. P3 and P5. |
+| F · Staff and Command | Planned | Separate staff login with MFA and the private owner dashboard, including verification reviews and tier analytics. P1.4 and Command 1–5. |
 | Later | Planned | AI insights (M4), Next.js (M5), release checks (M6), optional depth (M7) and the [mobile app](docs/Mobile.md) (M8). |
 
 [Delivery phases](#delivery-phases) · [Customer stages](#customer-stages) · [Command stages](#command-stages) · [Engineering milestones](#engineering-milestones) · [Test evidence](#test-evidence) · [Latest handoff](docs/implementation.md#resume-here)
