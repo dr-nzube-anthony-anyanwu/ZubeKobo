@@ -63,7 +63,7 @@ final class RegisteredTransfers {
 
     private record Claim(String status, UUID payment) {}
     private record Locked(UUID ledger, UUID source, UUID target, long amount, boolean expired,
-                          TransferLimits.Policy policy, long used, long available) {}
+                          TransferLimits.Policy policy, long used, long holds, long available) {}
 
     private Decision decide(byte[] digest, UUID intent, UUID key, UUID trace) {
         var claim = db.sql.queryForObject("SELECT * FROM payments.claim(?,?,?,?)",
@@ -76,11 +76,13 @@ final class RegisteredTransfers {
                 row.getObject("r_target", UUID.class), row.getLong("r_amount"), row.getBoolean("r_expired"),
                 new TransferLimits.Policy(row.getString("r_tier"), row.getInt("r_policy"),
                         row.getLong("r_per_payment"), row.getLong("r_daily")),
-                row.getLong("r_used"), row.getLong("r_available")), digest, intent);
+                row.getLong("r_used"), row.getLong("r_holds"), row.getLong("r_available")), digest, intent);
         // Rolling back also removes the claim, so the customer can review again.
         if (locked.expired()) throw new IntentExpired();
 
-        String reason = TransferLimits.decline(locked.policy(), locked.used(), locked.available(), locked.amount());
+        // Active bill holds count against the daily limit and are already excluded from available funds.
+        String reason = TransferLimits.decline(locked.policy(), Math.addExact(locked.used(), locked.holds()),
+                locked.available(), locked.amount());
         String state = reason == null ? "POSTED" : "DECLINED";
         UUID payment = claim.payment();
         UUID customer = db.sql.queryForObject("SELECT identity.session_actor(?)", UUID.class, digest);
@@ -153,7 +155,7 @@ final class RegisteredTransfers {
             var policy = new TransferLimits.Policy(row.getString("r_tier"), row.getInt("r_policy"),
                     row.getLong("r_per_payment"), row.getLong("r_daily"));
             long used = row.getLong("r_used");
-            long holds = 0;  // Registered provider holds arrive in phase D.
+            long holds = row.getLong("r_holds");
             return new Limits(policy.tier(), policy.version(), policy.perPaymentKobo(), policy.dailyKobo(), used,
                     holds, TransferLimits.remaining(policy, used, holds), row.getTimestamp("r_resets").toInstant(),
                     "NGN");

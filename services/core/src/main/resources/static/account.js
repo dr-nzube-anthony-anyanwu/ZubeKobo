@@ -7,7 +7,8 @@
   const naira = new Intl.NumberFormat('en-NG', {style: 'currency', currency: 'NGN'});
   const state = {csrf: null, hidden: false, balance: null, lastActivity: 0, pending: null,
     limits: null, review: null, cursor: null, signup: null, generation: 0,
-    verification: null, fixtureSignature: null, camera: null, captured: false, reviewTimer: null};
+    verification: null, fixtureSignature: null, camera: null, captured: false, reviewTimer: null,
+    billCatalogue: null, billReview: null, billTimer: null};
 
   const reasons = {
     TOO_SHORT: 'Your password needs at least 15 characters.',
@@ -116,6 +117,7 @@
       if (verification.status === 200) paintSetup(verification.data);
       await loadActivity(true);
       await loadHistory();
+      await loadBills();
     } catch { say('We could not refresh your wallet. Check the local server and try again.'); }
   }
 
@@ -128,6 +130,9 @@
     $('perDay').textContent = money(limits.dailyKobo);
     $('usedToday').textContent = money(limits.postedTodayKobo);
     $('remaining').textContent = money(limits.remainingKobo);
+    $('holds').textContent = money(limits.activeHoldsKobo);
+    $('onHold').hidden = !limits.activeHoldsKobo;
+    $('onHold').textContent = money(limits.activeHoldsKobo) + ' on hold for pending bills';
     $('resets').textContent = 'Daily limit resets at ' + lagosTime.format(new Date(limits.resetsAt)) + ' Lagos time.';
   }
 
@@ -389,6 +394,138 @@
     });
   });
 
+  // ---- Bill payments (phase D). The server holds money while a provider decides. ----------------
+
+  const billDeclines = {
+    LIMIT_UNVERIFIED: () => 'Finish setup to start paying bills.',
+    LIMIT_SINGLE: () => 'That is more than your per-payment limit of ' + money(state.limits.perPaymentKobo) + '.',
+    LIMIT_DAILY: () => 'That would go over your daily limit, which includes money on hold. You can still pay ' + money(state.limits.remainingKobo) + ' today.',
+    INSUFFICIENT_FUNDS: () => 'You do not have enough available in your wallet for that bill.'
+  };
+  const billWords = {POSTED: 'Paid', PENDING: 'Pending', FAILED: 'Failed', DECLINED: 'Declined'};
+
+  async function loadBills() {
+    const generation = state.generation;
+    if (!state.billCatalogue) {
+      const catalogue = await call('billers').catch(() => null);
+      if (generation !== state.generation) return;
+      if (!catalogue || catalogue.status !== 200) { $('billsPanel').hidden = true; $('billHistory').hidden = true; return; }
+      state.billCatalogue = catalogue.data.meters;
+      $('meter').replaceChildren(...state.billCatalogue.map(m => {
+        const option = document.createElement('option');
+        option.value = m.meterNumber;
+        option.textContent = m.meterNumber + ' · ' + m.holder + ' · ' + m.billerName;
+        return option;
+      }));
+    }
+    $('billsPanel').hidden = false; $('billHistory').hidden = false;
+    const result = await call('bills').catch(() => null);
+    if (generation !== state.generation || !result || result.status !== 200) return;
+    $('billEntries').replaceChildren(...result.data.items.map(item => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      const text = document.createElement('span');
+      const title = document.createElement('strong');
+      title.textContent = item.billerName;
+      const badge = document.createElement('span');
+      badge.className = 'badge ' + item.state;
+      badge.textContent = billWords[item.state] || item.state;
+      title.append(badge);
+      const detail = document.createElement('small');
+      detail.textContent = 'Meter ' + item.meterNumber + ' · ' + lagosTime.format(new Date(item.createdAt));
+      text.append(title, detail);
+      const amount = document.createElement('strong');
+      amount.textContent = money(item.amountKobo);
+      row.append(text, amount);
+      row.addEventListener('click', () => explainBill(item));
+      return row;
+    }));
+    $('billEmpty').hidden = result.data.items.length > 0;
+    if (result.data.items.some(item => item.state === 'PENDING')) pollBills();
+  }
+
+  function explainBill(bill) {
+    if (bill.state === 'POSTED') { showBillReceipt(bill); return; }
+    if (bill.state === 'PENDING') say('This payment is pending. ' + money(bill.amountKobo) + ' stays on hold until the provider answers. It will never be paid twice.');
+    else if (bill.state === 'FAILED') say('The provider could not complete this payment. Your hold was released and no money left your wallet.');
+    else say((billDeclines[bill.reason] || (() => 'That payment was declined.'))());
+  }
+
+  // While anything is pending, check every few seconds for up to three minutes.
+  function pollBills() {
+    if (state.billTimer) return;
+    const generation = state.generation;
+    const started = Date.now();
+    state.billTimer = setInterval(async () => {
+      const result = generation === state.generation && Date.now() - started < 180000
+        ? await call('bills').catch(() => null) : null;
+      if (!result || result.status !== 200 || !result.data.items.some(item => item.state === 'PENDING')) {
+        clearInterval(state.billTimer); state.billTimer = null;
+        if (generation === state.generation) await refreshMoney();
+      }
+    }, 3000);
+  }
+
+  function showBillReceipt(bill) {
+    $('billReceiptAmount').textContent = money(bill.amountKobo);
+    $('billReceiptParties').textContent = bill.billerName + ' · Meter ' + bill.meterNumber + ' · ' + bill.holder;
+    $('billReceiptWhen').textContent = lagosTime.format(new Date(bill.settledAt || bill.createdAt)) + ' Lagos time';
+    $('billReceiptToken').textContent = bill.token;
+    $('billReceipt').showModal();
+    $('billReceiptTitle').focus();
+  }
+  $('billReceiptDone').addEventListener('click', () => $('billReceipt').close());
+  $('billReceiptPrint').addEventListener('click', () => {
+    document.body.classList.add('printing-bill');
+    window.print();
+    document.body.classList.remove('printing-bill');
+  });
+
+  $('billForm').addEventListener('submit', event => {
+    event.preventDefault();
+    guarded($('billReview'), async () => {
+      const amountKobo = toKobo($('billAmount').value);
+      if (!amountKobo) { say('Enter an amount in naira, with up to two decimal places.'); return; }
+      let result;
+      try { result = await call('bill-intents', {method: 'POST', csrf: state.csrf, body: {meterNumber: $('meter').value, amountKobo}}); }
+      catch { result = null; }
+      if (!result || result.status !== 201) { say(explain(result, 'We could not prepare that bill payment. Please try again.')); return; }
+      state.billReview = result.data;
+      $('billDialogAmount').textContent = money(result.data.amountKobo);
+      $('billDialogBiller').textContent = result.data.billerName;
+      $('billDialogMeter').textContent = result.data.meterNumber;
+      $('billDialogHolder').textContent = result.data.holder;
+      $('billDialogAddress').textContent = result.data.address;
+      say('');
+      $('billDialog').showModal();
+      $('billDialogTitle').focus();
+    });
+  });
+  $('billCancel').addEventListener('click', () => { $('billDialog').close(); state.billReview = null; });
+
+  $('billConfirm').addEventListener('click', () => guarded($('billConfirm'), async () => {
+    $('billDialog').close();
+    if (!state.billReview) return;
+    const intent = state.billReview.intentId;
+    state.billReview = null;
+    // One key for this confirmation. Pressing again after a lost reply reuses it, so nothing is paid twice.
+    const key = crypto.randomUUID();
+    let result;
+    try { result = await call('bill-intents/' + intent + '/confirm', {method: 'POST', csrf: state.csrf, key}); }
+    catch { result = null; }
+    if (!result || result.status >= 500) {
+      try { result = await call('bill-intents/' + intent + '/confirm', {method: 'POST', csrf: state.csrf, key}); }
+      catch { result = null; }
+    }
+    if (!result) { say('We did not hear back. Check Bills: a pending payment keeps your money on hold and is never paid twice.'); }
+    else if (result.data && result.data.state === 'POSTED') { $('billForm').reset(); showBillReceipt(result.data); }
+    else if (result.data && result.data.state === 'PENDING') { $('billForm').reset(); say('Payment pending. ' + money(result.data.amountKobo) + ' is on hold until the provider answers.', true); }
+    else if (result.data && (result.data.state === 'FAILED' || result.data.state === 'DECLINED')) explainBill(result.data);
+    else if (result.data && result.data.code === 'INTENT_EXPIRED') say('That review expired. Please review the bill again.');
+    else say(explain(result, 'That bill payment could not be completed.'));
+    await refreshMoney();
+  }));
+
   $('sendForm').addEventListener('submit', event => {
     event.preventDefault();
     guarded($('reviewSubmit'), async () => {
@@ -589,6 +726,8 @@
     if (state.reviewTimer) { clearInterval(state.reviewTimer); state.reviewTimer = null; }
     state.verification = null; state.fixtureSignature = null;
     $('notices').replaceChildren(); $('history').replaceChildren();
+    if (state.billTimer) { clearInterval(state.billTimer); state.billTimer = null; }
+    state.billCatalogue = null; $('billEntries').replaceChildren(); $('meter').replaceChildren();
     try { await call('logout', {method: 'POST', csrf: state.csrf}); } catch { /* signed out locally below */ }
     state.csrf = null; state.balance = null; state.limits = null; state.pending = null;
     $('entries').replaceChildren(); $('fixtures').replaceChildren(); $('retryConfirm').hidden = true;

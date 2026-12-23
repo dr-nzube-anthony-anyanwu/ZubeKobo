@@ -1,6 +1,6 @@
 # ZubeKobo build sequence
 
-**23 December 2026 · Simulation only · Phases A–C complete · Next phase D · Payments engine**
+**23 December 2026 · Simulation only · Phases A–D complete · Next phase E · Savings and loans**
 
 | Where we are | What that means for you |
 |---|---|
@@ -8,7 +8,8 @@
 | **Verified** | 93 PostgreSQL tests, including two-device races for the last allowance and for funds, the Lagos midnight boundary and forged-posting refusal. Chrome at 1440, 768 and 360 px on a throwaway database. |
 | **Your local database** | Upgraded to phase C and checked in Chrome on 23 December 2026. |
 | **Also available** | Phase C: upgrade to Tier 2 with a camera step that never leaves your device, or a sample selfie, and to Tier 3 with a sample address and bill and a simulated review. Notices and verification history. |
-| **Building next** | Phase D. Holds settle or release correctly, the Go simulator runs as a service and you can pay a simulated electricity bill. Bill holds count towards daily limits. |
+| **Also available** | Phase D: pay a simulated electricity bill. The Go simulator runs as a real local service. Pending bills hold your money and count against your daily limit, then settle exactly once or release exactly once, even across a provider crash. |
+| **Building next** | Phase E. Savings goals, then loan application, disbursement and repayment. |
 
 **How to follow the plan.** Work now moves in [delivery phases](#delivery-phases). Each phase ends with something you can open and use. P stages describe what customers can do, Command stages describe private staff tools and M milestones cover the supporting technology. A phase groups several of them.
 
@@ -19,8 +20,8 @@
 | A · Accounts | **Complete** 23 Dec 2026 | Create account, log in, log out and return to your own wallet. Try demo stays separate. Finishes P1.3. |
 | B · Personal banking | **Complete** 23 Dec 2026 | Finish setup to Tier 1, then send money to another registered user by wallet reference within daily and per-payment limits. Review and confirm, receipts, activity, statements and a dashboard showing what you can still send today. P2 and the core of [Verify](docs/KYC.md). |
 | C · Verify | **Complete** 23 Dec 2026 | Upgrade to Tier 2 with a selfie step (your camera stays on your device, or use a sample) and to Tier 3 with sample address and bill. Application status, history and decision notices. |
-| D · Payments engine | **Next** | Holds settle or release correctly, the Go simulator runs as a service and you can pay a simulated electricity bill. Bill holds count towards daily limits. Rest of M3, then P4. |
-| E · Savings and loans | Planned | Savings goals, then loan application, disbursement and repayment. P3 and P5. |
+| D · Payments engine | **Complete** 23 Dec 2026 | Holds settle or release correctly, the Go simulator runs as a service and you can pay a simulated electricity bill. Bill holds count towards daily limits. Rest of M3, then P4. |
+| E · Savings and loans | **Next** | Savings goals, then loan application, disbursement and repayment. P3 and P5. |
 | F · Staff and Command | Planned | Separate staff login with MFA and the private owner dashboard, including verification reviews and tier analytics. P1.4 and Command 1–5. |
 | Later | Planned | AI insights (M4), Next.js (M5), release checks (M6), optional depth (M7) and the [mobile app](docs/Mobile.md) (M8). |
 
@@ -37,7 +38,7 @@
 | P1.4 · Staff access | Planned | Controlled owner enrollment, MFA recovery, permissions and revocation. Required before private reports. T17. |
 | P2 · Personal banking | Core complete locally (phase B). Beneficiaries and downloadable statements remain | Personal dashboard, beneficiaries, recipient review, transaction authorization, customer transfers, receipts and private statements. T16. |
 | P3 · Savings | Planned | Create goals, deposit, withdraw and follow progress without double spending. T20. |
-| P4 · Bill payments | Depends on M3 completion | Confirm a fictional electricity meter and fees, track pending payments and get a simulated receipt. Later add airtime, data and TV. T05 and T21. |
+| P4 · Bill payments | Electricity complete locally (phase D). Airtime, data and TV later | Confirm a fictional electricity meter and fees, track pending payments and get a simulated receipt. Later add airtime, data and TV. T05 and T21. |
 | P5 · Loans | Planned | Apply, review a quote, accept, receive one simulated disbursement and track repayments against a schedule. T22. |
 | P6 · Insights | Planned | Search receipts, see unified statements, notifications and financial analytics. Add evidence-based AI explanations after M4. T23. |
 
@@ -61,7 +62,7 @@ Read [the current handoff and implementation history](docs/implementation.md) be
 | M0 • Foundation | Local Git, Guard and Gitleaks verified | Check tools and paths, ignore secrets, review threat record, run Guard, initialize local Git and add a full secret scanner before sharing |
 | M1 • Pure Java | Local regression suite passed | Run both test groups, complete the browser checklist and explain duplicate handling. Explain the exact-balance regression |
 | M2 • Spring Boot and SQL | M2B.6 local exit checks passed | Run PostgreSQL locally, add Flyway, sessions, transfers, read-only history and reconciliation. Pass T01–T04 and internal T09 on PostgreSQL |
-| M3 • Go | M3.8 lost-reply recovery verified across PostgreSQL restart | Add settlement, release, Java transport and outbox delivery. Complete T05 and restart checks |
+| M3 • Go | Complete locally for registered bills (phase D): real TLS service, settlement and release exactly once, worker recovery across provider crash | Add settlement, release, Java transport and outbox delivery. Complete T05 and restart checks |
 | M4 • Python and AI | Planned | Introduce FastAPI, synthetic scoring, review decisions, offline templates and gated OpenRouter. T06–T07 must pass without model credits |
 | M5 • Next.js | Planned | Build customer views and isolated Lab scenarios against verified APIs. Keep private Command separately gated. Pass T08 and T11 |
 | M6 • Release | Planned | Verify all tests, resource limits, security and rollback. Only then consider Vercel, Render and Neon. Measure T10 and T12. No automatic deployment |

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZubeKobo local banking simulation
-  version: 1.5.0
+  version: 1.6.0
   description: All operations use no-store and return X-Trace-Id. Only history accepts query parameters. Only transfer submission, customer registration and customer login accept a body. Customer operations need zubekobo.customers.enabled and a provisioned database.
 servers:
   - url: http://127.0.0.1:8080/api/v1
@@ -555,6 +555,135 @@ paths:
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
+  /customer/billers:
+    get:
+      operationId: listBillMeters
+      tags: [customer, bills]
+      description: Phase D, with zubekobo.bills.enabled. The fictional meters and billers available in this simulation.
+      security:
+        - customerSession: []
+      responses:
+        '200':
+          description: Catalogue
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [meters]
+                properties:
+                  meters:
+                    type: array
+                    items:
+                      type: object
+                      required: [meterNumber, billerName, holder, address]
+                      properties:
+                        meterNumber: {type: string, pattern: '^ZKM-[0-9]{4}-[0-9]{4}$'}
+                        billerName: {type: string}
+                        holder: {type: string}
+                        address: {type: string}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {description: Bills are not enabled}
+  /customer/bill-intents:
+    post:
+      operationId: reviewBill
+      tags: [customer, bills]
+      description: Server-held review of a simulated electricity payment, five minutes. Moves no money.
+      security:
+        - customerSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [meterNumber, amountKobo]
+              properties:
+                meterNumber: {type: string}
+                amountKobo: {type: integer, format: int64, minimum: 1, maximum: 100000000}
+      responses:
+        '201':
+          description: Review to confirm
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [intentId, billerName, meterNumber, holder, address, amountKobo, feeKobo, expiresAt]
+                properties:
+                  intentId: {$ref: '#/components/schemas/Id'}
+                  billerName: {type: string}
+                  meterNumber: {type: string}
+                  holder: {type: string}
+                  address: {type: string}
+                  amountKobo: {type: integer, format: int64}
+                  feeKobo: {type: integer, const: 0}
+                  expiresAt: {type: string, format: date-time}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /customer/bill-intents/{id}/confirm:
+    post:
+      operationId: confirmBill
+      tags: [customer, bills]
+      description: >-
+        Reserve a hold under Verify limits (posted today plus active holds) and available funds, then call the
+        simulator once. 201 paid with an unusable simulated token, 202 pending with the hold kept, 200 failed with
+        the hold released or a replay, 422 declined or expired review. A lost reply never pays twice. No body.
+      security:
+        - customerSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {$ref: '#/components/schemas/Id'}
+      responses:
+        '200': {description: Failed with hold released, or replay, content: {application/json: {schema: {$ref: '#/components/schemas/BillReceipt'}}}}
+        '201': {description: Paid, content: {application/json: {schema: {$ref: '#/components/schemas/BillReceipt'}}}}
+        '202': {description: Pending with funds on hold, content: {application/json: {schema: {$ref: '#/components/schemas/BillReceipt'}}}}
+        '422':
+          description: Declined (state DECLINED with reason) or expired review (code INTENT_EXPIRED)
+          content: {application/json: {schema: {oneOf: [{$ref: '#/components/schemas/BillReceipt'}, {$ref: '#/components/schemas/Problem'}]}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /customer/bills:
+    get:
+      operationId: listBills
+      tags: [customer, bills]
+      description: The caller's own bill payments, newest first, at most 30.
+      security:
+        - customerSession: []
+      responses:
+        '200':
+          description: Bills
+          content:
+            application/json:
+              schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/BillReceipt'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+  /customer/bills/{id}:
+    get:
+      operationId: getBill
+      tags: [customer, bills]
+      description: The owner's bill receipt. Anyone else receives 404.
+      security:
+        - customerSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200': {description: Bill, content: {application/json: {schema: {$ref: '#/components/schemas/BillReceipt'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
 components:
   parameters:
     Origin:
@@ -624,7 +753,7 @@ components:
         perPaymentKobo: {type: integer, format: int64}
         dailyKobo: {type: integer, format: int64}
         postedTodayKobo: {type: integer, format: int64}
-        activeHoldsKobo: {type: integer, format: int64, description: Always 0 until registered provider holds arrive in phase D}
+        activeHoldsKobo: {type: integer, format: int64, description: Money held for pending bill payments. Counts against the daily limit}
         remainingKobo: {type: integer, format: int64}
         resetsAt: {type: string, format: date-time, description: Next Africa/Lagos midnight}
         currency: {type: string, const: NGN}
@@ -676,6 +805,20 @@ components:
         counterpartyReference: {type: string, description: Masked wallet reference}
         reference: {type: string, pattern: '^ZKT-[0-9A-F]{32}$'}
         at: {type: string, format: date-time}
+    BillReceipt:
+      type: object
+      required: [id, state, billerName, meterNumber, holder, amountKobo, createdAt]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        state: {type: string, enum: [POSTED, PENDING, FAILED, DECLINED]}
+        reason: {type: [string, 'null'], enum: [INSUFFICIENT_FUNDS, LIMIT_UNVERIFIED, LIMIT_SINGLE, LIMIT_DAILY, PROVIDER_FAILED, null]}
+        billerName: {type: string}
+        meterNumber: {type: string}
+        holder: {type: string}
+        amountKobo: {type: integer, format: int64}
+        token: {type: [string, 'null'], pattern: '^SIM-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-NOT-VALID$', description: Only when POSTED. Unusable}
+        createdAt: {type: string, format: date-time}
+        settledAt: {type: [string, 'null'], format: date-time}
     CustomerPreAuth:
       type: object
       required: [csrfToken, expiresInSeconds]

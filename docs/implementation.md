@@ -10,7 +10,7 @@ The [Windows PowerShell profile](../guides/INSTALLATION.md#keep-gcc-available-in
 |---|---|
 | What works? | M0–M2 passed their local exit checks. **Phase A is complete:** create account, log in, own ₦100,000 wallet, log out and return, on the local database and in Chrome. Try demo and the independent JDK lab still work. |
 | What changed most recently? | Work moved to [delivery phases](10-Roadmap.md#delivery-phases) and a [mobile plan](Mobile.md) was added. The local volume was backed up, upgraded from public V3 to V5 and provisioned with the customer schemas. |
-| What comes next? | **Phase C is complete** on disposable PostgreSQL and in Chrome: Verify Tiers 2 and 3, the on-device camera step, a simulated review, notices and history. The local volume was upgraded with approval and checked in Chrome. Next is phase D, the payments engine (M3.9 onwards) and bill payments. |
+| What comes next? | **Phase D is complete** on disposable PostgreSQL and end to end in Chrome with the real Go simulator: bills, holds, exactly-once settlement and release, and crash recovery. The local volume is at phase C until the setup script runs again with approval, and the simulator keys do not exist until `Start-Pay.ps1` first runs. Next is phase E, savings and loans. |
 | What must remain true? | Java alone changes balances. A missed reply, deadline, missing lookup or pending status never authorizes a release, second payment or redirect. Keep every operation synthetic and local. |
 | What remains unverified? | End-to-end T05, reservation races after restart, live signed service traffic, deployment controls and all future AI features. See [open work](#open-work). |
 
@@ -546,3 +546,29 @@ With the builder's approval, `Enable-CustomerAccounts.ps1` saved a new backup un
 **Evidence.** After repackaging, the fast-click transfer check passed in four consecutive runs on two fresh processes. The verify, account and demo checks passed on the final build. Afterwards payments and demo ledgers showed zero issues and registered money was exactly 280,000,000 kobo across 28 fictional wallets. Only `account.js` and the check script changed, so the Maven suites were not rerun. They stood at 97 PostgreSQL-profile and 11 default tests.
 
 **Next test.** Phase D starts with M3.9: one consumed hold and one balanced posting for a repeated confirmed success.
+
+### 2026-12-23 · Phase D · Payments engine and electricity bills
+
+**Purpose.** FR05, FR14, FR22, N01, N04, T05, T21 and the M3.9 guarantee. Customers pay simulated electricity bills through the real Go simulator. Money is held while the provider decides, settles exactly once or releases exactly once, and survives lost replies, logout and provider crashes.
+
+**Scope decision.** M3.9 was planned against the demo's internal provider path, which no customer route can reach. Its guarantees, one consumed hold and one balanced posting for repeated confirmed success, release once on definitive failure and holds kept through uncertainty and restart, were built and proven on the registered bill path instead. The demo's M3.7–M3.8 internal path is unchanged.
+
+**Go.** [`internal/service`](../services/pay/internal/service/service.go) and [`cmd/pay`](../services/pay/cmd/pay/main.go) serve the existing signed handler over TLS 1.3 on loopback with a self-signed certificate that Java pins, plus the durable journal. It binds before opening the journal to enforce one writer, refuses non-loopback addresses and never replaces existing keys. Service tests first failed to compile, then passed with vet and race detection.
+
+**Database.** [finance V3](../services/core/src/main/resources/db/finance/V3__biller_account.sql) adds a BILLER system account. RegistrationTests, OpeningGrantTests and WalletOwnershipTests had their finance migration counts updated. [payments V2](../services/core/src/main/resources/db/payments/V2__bills_holds_settlement.sql) adds bills (see document 05). Available funds now exclude holds for transfers too, the daily check adds active holds, and the transfer evidence trigger refuses spending held funds. A new [bills-roles.sql](../infra/bills-roles.sql) prerequisite and a grant of `zk_bills_worker` to the runtime with INHERIT FALSE were added.
+
+**Java.** [HttpProviderTransport](../services/core/src/postgres/java/ng/zubekobo/core/HttpProviderTransport.java) (pinned TLS 1.3, no redirects, 16 KiB cap), [PayConfig](../services/core/src/postgres/java/ng/zubekobo/core/PayConfig.java), [BillService](../services/core/src/postgres/java/ng/zubekobo/core/BillService.java) (claim, lock, Java limit decision including holds, record, one immediate attempt), [BillProcessor](../services/core/src/postgres/java/ng/zubekobo/core/BillProcessor.java) on its own worker pool and [BillWorker](../services/core/src/postgres/java/ng/zubekobo/core/BillWorker.java). Five customer routes are added, and `/me` available excludes holds. OpenAPI is 1.6.0 with 29 operations. Bills stay off unless `zubekobo.bills.enabled=true`. The page gains Pay a bill, review and confirm, Bills with pending polling, a token receipt, and on-hold lines on the balance and limits. All dialogs moved outside `<main>`, because the receipt print rule hid `<main>` and would have hidden the receipt.
+
+**Observed problems.**
+- `go build` failed on version-control stamping, because git refuses this drive's ownership. `-buildvcs=false` is now in Start-Pay.ps1.
+- The first end-to-end run exited 0 without a verdict. After a failed simulator restart, cleanup awaited the exit of an already-dead process and Node quit with a pending promise. The crash helper now returns at once for exited processes and the script reports simulator stderr.
+- A timing gap in the check, which counted bills before the list loaded, was fixed by waiting for the list.
+- Bill badges overlapped amounts at 1440 px because a no-wrap rule applied to titles. It now applies only to amounts.
+
+The database showed correct behaviour throughout: the crash test bill had one PUT, then UNKNOWN on every lookup while Go was down with the hold kept, then SUCCESS and one posting after restart.
+
+**Evidence.** BillPaymentsHttpTests (7) passed on its first run. It was written before the code but not run red separately. `.\mvnw.cmd verify` passed 11 tests and `.\mvnw.cmd -Ppostgres verify` passed 104, with zero failures, errors or skips. On a throwaway database (19 scripts, 20 migrations) with the real simulator, `bill-browser-check.cjs` passed. It covered an immediate success with a token, a definitive failure released, a limit refusal, a delayed success via hold, and the simulator killed and restarted while a bill was pending, settling once. The verify, transfer, account and demo checks passed with bills enabled. Reconciliation: no bill with more than one PUT, zero ledger issues, zero leftover holds, and customer plus biller balances exactly ₦100,000 per wallet. Throwaway database, keys and journal were removed.
+
+**Remaining limits.** No backoff while the provider is down, so GETs repeat every two seconds. One worker instance. No airtime, data or TV. The fee is fixed at ₦0. Provider CONFLICT stops for investigation with the hold kept and no staff tool yet. Demo M3.9 is deliberately not built. Logout is still not serialized with confirmations.
+
+**Next test.** With approval, run the setup script on the local volume, start the simulator with `Start-Pay.ps1` (which creates real local keys) and repeat the Chrome checks. Then phase E.

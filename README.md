@@ -10,7 +10,7 @@ Explore a transfer from review to receipt, see how account balances change and i
 
 ## Product direction
 
-The personal banking platform offers **Create account**, **Log in** and optional **Try demo**. **Phase A** makes the first two work locally: a fictional account gets its own NGN wallet with a simulated ₦100,000 opening credit that survives logout and return visits. See [Create an account](#create-an-account). **ZubeKobo Command** will have a separate staff login and MFA and remains unavailable. Work now follows [delivery phases](PHASES.md#delivery-phases). **Phase B** adds [ZubeKobo Verify](docs/KYC.md) Tier 1 and transfers between registered accounts within per-payment and daily limits, using sample identities only. **Phase C** adds the Tier 2 upgrade, with an on-device camera step that sends no image or a sample selfie, and the Tier 3 upgrade, with a sample address and bill and a labelled simulated review. A [mobile app](docs/Mobile.md) is planned for later.
+The personal banking platform offers **Create account**, **Log in** and optional **Try demo**. **Phase A** makes the first two work locally: a fictional account gets its own NGN wallet with a simulated ₦100,000 opening credit that survives logout and return visits. See [Create an account](#create-an-account). **ZubeKobo Command** will have a separate staff login and MFA and remains unavailable. Work now follows [delivery phases](PHASES.md#delivery-phases). **Phase B** adds [ZubeKobo Verify](docs/KYC.md) Tier 1 and transfers between registered accounts within per-payment and daily limits, using sample identities only. **Phase D** adds simulated electricity bills paid through the real Go simulator, with holds, exactly-once settlement and crash recovery. **Phase C** adds the Tier 2 upgrade, with an on-device camera step that sends no image or a sample selfie, and the Tier 3 upgrade, with a sample address and bill and a labelled simulated review. A [mobile app](docs/Mobile.md) is planned for later.
 
 Read the [personal banking brief](docs/Personal-Banking.md), [Command brief](docs/Command.md), [ownership decision](docs/P1-Ownership.md) and [phased plan](docs/10-Roadmap.md#product-workstreams). P1.1 now includes an [opt-in database test](services/core/src/postgres-test/java/ng/zubekobo/core/IdentityBoundaryTests.java) for independent customer and login lifetimes, plus [staff isolation tests](services/core/src/postgres-test/java/ng/zubekobo/core/StaffBoundaryTests.java). [Staff session checks](docs/05-Database.md#staff-session-checks) use synthetic MFA evidence in disposable PostgreSQL. Normal demo startup stays on V5. M3.9 remains the separate settlement task.
 
@@ -25,7 +25,7 @@ P1.3 connects [shared login limits](docs/05-Database.md#p13-customer-login-limit
 | Registered accounts | Phases A and B complete. Create account, finish setup to Tier 1, send to another account within [Verify](docs/KYC.md) limits, receipts and activity. Verified over HTTP on disposable PostgreSQL and in Chrome. Needs the [local setup](guides/POSTGRES.md#customer-accounts), rerun for each phase. | [Open ZubeKobo](http://127.0.0.1:8080) |
 | PostgreSQL demo wallet | M2 verified locally. The 30-minute Ada and Emeka simulation behind **Try demo**. | [Open wallet](http://127.0.0.1:8080/wallet.html) |
 | Standalone teaching wallet | M1 verified locally with JDK 21 | [Open lab](http://127.0.0.1:8068) |
-| Payment simulator | M3.8 verifies recovery after a lost reply and PostgreSQL restart. Holds remain active during lookup. Provider calls use stubs and settlement is pending. | [Recovery contract](contracts/provider-v1.md#reservation-recovery) |
+| Payment simulator | Phase D. Go serves signed requests over pinned TLS on 127.0.0.1:8090 with a durable journal. Java settles or releases registered bill holds exactly once and recovers after a lost reply or provider crash. | [Local service](contracts/provider-v1.md#local-service--phase-d) |
 | Financial intelligence, Next.js and hosting | Planned | [Roadmap](docs/10-Roadmap.md) |
 
 Start the selected application before opening its link. The current wallet supports internal transfers from Ada to Emeka, simulated receipts, transaction history and reset. The separate Go simulator supports in-memory tests and [single-writer restart recovery](contracts/provider-v1.md#local-restart-contract) for immediate and delayed outcomes. It has no connection to the wallet. No cloud account, live provider or AI key is required.
@@ -74,6 +74,10 @@ Open [127.0.0.1:8080](http://127.0.0.1:8080). Choose **Create account** and use 
 ### Send money between accounts
 
 New accounts start **Unverified** and can receive but not send. Choose **Run simulated check** with sample identity A to reach **Tier 1 · Basic**: up to ₦25,000 per payment and ₦50,000 per Lagos day. Samples B and C show rejections. Create a second account in another browser profile, copy its wallet reference, then **Send money**. Review the recipient's name and amount, confirm and open the receipt. Both accounts see only their own side in **Activity**. Your limits panel shows what you can still send today. If a reply is lost, **Retry safely** reuses the same request key, so a payment never happens twice.
+
+### Pay a bill
+
+Start the simulator in a second terminal from the repository root with `.\scripts\Start-Pay.ps1`. The first run creates its keys. Then start the core with `--zubekobo.bills.enabled=true` as well. Phase D adds database migrations, so run the setup script again first. In **Pay a bill**, choose a fictional meter. Meter 0001 is paid at once with an unusable simulated token. Meter 0003 fails and releases the hold. Meters 0002 and 0004 stay pending for about five seconds while your money is on hold and counts against today's limit. A pending bill survives logout and simulator restarts, and it is never paid twice.
 
 ### Upgrade your tier
 
@@ -126,6 +130,7 @@ Run each command from the directory shown. The [installation guide](guides/INSTA
 | services/core | `.\mvnw.cmd -Ppostgres verify` | Disposable PostgreSQL tests for migrations, posting, rollback, concurrent reservations and lost-reply recovery across restart |
 | Root | `node scripts/core-browser-check.cjs` | [Chrome wallet checks](guides/POSTGRES.md) with the local core running |
 | Root | `node scripts/account-browser-check.cjs` | Chrome account journey at 1440, 768 and 360 px with customers enabled. Creates one fictional account per run |
+| Root | `node scripts/bill-browser-check.cjs` | Phase D end to end with the real Go simulator, which the script starts and crashes itself. Needs `ZK_PAY_BIN`, `ZK_PAY_SECRETS` and `ZK_PAY_STATE` and the core with bills enabled |
 | Root | `node scripts/verify-browser-check.cjs` | Chrome phase C journey with a synthetic fake camera: capture, retake and erase, denied-camera fallback, Tier 2 and 3, simulated review, notices and history. Checks that no request carries image data. Creates two accounts. Takes about two minutes because of the review wait |
 | Root | `node scripts/transfer-browser-check.cjs` | Chrome phase B journey: setup, refusals, transfer, receipt, limits and recipient view. Creates two fictional accounts per run. Signup allows five per address per hour |
 | Root | `node scripts/browser-check.cjs` | [Chrome lab checks](guides/CHECKS.md) with the standalone lab running |

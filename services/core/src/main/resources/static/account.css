@@ -68,3 +68,15 @@ fieldset+fieldset{margin-top:14px}
 .notice-card.rejected{background:#fff5dc;color:#5d4410}.notice-card button{flex:none}
 #historyBox{margin-top:18px;font-size:14px}#historyBox summary{cursor:pointer;font-weight:600}
 #history{padding-left:18px;margin:10px 0 0}#history li{margin:6px 0;color:#3f5a53}
+
+.onHold{color:#dcf2e7;font-size:14px;margin:-36px 0 26px}
+select{font:inherit;padding:12px 14px;border:1px solid #ccd9d4;border-radius:12px;background:white;width:100%}
+select:focus-visible{outline:3px solid #368ae7;outline-offset:3px}
+#billEntries button{display:flex;width:100%;gap:12px;align-items:center;border:0;border-top:1px solid #e4ece7;border-radius:0;text-align:left;font-weight:400;padding:14px 4px}
+#billEntries button span{flex:1;min-width:0}#billEntries button small{display:block;color:#49645d}
+#billEntries button>strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.badge{display:inline-block;font-size:12px;font-weight:700;border-radius:10px;padding:1px 8px;margin-left:6px;background:#eef3f0;color:#3f5a53}
+.badge.PENDING{background:#fff0d3;color:#7a4b0c}.badge.POSTED{background:#d4ff91;color:#173c30}.badge.FAILED,.badge.DECLINED{background:#fde3e3;color:#8a1f1f}
+#billEmpty{padding:16px 0;border-top:1px solid #edf0ee}
+#billReceiptToken{display:block;padding:10px;background:#f1f6f3;border-radius:8px;font-size:13px}
+@media print{body.printing-bill main{display:none}}

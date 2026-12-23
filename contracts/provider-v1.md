@@ -1,12 +1,12 @@
 # Internal payment simulator · v1
 
-**M3.8 · Local signing, handler and recovery contract · Synthetic NGN only**
+**M3.8 contract, served for real from phase D (23 December 2026) · Synthetic NGN only**
 
 [Requirements](../docs/02-SRS.md) · [Service design](../docs/06-Contracts.md) · [Tests](../services/pay/internal/provider/provider_test.go)
 
 ## Implemented boundary
 
-The Go Provider interface accepts Submit and Lookup calls with a context and a stable reference. The [handler](../services/pay/internal/paymenthttp) runs in tests only. No listener is exposed. Only Java may sign a scenario assigned by Lab provisioning. The browser cannot assign outcomes.
+The Go Provider interface accepts Submit and Lookup calls with a context and a stable reference. The [handler](../services/pay/internal/paymenthttp) is served by [`cmd/pay`](../services/pay/cmd/pay/main.go) on loopback since phase D, see [Local service](#local-service--phase-d). Only Java may sign a scenario assigned by Lab provisioning. The browser cannot assign outcomes.
 
 - Reference is a case-sensitive ASCII identifier of 1–64 letters, digits, underscores or hyphens. Java will assign it once per provider instruction.
 - A new request requires a lowercase canonical nonzero UUID payment ID, integer amount of 1–100,000,000 kobo, NGN and one scenario below. A retry keeps the original values.
@@ -110,3 +110,9 @@ The simulator appends and syncs each acceptance and any later terminal change be
 Missing state, incomplete lines, invalid checksums and invalid transitions prevent recovery. A write or sync failure blocks further operations on that instance. Preserve the file and investigate. Never create an empty replacement to resolve an outstanding payment. Checksums cannot detect removal of whole trailing records or trusted-file replacement. This local fixture assumes intact storage and one writer.
 
 [Restart tests](../services/pay/internal/provider/journal_test.go) cover process exit and payment replay. [Handler tests](../services/pay/internal/paymenthttp/handler_test.go) use an independent synthetic signer and simulated TLS metadata. Full [T05 and T09](../docs/09-Testing.md) require Java and PostgreSQL evidence.
+
+## Local service · phase D
+
+[`service.Run`](../services/pay/internal/service/service.go) serves the handler on `https://127.0.0.1:8090` with TLS 1.3 only. `pay -init -secrets DIR` creates, once and never overwriting, a 32-byte signing key (`signing.key`, base64) and a self-signed P-256 certificate for 127.0.0.1 (`tls-cert.pem`, `tls-key.pem`). Java trusts only that certificate ([HttpProviderTransport](../services/core/src/postgres/java/ng/zubekobo/core/HttpProviderTransport.java)), refuses redirects and reads at most 16 KiB. The journal is `provider.journal` in the state directory. The service binds the port **before** opening the journal, so a second instance fails to bind and never becomes a second writer. Non-loopback addresses are refused. [Service tests](../services/pay/internal/service/service_test.go) cover pinned TLS, an unpinned client refused, a wrong key, the single-instance rule, restart recovery of a decision and refusal to replace keys. `scripts/Start-Pay.ps1` builds and runs it locally with keys under the ignored `infra/.secrets/pay` and state under the ignored `infra/.pay-state`.
+
+The Java [bill worker](../services/core/src/postgres/java/ng/zubekobo/core/BillProcessor.java) follows the recovery rules above on the registered ledger: one PUT per bill ever, later GETs under a five-second lease, observations only from the current lease, settlement only after SUCCESS and release only after FAILED, both exactly once in PostgreSQL. PENDING, UNKNOWN, CONFLICT, 404 and transport failures keep the hold.

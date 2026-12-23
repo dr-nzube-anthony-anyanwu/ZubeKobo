@@ -61,6 +61,7 @@
 <svg aria-hidden="true" viewBox="0 0 300 300"><defs><pattern id="stripe" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V12" stroke="#c5ff9a" stroke-width="3"/></pattern></defs><circle cx="215" cy="156" r="143" fill="url(#stripe)"/><circle cx="208" cy="155" r="105" fill="#0b5147"/><circle cx="215" cy="156" r="87" fill="url(#stripe)"/></svg>
 <div class="line"><span id="balanceLabel">Available balance</span><b>NGN</b></div>
 <h2 id="balance">—</h2>
+<p class="onHold" id="onHold" hidden></p>
 <div class="line bottom"><span>Personal wallet</span><button id="toggleBalance" class="onDark" aria-pressed="false">Hide balance</button></div>
 </section>
 <section class="panel">
@@ -116,9 +117,29 @@
 <dt>Per payment</dt><dd id="perPayment">—</dd>
 <dt>Per day</dt><dd id="perDay">—</dd>
 <dt>Sent today</dt><dd id="usedToday">—</dd>
+<dt>On hold for pending bills</dt><dd id="holds">—</dd>
 <dt>You can still send today</dt><dd id="remaining">—</dd>
 </dl>
 <p class="hint" id="resets"></p>
+</section>
+</div>
+<div class="columns lower">
+<section class="panel" id="billsPanel" hidden aria-labelledby="billTitle">
+<h3 id="billTitle">Pay a bill</h3>
+<p class="hint">Simulated electricity only. Meters and companies are fictional. Pending payments keep your money on hold until the provider answers.</p>
+<form id="billForm" novalidate>
+<label for="meter">Sample meter</label>
+<select id="meter" required></select>
+<label for="billAmount">Amount in naira</label>
+<input id="billAmount" inputmode="decimal" maxlength="14" autocomplete="off" placeholder="0.00" required>
+<div class="line fee"><span>Fee</span><strong>₦0.00</strong></div>
+<button class="primary" id="billReview">Review bill →</button>
+</form>
+</section>
+<section class="panel" id="billHistory" hidden aria-labelledby="billListTitle">
+<h3 id="billListTitle">Bills</h3>
+<div id="billEntries"></div>
+<p id="billEmpty">No bill payments yet.</p>
 </section>
 </div>
 <section class="panel activity" aria-labelledby="activityTitle">
@@ -128,6 +149,9 @@
 <button id="more" hidden>Show older activity</button>
 </section>
 </section>
+<p class="notice">Simulation only · No real money moves. All names and amounts are fictional.</p>
+<footer>ZubeKobo &nbsp; / &nbsp; Every kobo accounted for.</footer>
+</main>
 <dialog id="reviewDialog" aria-labelledby="reviewTitle">
 <h3 id="reviewTitle" tabindex="-1">Review transfer</h3>
 <p>You’re sending</p><h2 id="reviewAmount"></h2>
@@ -136,6 +160,26 @@
 <p class="small">Simulation only · No real money moves. This review expires in 5 minutes.</p>
 <button class="primary" id="confirmSend">Confirm transfer</button>
 <button id="cancelSend">Cancel</button>
+</dialog>
+<dialog id="billDialog" aria-labelledby="billDialogTitle">
+<h3 id="billDialogTitle" tabindex="-1">Review bill payment</h3>
+<p>You’re paying</p><h2 id="billDialogAmount"></h2>
+<p><strong id="billDialogBiller"></strong></p>
+<p>Meter <span id="billDialogMeter"></span> · <span id="billDialogHolder"></span></p>
+<p class="small" id="billDialogAddress"></p>
+<p>Fee ₦0.00 · From your wallet</p>
+<p class="small">Simulation only · No real money moves. This review expires in 5 minutes.</p>
+<button class="primary" id="billConfirm">Confirm payment</button>
+<button id="billCancel">Cancel</button>
+</dialog>
+<dialog id="billReceipt" aria-labelledby="billReceiptTitle">
+<strong class="receiptBrand">ZubeKobo · Simulated bill receipt</strong>
+<h3 id="billReceiptTitle" tabindex="-1">Bill paid</h3>
+<h2 id="billReceiptAmount"></h2>
+<p id="billReceiptParties"></p><p id="billReceiptWhen"></p>
+<small>Simulated token · not valid for any meter</small><code id="billReceiptToken"></code>
+<p class="small">No real money moved</p>
+<button class="primary" id="billReceiptDone">Done</button><button id="billReceiptPrint">Print receipt</button>
 </dialog>
 <dialog id="receiptDialog" aria-labelledby="receiptTitle">
 <strong class="receiptBrand">ZubeKobo · Simulated receipt</strong>
@@ -146,7 +190,4 @@
 <p class="small">No real money moved</p>
 <button class="primary" id="receiptDone">Done</button><button id="receiptPrint">Print receipt</button>
 </dialog>
-<p class="notice">Simulation only · No real money moves. All names and amounts are fictional.</p>
-<footer>ZubeKobo &nbsp; / &nbsp; Every kobo accounted for.</footer>
-</main>
 </body></html>

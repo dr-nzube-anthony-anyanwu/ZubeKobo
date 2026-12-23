@@ -105,7 +105,7 @@ class WalletOwnershipTests {
                 var upgrade = Flyway.configure().dataSource(db.getJdbcUrl(), db.getUsername(), db.getPassword())
                         .initSql("SET ROLE zk_finance_owner").defaultSchema("finance").createSchemas(false)
                         .locations("classpath:db/finance").cleanDisabled(true).load();
-                assertThat(upgrade.migrate().migrationsExecuted).isOne();
+                assertThat(upgrade.migrate().migrationsExecuted).isEqualTo(2);
                 upgrade.validate();
                 assertThat(upgrade.migrate().migrationsExecuted).isZero();
                 try (var rows = sql.executeQuery("""

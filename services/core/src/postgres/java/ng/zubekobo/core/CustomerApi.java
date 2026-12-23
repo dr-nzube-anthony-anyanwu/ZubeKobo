@@ -65,6 +65,11 @@ class CustomerApi {
     private static final String CONFIRM = INTENTS + "/{id}/confirm";
     private static final String PAYMENTS = BASE + "/payments";
     private static final String PAYMENT = PAYMENTS + "/{id}";
+    private static final String BILLERS = BASE + "/billers";
+    private static final String BILL_INTENTS = BASE + "/bill-intents";
+    private static final String BILL_CONFIRM = BILL_INTENTS + "/{id}/confirm";
+    private static final String BILLS = BASE + "/bills";
+    private static final String BILL = BILLS + "/{id}";
     private static final String[] PAGES = {"/", "/index.html", "/account.css", "/account.js"};
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
     private static final JsonMapper JSON = JsonMapper.builder()
@@ -99,11 +104,14 @@ class CustomerApi {
     private final CustomerSignup signup;
     private final VerifyService verify;
     private final RegisteredTransfers transfers;
+    private final org.springframework.beans.factory.ObjectProvider<BillService> bills;
     private final SecretKeySpec csrfKey;
     private final String sessionCookie;
 
     CustomerApi(CustomerDatabase db, @Value("${zubekobo.customers.origin:loopback}") String origin,
-                @Value("${zubekobo.customers.key:}") String configuredKey) {
+                @Value("${zubekobo.customers.key:}") String configuredKey,
+                org.springframework.beans.factory.ObjectProvider<BillService> bills) {
+        this.bills = bills;
         byte[] key;
         if (configuredKey.isBlank()) {
             // Fine for one local process. A restart changes throttle tags and CSRF proofs, so pages
@@ -137,9 +145,10 @@ class CustomerApi {
                 .csrf(c -> c.ignoringRequestMatchers(BASE + "/**"))
                 .authorizeHttpRequests(r -> r
                         .requestMatchers(HttpMethod.POST, PREAUTH, REGISTER, LOGIN, LOGOUT, ACTIVITY, APPLICATIONS,
-                                INTENTS, INTENTS + "/*/confirm", VERIFICATION + "/notices/*/read").permitAll()
-                        .requestMatchers(HttpMethod.GET, ME, LIMITS, VERIFICATION, HISTORY, PAYMENTS, PAYMENTS + "/*")
-                                .permitAll()
+                                INTENTS, INTENTS + "/*/confirm", VERIFICATION + "/notices/*/read", BILL_INTENTS,
+                                BILL_INTENTS + "/*/confirm").permitAll()
+                        .requestMatchers(HttpMethod.GET, ME, LIMITS, VERIFICATION, HISTORY, PAYMENTS, PAYMENTS + "/*",
+                                BILLERS, BILLS, BILLS + "/*").permitAll()
                         .anyRequest().denyAll())
                 .build();
     }
@@ -352,7 +361,11 @@ class CustomerApi {
         }, SessionStore.digest(token));
         if (rows.isEmpty()) throw new Unauthenticated();
         var me = rows.getFirst();
-        return new Me(me.displayName(), me.username(), me.wallet(), csrf(token));
+        // Available excludes money held for pending bill payments.
+        long holds = transfers.limits(token).activeHoldsKobo();
+        var wallet = new Wallet(me.wallet().reference(), me.wallet().currency(), me.wallet().postedKobo(),
+                Math.subtractExact(me.wallet().postedKobo(), holds));
+        return new Me(me.displayName(), me.username(), wallet, csrf(token));
     }
 
     @PostMapping(ACTIVITY)
@@ -446,6 +459,60 @@ class CustomerApi {
     RegisteredTransfers.Receipt payment(@PathVariable String id, HttpServletRequest request) {
         noBody(request);
         return transfers.receipt(signedIn(token(request)), uuid(id));
+    }
+
+    // ---- bill payments (phase D) ------------------------------------------------------------------
+
+    private BillService billService() {
+        var service = bills.getIfAvailable();
+        if (service == null) throw new NotFound();  // bills are off unless zubekobo.bills.enabled=true
+        return service;
+    }
+
+    @GetMapping(BILLERS)
+    BillService.Catalogue billers(HttpServletRequest request) {
+        noBody(request);
+        signedIn(token(request));
+        return billService().catalogue();
+    }
+
+    @PostMapping(BILL_INTENTS)
+    ResponseEntity<BillService.Review> reviewBill(HttpServletRequest request) {
+        String token = authorizedWrite(request);
+        var data = body(request, Set.of("meterNumber", "amountKobo"));
+        var amount = data.get("amountKobo");
+        if (!amount.isIntegralNumber() || !amount.canConvertToLong()) throw new Malformed();
+        return ResponseEntity.status(201).body(billService().review(token, text(data, "meterNumber"), amount.asLong()));
+    }
+
+    @PostMapping(BILL_CONFIRM)
+    ResponseEntity<BillService.Receipt> confirmBill(@PathVariable String id, HttpServletRequest request,
+                                                    HttpServletResponse response) {
+        noBody(request);
+        String token = authorizedWrite(request);
+        var keys = Collections.list(request.getHeaders("Idempotency-Key"));
+        if (keys.size() != 1) throw new Malformed();
+        var decision = billService().confirm(token, uuid(id), uuid(keys.getFirst()),
+                UUID.fromString(response.getHeader("X-Trace-Id")));
+        int status = decision.replay() ? 200 : switch (decision.receipt().state()) {
+            case "POSTED" -> 201;
+            case "PENDING" -> 202;
+            case "DECLINED" -> 422;
+            default -> 200;  // FAILED: a definitive provider failure, hold released
+        };
+        return ResponseEntity.status(status).body(decision.receipt());
+    }
+
+    @GetMapping(BILLS)
+    BillService.Page billList(HttpServletRequest request) {
+        noBody(request);
+        return billService().list(signedIn(token(request)));
+    }
+
+    @GetMapping(BILL)
+    BillService.Receipt bill(@PathVariable String id, HttpServletRequest request) {
+        noBody(request);
+        return billService().receipt(signedIn(token(request)), uuid(id));
     }
 
     // ---- errors --------------------------------------------------------------------------------
