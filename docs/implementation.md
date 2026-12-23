@@ -8,11 +8,11 @@ The [Windows PowerShell profile](../guides/INSTALLATION.md#keep-gcc-available-in
 
 | Question | Current answer |
 |---|---|
-| What works? | M0–M2 passed their local exit checks. **Phase A is complete:** create account, log in, own ₦100,000 wallet, log out and return, on the local database and in Chrome. Try demo and the independent JDK lab still work. |
-| What changed most recently? | Work moved to [delivery phases](10-Roadmap.md#delivery-phases) and a [mobile plan](Mobile.md) was added. The local volume was backed up, upgraded from public V3 to V5 and provisioned with the customer schemas. |
+| What works? | M0–M2 and **delivery phases A–G** are complete on the local database and in Chrome: accounts, Verify Tiers 1–3, transfers within limits, electricity bills through the Go simulator, savings goals, simulated loans, the private Command dashboard with staff MFA and Tier 3 review, a unified statement with print and CSV, saved recipients and an inbox. Try demo and the independent JDK lab still work. |
+| What changed most recently? | Phase G (statement, saved recipients, inbox, Command activity filter) was built, verified on throwaway databases including an upgrade from phase F, then applied to the local volume with a backup. All 60 local statements equal their balances. |
 | What comes next? | **Phase G is complete** and on the local volume: unified statement, period statements, saved recipients and inbox. Every Chrome check passed there. Next are the later milestones, starting with Next.js (M5). |
 | What must remain true? | Java alone changes balances. A missed reply, deadline, missing lookup or pending status never authorizes a release, second payment or redirect. Keep every operation synthetic and local. |
-| What remains unverified? | End-to-end T05, reservation races after restart, live signed service traffic, deployment controls and all future AI features. See [open work](#open-work). |
+| What remains unverified? | Passkeys (WebAuthn) for staff, hosted TLS and a separate staff origin, shared rate limits across instances, screen-reader testing, and all future AI features. See [open work](#open-work). |
 
 For installation and editor setup, see [the central installation guide](../guides/INSTALLATION.md). From the root, run `.\scripts\Test-Go.ps1` to check Go without a global PATH change.
 
@@ -77,12 +77,12 @@ Use [PostgreSQL startup and recovery](../guides/POSTGRES.md) for role provisioni
 
 ## Open work
 
-- **M3** needs settlement, release, scheduled outbox delivery, network replay protection across restarts and TLS integration. Test repeated settlement, definitive failure and an internal payment racing a reservation after restart.
+- **Payments.** Phase D settles or releases registered bill holds exactly once across provider crashes. Still open: backoff while the provider is down, more than one worker, airtime, data and TV, non-zero fees, a staff tool for provider CONFLICT, and serializing logout with confirmations. Demo M3.9 is deliberately not built.
+- **Staff security.** Authenticator codes stand in for WebAuthn passkeys, the stored authenticator key is not separately encrypted, and there is one staff member. Staff management, two-person approval and a separate hosted staff origin are open. See [document 04](04-Security.md#owner-provisioning-and-mfa).
+- **Customer features.** No interest, savings schedules, penalties or collections. Notifications start from the phase G upgrade, with no push or email. Statements are simulated, not official documents. Spending analytics and AI explanations wait for M4.
 - **Operational risk** includes shared rate limits, cleanup during prolonged downtime, hosted TLS and cookie settings, monitoring, dependency checks, rollback drills and resource measurements. The current installation is loopback only. T12 has partial evidence.
 - **Product validation** still needs screen-reader testing, native print preview, projector checks, a five-person usability study and broader accessibility tests. Local Chrome evidence covers selected screens and widths.
-- **Later design** includes Python FastAPI with a dedicated service environment, scoring, LangGraph and OpenRouter, then Next.js and TypeScript with their own package management. No live model call, provider integration, public deployment or hosting claim follows from the design documents.
-
-- **Product expansion** needs the [P1 isolation test](09-Testing.md#expansion-acceptance-catalogue), customer authentication and separate staff provisioning, MFA and revocation. No registered or staff route is currently available. Keep all [V5 recovery precautions](../guides/POSTGRES.md#recovery).
+- **Later design** includes the Next.js front end (M5), Python FastAPI with scoring and gated OpenRouter (M4), release checks (M6) and the mobile app (M8). No live model call, provider integration, public deployment or hosting claim follows from the design documents. Keep all [recovery precautions](../guides/POSTGRES.md#recovery).
 
 ## How to maintain this record
 

@@ -22,10 +22,10 @@ P1.3 connects [shared login limits](docs/05-Database.md#p13-customer-login-limit
 
 | Component | State | Entry point |
 |---|---|---|
-| Registered accounts | Phases A and B complete. Create account, finish setup to Tier 1, send to another account within [Verify](docs/KYC.md) limits, receipts and activity. Verified over HTTP on disposable PostgreSQL and in Chrome. Needs the [local setup](guides/POSTGRES.md#customer-accounts), rerun for each phase. | [Open ZubeKobo](http://127.0.0.1:8080) |
+| Registered accounts | Phases A–G complete and running on the local database. Create account, [Verify](docs/KYC.md) Tiers 1–3, send money within tier limits, pay simulated electricity bills, savings goals and simulated loans, one statement with print and CSV download, saved recipients and an inbox. Verified over HTTP on disposable PostgreSQL and in Chrome. Needs the [local setup](guides/POSTGRES.md#customer-accounts), rerun after each phase. | [Open ZubeKobo](http://127.0.0.1:8080) |
 | PostgreSQL demo wallet | M2 verified locally. The 30-minute Ada and Emeka simulation behind **Try demo**. | [Open wallet](http://127.0.0.1:8080/wallet.html) |
 | Standalone teaching wallet | M1 verified locally with JDK 21 | [Open lab](http://127.0.0.1:8068) |
-| Command (staff) | Phase F. Private owner dashboard at `/command.html` with its own login, authenticator codes, permissions and audit. Off until you bootstrap the owner. | [Open Command](#open-command) |
+| Command (staff) | Phase F, filters added in phase G. Private owner dashboard at `/command.html` with its own login, authenticator codes, permissions, Tier 3 review and audit. On the local machine the owner is enrolled with review access. | [Open Command](#open-command) |
 | Payment simulator | Phase D. Go serves signed requests over pinned TLS on 127.0.0.1:8090 with a durable journal. Java settles or releases registered bill holds exactly once and recovers after a lost reply or provider crash. | [Local service](contracts/provider-v1.md#local-service--phase-d) |
 | Financial intelligence, Next.js and hosting | Planned | [Roadmap](docs/10-Roadmap.md) |
 
@@ -92,7 +92,7 @@ Start the simulator in a second terminal from the repository root with `.\script
 
 ### Upgrade your tier
 
-After Tier 1 the same card offers **Tier 2 · Plus** (₦100,000 per payment, ₦200,000 per day). Choose a sample selfie, or **Use my camera**: the picture stays in the page, the camera turns off after capture and only the step name is sent. Sample B shows a rejection. Then **Tier 3 · Enhanced** (₦500,000 and ₦1,000,000): choose a fictional address and a watermarked sample bill. A labelled simulated reviewer decides after about 20 seconds. A five-month-old bill or a bill for another address is rejected, and you keep your current tier. Decisions appear as notices, and **Verification history** lists every step. Phase C adds verify V2, so run the setup script again with the core stopped. Phase B adds new database schemas, so run `.\scripts\Enable-CustomerAccounts.ps1` again with the core stopped. It backs up first and skips what already exists.
+After Tier 1 the same card offers **Tier 2 · Plus** (₦100,000 per payment, ₦200,000 per day). Choose a sample selfie, or **Use my camera**: the picture stays in the page, the camera turns off after capture and only the step name is sent. Sample B shows a rejection. Then **Tier 3 · Enhanced** (₦500,000 and ₦1,000,000): choose a fictional address and a watermarked sample bill. With Command off, a labelled simulated reviewer decides after about 20 seconds. With Command on, a staff member with review access decides in [Command](#open-command). A five-month-old bill or a bill for another address is rejected, and you keep your current tier. Decisions appear as notices, and **Verification history** lists every step. Phase C adds verify V2, so run the setup script again with the core stopped. Phase B adds new database schemas, so run `.\scripts\Enable-CustomerAccounts.ps1` again with the core stopped. It backs up first and skips what already exists.
 
 ## Open Command
 
