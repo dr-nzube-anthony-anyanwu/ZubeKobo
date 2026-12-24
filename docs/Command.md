@@ -87,3 +87,7 @@ Command will also cover [ZubeKobo Verify](KYC.md): tier distribution, upgrade ba
 ## Status · phase F, 23 December 2026
 
 Built locally: one-time owner setup, password plus authenticator code, the overview for today, 7 days and 30 days in Lagos time, masked activity, Tier 3 review with a fresh code and the append-only staff audit. The owner starts read-only. Review is a separate grant. Not yet built: the public sample preview, trends, fraud and health panels, filters, exports, staff management and AI cost reporting. See [README](../README.md#open-command).
+
+## Status · phase I, 24 December 2026
+
+**PIN resets and security** appears for staff with `SECURITY_REVIEW`. It shows masked reset requests (with wrong-PIN and lockout counts for the day), Shield's observation counts by reason and masked security activity. Approving or rejecting a reset needs a fresh authenticator code and is audited (`decide pin recovery`). Approval ends the customer's sessions; the customer then sets a new PIN after their password. Staff never see, set or approve a PIN or a payment.

@@ -15,7 +15,10 @@
 | E · Savings and loans | P3, P5 | Savings goals, loan application, disbursement and repayments. |
 | G · Everyday banking | Rest of P2, P6 statements and notifications | **Complete 23 Dec 2026.** Unified statement, period statements, saved recipients and inbox. |
 | F · Staff and Command | P1.4, Command 1–5 | **Complete 23 Dec 2026.** Separate staff login with MFA and the private owner dashboard, including verification review. Authenticator codes now, passkeys at release. |
-| Later | M4, M5, M6, M7, M8 | AI insights, Next.js, release checks, optional depth and the [mobile app](Mobile.md). |
+| H · Account numbers | [Specification](ZubeKobo-Account-Numbers.md) | **Complete 24 Dec 2026.** Ten-digit account numbers, Send by number, Receive with share card and QR. |
+| M5 · New customer pages | M5 | **Complete 24 Dec 2026.** Every customer screen in Next.js at `/`; previous pages at `/classic`. |
+| I · Transaction approval | [Specification](ZubeKobo-Transaction-Security.md) | **Complete 24 Dec 2026.** PIN or passkey for every money action, lockout, freeze, sessions, staff PIN reset review, Security Centre, Shield observing only. |
+| Later | M4, M6, M7, M8 | AI insights, release checks, optional depth and the [mobile app](Mobile.md). |
 
 ## Product workstreams
 

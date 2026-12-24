@@ -21,6 +21,8 @@ The registered ledger supports transfers between owners. The initiator owns the 
 
 A durable provider worker accepts committed payment work under a service grant. Customer cookies, sessions and CSRF tokens cannot become queue credentials. Commit first, release locks, call the bounded Go simulator and then re-lock the payment to apply evidence. Keep M3.8's no-second-PUT rule and retain the hold through uncertainty. Go has no database or user administration authority.
 
+Phase I puts a transaction-approval step between the customer chain and the ledger: `TransactionSecurity` verifies a PIN or passkey proof for each money request and records the attempt in the `security` schema, and only the approval-checking pool role (`zk_customer_approved`) can execute the money functions.
+
 Command uses separate staff authentication and read-only projections from committed registered business records. Aggregate without account locks. Mask before serialization, audit accesses through a separate append-only writer and deny sensitive reads when required audit cannot be recorded. Exports and AI inherit the same restrictions. See [Command requirements](Command.md) and [planned APIs](06-Contracts.md#private-command-api).
 
 ### Clients
