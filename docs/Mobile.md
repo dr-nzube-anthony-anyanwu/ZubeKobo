@@ -1,8 +1,8 @@
 # ZubeKobo | Future mobile application
 
-**Planning requirement · 23 December 2026 · Simulation only · Nothing to install yet**
+**Planning requirement · 23 December 2026 · M8.0–M8.1 preview built 24 December 2026 · Simulation only**
 
-ZubeKobo will later have an Android and iOS app built with React Native, Expo and TypeScript. It will sit beside the Next.js web app and private ZubeKobo Command. **Do not build the app or install React Native or Expo yet.** This document makes sure today's backend work does not block it. The mobile milestone is [M8](10-Roadmap.md#m8--mobile-application).
+ZubeKobo will later have an Android and iOS app built with React Native, Expo and TypeScript. It will sit beside the Next.js web app and private ZubeKobo Command. On 24 December 2026 the owner approved starting M8 ahead of the optional M7, with the M6 release checks still open. The first slice, a fixture-only Expo Go preview under [`mobile/`](../mobile/README.md), is built (see [M8.0–M8.1](#m80m81--expo-go-preview-24-december-2026)). Native sign-in, device management and every connected feature below are still **not built**. This document also makes sure backend work does not block them. The mobile milestone is [M8](10-Roadmap.md#m8--mobile-application).
 
 ## What the app must be able to do
 
@@ -41,4 +41,65 @@ M8 starts after the web customer flows (phases A–E) and M6 release checks. The
 
 ## Phase I · transaction approval in the app (not built)
 
-There is no React Native app yet, so phase 9 of the transaction-security prompt is documentation only, and no native control is shown anywhere. The API is ready: the app sends the same `pin` or `passkey` proof with each money request. Passkeys on Android and iOS need the platform credential managers and an RP ID that is a real domain with associated-domain files (`assetlinks.json`, `apple-app-site-association`), so they wait for a hosted origin (M6). Until then the app should offer the PIN only. Keep the PIN out of secure storage, logs and crash reports: hold it in memory only until the request is sent. Device biometrics may unlock the app, but they must never stand in for the server-verified proof.
+The M8.1 preview has no sign-in and no money actions, so phase 9 of the transaction-security prompt is still documentation only, and no native approval control is shown anywhere. The API is ready: the app sends the same `pin` or `passkey` proof with each money request. Passkeys on Android and iOS need the platform credential managers and an RP ID that is a real domain with associated-domain files (`assetlinks.json`, `apple-app-site-association`), so they wait for a hosted origin (M6). Until then the app should offer the PIN only. Keep the PIN out of secure storage, logs and crash reports: hold it in memory only until the request is sent. Device biometrics may unlock the app, but they must never stand in for the server-verified proof.
+
+## M8.0–M8.1 · Expo Go preview (24 December 2026)
+
+**What it is.** A native Android preview of "One payday in Abuja", built with Expo SDK 58, React Native 0.88 and strict TypeScript in [`mobile/`](../mobile/README.md), from the [M8 kit](m8-claude/). Welcome shows the ZK mark, "Every kobo accounted for." and one action, **Explore a payday**. Five tabs follow: Home (₦65,000.00 available, ₦25,000.00 saved, Tier 1, a ten-digit fictional account number, Hide), Payments (the electricity receipt, a read-only Shield walkthrough and an illustrative transfer review whose **Preview hold** reserves ₦20,000), Savings (the laptop goal at 25%), Insights (a prewritten note on the 25% allocation) and Profile (the sample-data notice, development screen states and **Exit preview**). The figures come from the web story: ₦100,000 opening credit, ₦10,000 electricity, ₦25,000 saved.
+
+**Boundary.** Everything is fixture data in one pure reducer behind one provider (`mobile/src/fixtures`). There are no login inputs, no network calls, no storage, no PIN, no payment engine, no AI and no staff screen. Java, Go, Python, the web app, the database, the firewall and secrets are unchanged. The development screen states (loading, empty, error) are compiled in only for development builds (`__DEV__`), so a release or connected build never shows them.
+
+**Design.** Brand colours and the approved ZK mark (drawn from its SVG paths; icon, adaptive icon and splash rendered from the same paths). Inter, Plus Jakarta Sans and JetBrains Mono ship inside the app from `@expo-google-fonts`; nothing is downloaded at run time. Money is integer kobo, formatted by hand. Account numbers stay ten-digit strings. Touch targets are at least 48 dp, TalkBack labels read naira in words, Hide also hides amounts from TalkBack, font scaling stays on (the tab bar grows with it), safe areas are respected and transitions stop when the phone asks for reduced motion. A hold is always shown as reserved and not sent, never as a debit. Every text and background pair meets WCAG AA (the lowest is muted text on ivory at 5.99:1).
+
+### Results on 24 December 2026 (no phone yet)
+
+| Check | Result |
+|---|---|
+| `npm run check` in mobile: `tsc --noEmit` (app and tests), 13 unit tests, `expo lint`, `expo install --check` | Pass |
+| `npx expo-doctor` | 20/20 checks passed |
+| `npx expo export --platform android` to a disposable folder | Pass: one Hermes bundle, 2.8 MB, only the six font weights used |
+| Metro in Expo Go mode: the Android manifest (SDK 58.0.0, name ZubeKobo) and the Android development bundle | Pass: 1,461 modules bundled |
+| Layout review through the web export in Chrome at 412 × 915 and 360 × 740 (react-native-web, **not phone evidence**) | Pass: one action on Welcome; ₦65,000.00 and ₦25,000.00; balance and shortcuts above the fold with 48 px targets; Hide masks text and labels; three simultaneous taps reserve once; ₦45,000 / ₦20,000 / ₦25,000 shared across tabs; cancel back to ₦65,000; receipt and Back; Exit resets; no sideways scrolling; no request leaves the local server. Development states (loading, empty, error, Retry) pass against live Metro and are absent from the production export |
+| No nested Git repository; no file outside `mobile/` and the docs changed | Pass |
+| `npm audit` | 7 advisories (5 moderate, 2 high) in transitive packages: `minimatch` and `@expo/fingerprint` in Expo's build tooling, `css-select`, `css-what` and `domutils` in react-native-svg's SVG-text parser, which the app does not use. The only offered fix is a forced, breaking change of the SDK. No untrusted input reaches them in the preview; recheck at the next SDK |
+
+The create-expo-app template also created an empty `mobile/.git`, a Claude plugin setting, editor save actions and starter screens. They were removed before any commit; the template's useful Expo rules moved into [mobile/CLAUDE.md](../mobile/CLAUDE.md).
+
+### Acceptance log
+
+Every check starts untested. Record the phone model and Android version, Expo Go version, Expo SDK (58), Git revision, date, what you saw and Pass, Fail or Blocked.
+
+| Check | Device | Revision | Date | Observed | Result |
+|---|---|---|---|---|---|
+| Android bundle succeeds; no nested Git repository; no changes to web or backend | Windows build machine | M8.1 commit | 24 Dec 2026 | Export, Metro manifest and bundle as above | Pass (bundling only) |
+| Welcome opens without banking services; all tabs work; Back returns predictably | | | | | Untested on a phone |
+| ₦65,000 available and ₦25,000 saved; Hide also masks from TalkBack | | | | | Untested on a phone |
+| Hold and cancel keep totals through rapid taps and tab switches | | | | | Untested on a phone |
+| Profile shows loading, empty and error in development; Retry restores; Exit resets | | | | | Untested on a phone |
+| No clipped totals or blocked buttons at normal and increased text size | | | | | Untested on a phone |
+| Screenshots of Welcome, Home, a held transfer and Insights, fictional data only | | | | | Untested on a phone (layout-review images are in `build/screens/mobile`, not phone evidence) |
+| Physical-device results recorded separately from bundling and automated tests | | | | | Untested |
+
+### Expo Go limits
+
+Expo Go is a host app, so some things cannot be judged in it: it shows its own icon and loading screen rather than ZubeKobo's icon and splash, runs a development bundle (slower than a release build) and includes only the native modules it bundles. The icon, adaptive icon and splash are configured in `app.json` and need a standalone build to check. No standalone build exists, and making one with a paid or cloud service needs approval.
+
+### Blocked or still open
+
+- Every phone check above, until the run on your Android phone.
+- Standalone build evidence (icon, splash, release performance).
+- iOS: no Mac or iPhone has been used.
+- M8.2 (authentication screens) has not started. M6 stays open.
+
+### Proposal: the phone talking to the local Spring service over USB (later)
+
+The core listens only on `127.0.0.1:8080`, and it should stay there. Rather than binding it to the Wi-Fi address or opening a tunnel, a later step can use Android's own USB forwarding: with Android platform tools installed (not installed today) and USB debugging switched on, `adb reverse tcp:8080 tcp:8080` makes `127.0.0.1:8080` on the phone reach the laptop's loopback port through the cable. Nothing listens on the network and the firewall is unchanged. The same trick (`adb reverse tcp:8081 tcp:8081` with `npx expo start --localhost`) can also carry Metro if Wi-Fi isolation ever blocks Expo Go.
+
+That only solves transport. The app must not reuse the browser's way of signing in:
+
+- **Sign-in today is browser-only.** `POST /api/v1/customer/preauth` demands an exact browser `Origin` and sets the HttpOnly binding cookie `zk-preauth` (`__Host-zk-preauth` over HTTPS); `POST /customer/login` then sets the HttpOnly `zk_customer` cookie (`__Host-zk-customer` over HTTPS); writes need the `X-CSRF-Token` proof. A native app must not fake an `Origin` header, copy cookies by hand or skip the CSRF proof. Those checks stay exactly as they are for the web.
+- **M8.3 needs new Java routes, designed and tested first.** As this document already requires: a separate native sign-in route on its own Spring Security chain, an `Authorization: Bearer` device session (the stored session is already an opaque token kept as a digest), device registration and revocation, refresh-token rotation, native routes that reject cookies and browser proofs, and browser routes that reject bearer tokens (T24). None of these exist yet, and the app will call only routes that are in [openapi.yaml](../contracts/openapi.yaml).
+- **Passwords and PINs.** The app never stores a password. A transaction PIN stays in memory until its request is sent, never in secure storage, logs or crash reports. Pending idempotency keys go in secure storage until the outcome is known.
+- **Passkeys wait.** Android passkeys need a real RP ID domain with `assetlinks.json`, so they cannot work over loopback or USB. Until a hosted origin exists (M6), the app offers the PIN only.
+- **Limits.** Over `adb reverse` the phone's requests arrive from `127.0.0.1`, so they share the laptop's per-IP sign-up and login budgets (5 sign-ups an hour, 10 logins in ten minutes). That is fine for one tester. Per-device budgets come with the native routes.
+- **Money.** Java and PostgreSQL keep deciding every balance, limit, hold and approval. The app only shows what Java returns.

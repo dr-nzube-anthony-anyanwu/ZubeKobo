@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "ZubeKobo",
+    "slug": "zubekobo-mobile",
+    "version": "0.1.0",
+    "description": "ZubeKobo mobile preview: one fictional payday in Abuja. Sample funds only.",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "zubekobo",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FAF8F2",
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#063F36",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#063F36",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 160
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

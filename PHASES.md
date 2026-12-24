@@ -23,8 +23,8 @@
 | **New pages are the main site** | Since 24 December 2026 http://127.0.0.1:8080 shows the new design; the previous pages stay at `/classic` and old `/preview` links redirect. |
 | **Transaction approval** | Phase I: a six-digit PIN or a passkey approves every payment, bill, savings move, loan, repayment and saved recipient, one action at a time. Lock after five wrong tries, freeze, sign out everywhere, a staff-reviewed PIN reset in Command, a Security Centre and Shield observations. Verified on throwaway databases on 24 December 2026, including an upgrade from today's build run twice and a rollback, then applied to your database with a backup the same day. All 12 Chrome checks then passed on your database. |
 | **Shield and insights** | M4: unusual transfers are held for a person to check (released once or rejected in Command, or cancelled by the customer), explained in plain words; a monthly Insights page. A decision-tree model trained on synthetic data plus written rules; AI wording through OpenRouter, checked against the facts and capped at $0.50. Verified on throwaway databases on 24 December 2026, including an upgrade from today's build run twice and a rollback, then applied to your database with a backup the same day, live AI on. |
-| **Latest** | Story v2 (24 Dec 2026): the new public homepage and typed fictional Verify entry at every tier, verified on a throwaway database and applied to your database (verify V5, backup first). |
-| **Building next** | M6 release checks: a screen-reader pass, the lab and connected-scenario re-runs, and a hosting write-up (no deployment). Then optional depth (M7) and the mobile app (M8). |
+| **Latest** | M8.0–M8.1 (24 Dec 2026): a native Android preview of the payday story in [`mobile/`](mobile/README.md) for Expo Go, with fictional data only (no sign-in, network or money). Checks, Android bundling and a layout review pass; the run on your phone is still to do. Before that, Story v2: the new public homepage and typed fictional Verify entry at every tier. |
+| **Building next** | Your Expo Go run of the M8.1 preview on an Android phone, then M8.2 sign-in screens. M6 release checks stay open: a screen-reader pass, the lab and connected-scenario re-runs, and a hosting write-up (no deployment). Optional depth (M7) later. |
 
 **How to follow the plan.** Work now moves in [delivery phases](#delivery-phases). Each phase ends with something you can open and use. P stages describe what customers can do, Command stages describe private staff tools and M milestones cover the supporting technology. A phase groups several of them.
 
@@ -44,7 +44,8 @@
 | M5 · New customer pages | **Complete** 24 Dec 2026, live at `/` | Every customer screen in Next.js: homepage, sign-up, sign-in, dashboard, send money, Verify, bills, savings, loans, statement, inbox and saved recipients. Each remaining screen moves in its own slice. |
 | M4 · Shield and insights | **Complete** 24 Dec 2026 | Risk model on synthetic data ([report](services/intelligence/reports/m4-experiment.md)), Java review policy with real holds, Command review queue, checked AI explanations and monthly insights ([design and deviations](docs/07-AI.md#implementation--m4-24-december-2026), [results](docs/09-Testing.md#m4--shield-holds-ai-explanations-and-insights)). |
 | M6 · Release checks | **In progress** since 24 Dec 2026 | [Release register](docs/M6-Release-Checks.md): scans clean after two fixes, T01–T27 inventory, performance targets met locally, restore drill passed, ZAP baseline clean after three fixes; next a screen-reader pass. No hosting or publication. |
-| Later | Planned | Optional depth (M7) and the [mobile app](docs/Mobile.md) (M8). |
+| M8 · Mobile app | **M8.0–M8.1 built** 24 Dec 2026, started ahead of M7 with approval | [Expo Go preview](docs/Mobile.md#m80m81--expo-go-preview-24-december-2026) of the payday story with fixture data only: checks, Android bundle and layout review pass; phone checks untested. Next: your phone run, then M8.2 sign-in screens. Native sign-in, devices, biometrics and push are not built. |
+| Later | Planned | Optional depth (M7). |
 
 [Delivery phases](#delivery-phases) · [Customer stages](#customer-stages) · [Command stages](#command-stages) · [Engineering milestones](#engineering-milestones) · [Test evidence](#test-evidence) · [Latest handoff](docs/implementation.md#resume-here)
 
@@ -88,7 +89,7 @@ Read [the current handoff and implementation history](docs/implementation.md) be
 | M5 • Next.js | **Complete locally** 24 Dec 2026: every customer screen served by Java at `/`, previous pages at `/classic`. T08 and T11 to record with real people (usability target) | Build customer views and isolated Lab scenarios against verified APIs. Keep private Command separately gated. Pass T08 and T11 |
 | M6 • Release | Planned | Verify all tests, resource limits, security and rollback. Only then consider Vercel, Render and Neon. Measure T10 and T12. No automatic deployment |
 | M7 • Optional depth | Planned | Add Kafka for a second consumer, tracing and local Kind independently. Demonstrate one recovery test per addition |
-| M8 • Mobile | Planned | Expo, React Native and TypeScript app with native authentication, device management, biometric unlock and push. See [the mobile plan](docs/Mobile.md). T24 |
+| M8 • Mobile | M8.0–M8.1 Expo Go preview built 24 Dec 2026 (fixture data only; bundling and automated checks pass, phone run pending) | Phone run of the M8.1 acceptance log, then M8.2 sign-in screens, M8.3 native authentication routes in Java, device management, biometric unlock and push. See [the mobile plan](docs/Mobile.md). T24 |
 
 ### Engineering steps
 

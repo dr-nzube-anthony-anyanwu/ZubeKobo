@@ -16,6 +16,7 @@ Start here whenever a project task needs a tool, extension, account or configura
 | Check for data races | [MinGW-w64 compiler](#optional-race-detector) | Verified with MSYS2 UCRT64 GCC 16.2.0 and the [Windows PowerShell profile](#keep-gcc-available-in-new-terminals). |
 | Work on the wallets | [Java and database setup](#other-project-tools) | JDK 21, Git, Docker CLI, Node and Java extension pack detected |
 | Run the intelligence service | [M4 intelligence service](#m4-intelligence-service) | Python 3.13.6, environment in services/intelligence/.venv, key created |
+| Preview the mobile app on Android | [M8 mobile preview](#m8-mobile-preview-expo-go) | Node 24 and the packages in mobile/package-lock.json installed. Expo Go on the phone is yours to install |
 
 This inventory describes one checkout. The portable SDK and generated caches are ignored by Git. A fresh clone or removal of build/ means you need Go again unless it is already installed on Windows.
 
@@ -190,6 +191,33 @@ npm ci
 
 **Known issue on exFAT drives.** Webpack builds fail on exFAT with `EISDIR … readlink`. The project uses the default Turbopack build, which works on this SSD.
 
+## M8 mobile preview (Expo Go)
+
+**Why.** M8 adds a React Native app under mobile/. The M8.1 preview runs inside **Expo Go**, a free app from Google Play, so you need no Android Studio, emulator, USB cable, developer account or paid build service. The preview uses fictional data only: PostgreSQL, Go, Spring and Python can stay off.
+
+**Check what you have first.** `node --version` and `npm --version` in a new PowerShell terminal. Expo SDK 58 needs a current Node LTS; Node 24.18.0 and npm 11.5.2 were already installed on the checked machine. Nothing is installed globally: commands run through `npx.cmd` (use `npx.cmd` rather than `npx` if PowerShell blocks scripts).
+
+**On the phone.** Install [Expo Go](https://play.google.com/store/apps/details?id=host.exp.exponent) from Google Play (free). Expo Go from Google Play runs the current stable SDK; on 24 December 2026 npm listed SDK 58 as the current stable release (59 was still a pre-release). If Expo Go says the project is incompatible, report both version numbers before anything is changed.
+
+**Install the pinned packages, once.** From the repository root:
+
+```powershell
+Set-Location .\mobile
+npm ci
+```
+
+This installs exactly the versions in mobile/package-lock.json into mobile/node_modules (ignored by Git) and changes nothing outside mobile/. On the external SSD with a slow connection the first install took about 17 minutes; later installs use npm's cache.
+
+**Verify.** Still in mobile/, `npm run check` should end with `Dependencies are up to date`, after the type check, 13 passing unit tests and a clean lint.
+
+**Run it.** `npx.cmd expo start --go`, then scan the terminal's QR code with Expo Go. Step-by-step instructions and what each screen should show: [mobile/README.md](../mobile/README.md).
+
+**Network.** The phone and the laptop must be on the same trusted Wi-Fi, with no guest or client isolation. Expo Go reaches Metro on the laptop's port 8081 over that Wi-Fi. On the checked machine Windows treats the home Wi-Fi as a **Public** network, which normally blocks the phone. If Expo Go cannot connect and the Wi-Fi is your own trusted network, set it to Private (Settings → Network & internet → Wi-Fi → your network → Private network) and, when Windows asks about Node.js, allow it on **private networks only**. Keep the firewall switched on. Never expose port 8080 or start a public tunnel for this preview.
+
+**Recovery.** Delete mobile/node_modules and run `npm ci` again. Stop Metro with Ctrl+C before unplugging the SSD.
+
+**Cost and system changes.** None, apart from the network category above if you choose to change it.
+
 ## Other project tools
 
 | Stage | Install or configure only when needed | Detailed instructions |
@@ -202,6 +230,7 @@ npm ci
 | M4 | Python 3.13 (checked: 3.13.6) with a private environment in services/intelligence/.venv and the locked libraries. See [M4 intelligence service](#m4-intelligence-service) | [Runtime boundaries](STACK.md) |
 | Phase I | Nothing new. The PIN pepper file from `scripts/New-PinPepper.ps1`. Passkeys need http://localhost:8080 | [Phase I](#phase-i-transaction-approval), [upgrade and rollback](POSTGRES.md#phase-i--transaction-approval-done-24-december-2026) |
 | M5 | Node.js 20.9 or newer (checked: 24.18.0) and the packages pinned in web/package-lock.json. Nothing global. See [M5 customer pages](#m5-customer-pages) | [web/README.md](../web/README.md) |
+| M8 | Node 24 (checked) and the packages pinned in mobile/package-lock.json; Expo Go on an Android phone. Nothing global. See [M8 mobile preview](#m8-mobile-preview-expo-go) | [mobile/README.md](../mobile/README.md) |
 | Hosting and AI services | Deferred. No paid accounts, hosted resources or live keys needed for current work | [Account planning](ACCOUNTS.md) |
 
 ## Troubleshooting and maintenance

@@ -1,0 +1,68 @@
+import { Pressable, StyleSheet, View, type PressableProps } from "react-native";
+
+import { AppText } from "@/components/ui/AppText";
+import { Icon, type IconName } from "@/components/ui/Icon";
+import { colors, radius, space, TOUCH } from "@/theme";
+
+type Tone = "primary" | "secondary" | "quiet" | "danger";
+
+type Props = Omit<PressableProps, "children" | "style"> & {
+  label: string;
+  tone?: Tone;
+  icon?: IconName;
+  /** Extra words for TalkBack when the visible label alone is not enough. */
+  hint?: string;
+};
+
+// Every button is at least 48 dp tall and says what it does. Disabled buttons stay readable.
+export function Button({ label, tone = "primary", icon, hint, disabled, ...rest }: Props) {
+  const t = tones[tone];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      android_ripple={{ color: t.ripple }}
+      style={({ pressed }) => [
+        styles.base,
+        { backgroundColor: t.bg, borderColor: t.border },
+        disabled && styles.disabled,
+        pressed && styles.pressed,
+      ]}
+      {...rest}
+    >
+      <View style={styles.row}>
+        {icon ? <Icon name={icon} size={20} color={t.fg} /> : null}
+        <AppText variant="strong" style={[styles.text, { color: t.fg }]}>
+          {label}
+        </AppText>
+      </View>
+    </Pressable>
+  );
+}
+
+const tones: Record<Tone, { bg: string; fg: string; border: string; ripple: string }> = {
+  // Dark text on lime, always.
+  primary: { bg: colors.lime, fg: colors.ink, border: colors.lime, ripple: "#A9DB2E" },
+  secondary: { bg: colors.white, fg: colors.emerald, border: colors.emerald, ripple: colors.line },
+  quiet: { bg: "transparent", fg: colors.emerald, border: colors.line, ripple: colors.line },
+  danger: { bg: colors.white, fg: colors.error, border: colors.error, ripple: colors.errorBg },
+};
+
+const styles = StyleSheet.create({
+  base: {
+    minHeight: TOUCH,
+    borderRadius: radius.control,
+    borderWidth: 1.5,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm + 2,
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm, flexWrap: "wrap" },
+  text: { textAlign: "center" },
+  disabled: { opacity: 0.5 },
+  pressed: { opacity: 0.85 },
+});

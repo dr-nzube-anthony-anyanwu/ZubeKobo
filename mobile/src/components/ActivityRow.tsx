@@ -1,0 +1,63 @@
+import { Pressable, StyleSheet, View } from "react-native";
+
+import { AppText } from "@/components/ui/AppText";
+import { Icon, type IconName } from "@/components/ui/Icon";
+import { formatKobo, HIDDEN_AMOUNT, spokenKobo } from "@/lib/money";
+import { colors, space, TOUCH } from "@/theme";
+
+type Props = {
+  icon: IconName;
+  title: string;
+  detail: string;
+  amountKobo: number;
+  hidden: boolean;
+  /** A hold is shown as reserved money, never as a completed debit. */
+  pending?: boolean;
+  onPress?: () => void;
+};
+
+export function ActivityRow({ icon, title, detail, amountKobo, hidden, pending, onPress }: Props) {
+  const amount = hidden ? HIDDEN_AMOUNT : `${amountKobo > 0 ? "+" : ""}${formatKobo(amountKobo)}`;
+  const spoken = `${title}. ${detail}. ${hidden ? "Amount hidden" : pending ? `${spokenKobo(Math.abs(amountKobo))} reserved, not sent` : spokenKobo(amountKobo)}`;
+  const content = (
+    <>
+      <View style={[styles.icon, pending && styles.iconPending]}>
+        <Icon name={icon} size={18} color={pending ? colors.warning : colors.emerald} />
+      </View>
+      <View style={styles.text}>
+        <AppText variant="strong">{title}</AppText>
+        <AppText variant="small">{detail}</AppText>
+      </View>
+      <AppText variant="amount" style={[styles.amount, pending && { color: colors.warning }]}>
+        {amount}
+      </AppText>
+    </>
+  );
+  if (!onPress) {
+    return (
+      <View style={styles.row} accessible accessibilityLabel={spoken}>
+        {content}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={spoken}
+      accessibilityHint="Opens the receipt"
+      android_ripple={{ color: colors.line }}
+      style={styles.row}
+    >
+      {content}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { minHeight: TOUCH + 8, flexDirection: "row", alignItems: "center", gap: space.sm + 4, paddingVertical: space.sm },
+  icon: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#EAF7C8", alignItems: "center", justifyContent: "center" },
+  iconPending: { backgroundColor: colors.warningBg },
+  text: { flex: 1 },
+  amount: { textAlign: "right", flexShrink: 0, maxWidth: "45%" },
+});
