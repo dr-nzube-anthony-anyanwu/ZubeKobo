@@ -573,11 +573,17 @@ function SavedRecipients({
 function HeldStep({ paymentId, csrf, onAnother }: { paymentId: string; csrf: string | null; onAnother: () => void }) {
   const [hold, setHold] = useState<Hold | null>(null);
   const [failed, setFailed] = useState(false);
+  const tries = useRef(0);
   const load = useCallback(async () => {
     const r = await call<{ items: Hold[] }>("holds").catch(() => null);
     const found = r?.status === 200 ? r.data?.items.find((h) => h.paymentId === paymentId) : undefined;
     if (found) setHold(found);
     else setFailed(true);
+    // M4: the AI wording is written in the background; look again a few times while it is.
+    if (found?.explanation?.updating && tries.current < 4) {
+      tries.current += 1;
+      setTimeout(() => void load(), 2500);
+    }
   }, [paymentId]);
   useEffect(() => {
     void load();

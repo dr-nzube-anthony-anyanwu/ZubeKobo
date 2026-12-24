@@ -1352,6 +1352,8 @@ export interface components {
              * @enum {unknown}
              */
             source: "MODEL" | "TEMPLATE";
+            /** @description Present and true while checked AI wording is being written in the background; ask again in a few seconds. Requests never wait on the AI */
+            updating?: boolean;
         };
         Hold: {
             paymentId: components["schemas"]["Id"];

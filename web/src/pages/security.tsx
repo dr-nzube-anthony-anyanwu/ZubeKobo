@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Approve } from "@/components/Approve";
 import { HeldTransfer } from "@/components/HeldTransfer";
@@ -32,6 +32,17 @@ export default function SecurityCentre() {
     if (isCurrent() && r.status === 200) setState(r.data);
     if (isCurrent() && h?.status === 200 && h.data) setHolds(h.data.items);
   }, []);
+  const holdTries = useRef(0);
+  useEffect(() => {
+    // M4: while an AI explanation is being written in the background, refresh the held transfers a few times.
+    if (!holds.some((h) => h.explanation?.updating) || holdTries.current >= 4) return;
+    holdTries.current += 1;
+    const t = setTimeout(async () => {
+      const h = await call<{ items: Hold[] }>("holds").catch(() => null);
+      if (h?.status === 200 && h.data) setHolds(h.data.items);
+    }, 2500);
+    return () => clearTimeout(t);
+  }, [holds]);
   const session = useSession(load);
   const csrf = session.csrf.current;
 

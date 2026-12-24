@@ -2,7 +2,7 @@
 (() => {
   const API = '/api/v1/command';
   const $ = id => document.getElementById(id);
-  const state = { csrf: null, permissions: [], range: '7d', invitation: null, secret: null, generation: 0 };
+  const state = { csrf: null, permissions: [], range: '7d', invitation: null, secret: null, generation: 0, riskTries: 0 };
 
   // ---- helpers -------------------------------------------------------------------------------------
 
@@ -355,6 +355,13 @@
     $('riskList').replaceChildren(...cases.map(riskCard));
     const held = last30Days.REVIEW || 0, allowedCount = last30Days.ALLOW || 0;
     $('riskCounts').textContent = `Last 30 days: ${allowedCount} transfers allowed, ${held} held for review.`;
+    // AI summaries are written in the background: look again a few times while any is being written.
+    if (cases.some(c => c.summary && c.summary.updating) && state.riskTries < 4) {
+      state.riskTries = (state.riskTries || 0) + 1;
+      setTimeout(() => risk(state.generation), 2500);
+    } else if (!cases.some(c => c.summary && c.summary.updating)) {
+      state.riskTries = 0;
+    }
   }
 
   function riskCard(item) {

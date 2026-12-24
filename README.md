@@ -30,7 +30,7 @@ P1.3 connects [shared login limits](docs/05-Database.md#p13-customer-login-limit
 | New customer pages (M5) | All six slices verified locally on 24 December 2026: every customer screen is now in the new design. The ZubeKobo brand in Next.js: homepage with the payday story, create account, sign in, a dashboard built from your real wallet data, send money with review, receipt, safe retry and printable receipts, Verify with the on-device camera step, electricity bills, savings goals, loans, the statement and the inbox. Java serves them from the same address as the API. Other screens open the current pages. | [Open ZubeKobo](http://127.0.0.1:8080) |
 | Account numbers (phase H) | Complete and on your database since 24 December 2026: a permanent ten-digit number per wallet, Send by number, Receive with a share card and QR code, scanning. | [Account numbers](#account-numbers-phase-h) |
 | Transaction approval (phase I) | Complete and on your database since 24 December 2026 (backup first). Every payment, bill, savings move, loan, repayment and saved recipient needs your six-digit PIN or a passkey. Freeze, sign out everywhere, PIN reset reviewed in Command, Security Centre. | [Approve payments](#approve-payments-with-a-pin-phase-i) |
-| Shield and insights (M4) | Built and verified on throwaway databases on 24 December 2026. **Not yet on your database:** that needs your approval. Unusual transfers are held for a person to check (released once or rejected in Command, or cancelled by you), explained in plain words, and a monthly Insights page shows where your money went. AI wording by a small model through OpenRouter, checked against the facts and capped at $0.50. | [Shield and insights](#shield-and-insights-m4) |
+| Shield and insights (M4) | Complete and on your database since 24 December 2026 (backup first), with live AI switched on. Unusual transfers are held for a person to check (released once or rejected in Command, or cancelled by you), explained in plain words, and a monthly Insights page shows where your money went. AI wording by a small model through OpenRouter, checked against the facts and capped at $0.50. | [Shield and insights](#shield-and-insights-m4) |
 | Hosting | Planned | [Roadmap](docs/10-Roadmap.md) |
 
 Start the selected application before opening its link. The current wallet supports internal transfers from Ada to Emeka, simulated receipts, transaction history and reset. The separate Go simulator supports in-memory tests and [single-writer restart recovery](contracts/provider-v1.md#local-restart-contract) for immediate and delayed outcomes. It has no connection to the wallet. No cloud account, live provider or AI key is required.
@@ -152,7 +152,7 @@ Every action that moves money or adds a trusted recipient needs your approval in
 
 ## Shield and insights (M4)
 
-**Status: built and rehearsed, not yet on your database.** The steps below work after the [M4 upgrade](guides/POSTGRES.md#m4--shield-holds-and-insights-local-upgrade-needs-your-approval), which needs your approval.
+**Status: on your database since 24 December 2026, with live AI on.** Start `.\scripts\Start-Intelligence.ps1` in its own terminal alongside the core. The [M4 upgrade guide](guides/POSTGRES.md#m4--shield-holds-and-insights-local-upgrade-needs-your-approval) keeps the checks and rollback.
 
 **Shield** checks every transfer before any money moves. It looks at:
 - how the amount compares with your usual payments

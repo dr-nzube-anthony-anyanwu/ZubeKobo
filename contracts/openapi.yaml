@@ -1697,6 +1697,7 @@ components:
       properties:
         text: {type: string, maxLength: 600}
         source: {enum: [MODEL, TEMPLATE], description: MODEL is AI text that passed every check against the facts; TEMPLATE is written by ZubeKobo from the same facts}
+        updating: {type: boolean, description: 'Present and true while checked AI wording is being written in the background; ask again in a few seconds. Requests never wait on the AI'}
     Hold:
       type: object
       required: [paymentId, amountKobo, state, counterparty, accountNumber, heldAt, decidedAt, reference, reasons, explanation]

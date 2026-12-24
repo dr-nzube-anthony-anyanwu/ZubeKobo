@@ -21,6 +21,15 @@ final class RiskReviews {
 
     record Explained(String text, String source) {}
 
+    /** The explanation as the API shows it; {@code updating} while the AI wording is being written. */
+    private static Map<String, Object> shown(String text, String source, boolean updating) {
+        var m = new LinkedHashMap<String, Object>();
+        m.put("text", text);
+        m.put("source", source);
+        if (updating) m.put("updating", true);
+        return m;
+    }
+
     private final Optional<IntelligenceClient> intelligence;
 
     RiskReviews(Optional<IntelligenceClient> intelligence) {
@@ -33,6 +42,12 @@ final class RiskReviews {
                 n.path("priorCount").asInt(), n.path("newRecipient").asBoolean(), n.path("newDevice").asBoolean(),
                 n.path("lagosHour").asInt(), n.path("paymentsLastHour").asInt(), n.path("recentFailures").asBoolean(),
                 n.path("recentRecovery").asBoolean(), n.path("accountAgeDays").asInt());
+    }
+
+    /** Checked AI wording, or empty when the AI is off, over budget, slow or its answer failed the checks. */
+    Optional<String> aiText(String task, UUID caseId, RiskEngine.Facts f, Double score, Double threshold, List<String> rules) {
+        return intelligence.flatMap(c -> c.explain(task, RiskEngine.subject("case", caseId),
+                RiskEngine.evidence(f, "review_staff".equals(task), score, threshold, rules))).map(IntelligenceClient.Explanation::text);
     }
 
     Explained explain(String task, UUID caseId, RiskEngine.Facts f, Double score, Double threshold, List<String> rules) {
@@ -60,13 +75,20 @@ final class RiskReviews {
             var c = cases.get(hold.payment());
             if (c == null) continue;
             String text = c.text(), source = c.source();
-            if (text == null && "OPEN".equals(c.status()) && written < 3) {  // bounded work per request
-                var e = explain("review_customer", c.id(), c.facts(), null, null, c.rules());
-                sql.queryForObject("SELECT security.set_customer_text(?,?,?,?)::text", String.class, digest, c.id(),
-                        e.text(), e.source());
-                text = e.text();
-                source = e.source();
-                written++;
+            boolean updating = false;
+            if (text == null && "OPEN".equals(c.status())) {
+                text = RiskEngine.customerTemplate(c.facts(), c.rules());
+                source = "TEMPLATE";
+                if (intelligence.isEmpty()) {
+                    sql.queryForObject("SELECT security.set_customer_text(?,?,?,?)::text", String.class, digest, c.id(), text, source);
+                } else if (written < 3) {  // the AI wording is written in the background; this request never waits
+                    updating = true;
+                    written++;
+                    // Only checked AI text is saved; after a failure the next view tries again (five calls a case a day).
+                    AiBackground.submit("customer:" + c.id(), () -> aiText("review_customer", c.id(), c.facts(), null, null, c.rules())
+                            .ifPresent(t -> sql.queryForObject("SELECT security.set_customer_text(?,?,?,?)::text", String.class,
+                                    digest, c.id(), t, "MODEL")));
+                }
             }
             var m = new LinkedHashMap<String, Object>();
             m.put("paymentId", hold.payment());
@@ -78,7 +100,7 @@ final class RiskReviews {
             m.put("decidedAt", hold.decidedAt());
             m.put("reference", hold.reference());
             m.put("reasons", c.rules().stream().map(RiskEngine::ruleWords).toList());
-            m.put("explanation", text == null ? null : Map.of("text", text, "source", source));
+            m.put("explanation", text == null ? null : shown(text, source, updating));
             out.add(m);
         }
         return out;
@@ -102,13 +124,20 @@ final class RiskReviews {
         int written = 0;
         for (var c : rows) {
             String text = c.text(), source = c.source();
-            if (text == null && written < 3) {
-                var e = explain("review_staff", c.id(), c.facts(), c.score(), c.threshold(), c.rules());
-                staffSql.queryForObject("SELECT security.set_staff_text(?,?,?,?)::text", String.class, staffDigest, c.id(),
-                        e.text(), e.source());
-                text = e.text();
-                source = e.source();
-                written++;
+            boolean updating = false;
+            if (text == null) {
+                text = RiskEngine.staffTemplate(c.facts(), c.score(), c.threshold(), c.rules());
+                source = "TEMPLATE";
+                if (intelligence.isEmpty()) {
+                    staffSql.queryForObject("SELECT security.set_staff_text(?,?,?,?)::text", String.class, staffDigest, c.id(),
+                            text, source);
+                } else if (written < 3) {
+                    updating = true;
+                    written++;
+                    AiBackground.submit("staff:" + c.id(), () -> aiText("review_staff", c.id(), c.facts(), c.score(), c.threshold(), c.rules())
+                            .ifPresent(t -> staffSql.queryForObject("SELECT security.set_staff_text(?,?,?,?)::text", String.class,
+                                    staffDigest, c.id(), t, "MODEL")));
+                }
             }
             var m = new LinkedHashMap<String, Object>();
             m.put("id", c.id());
@@ -120,7 +149,7 @@ final class RiskReviews {
             m.put("rules", c.rules().stream().map(RiskEngine::ruleWords).toList());
             m.put("facts", RiskEngine.evidence(c.facts(), false, null, null, c.rules()).stream()
                     .map(x -> Map.of("label", x.label(), "value", x.value())).toList());
-            m.put("summary", text == null ? null : Map.of("text", text, "source", source));
+            m.put("summary", shown(text, source, updating));
             m.put("heldAt", c.heldAt());
             out.add(m);
         }

@@ -198,6 +198,8 @@ java -jar ../../build/preI/core-preI.jar --spring.profiles.active=local
 
 ## M4 · Shield holds and insights (local upgrade needs your approval)
 
+**Done on 24 December 2026** with your approval: intelligence key created, backup `zubekobo-20261224-120753.dump`, 9 scripts run, 18 already present, 2 migrations applied, `AI_ENABLED=true` set in the root `.env`. `build/preM4` keeps the previous build for rollback.
+
 **What it changes.** Payments V6 adds `payments.transfer_hold`: a transfer Shield holds for review reserves the money, like a pending bill, without posting anything. It also adds the functions that hold, list and settle a hold exactly once. Nothing in the existing payment, entry or claim tables changes. Security V2 does three things:
 - adds review cases, the monthly insight cache and three columns on Shield records (score, model version, payment), empty for every older row
 - widens two checks, the Shield decision (adding ALLOW and REVIEW) and the event kinds (adding four review alerts)

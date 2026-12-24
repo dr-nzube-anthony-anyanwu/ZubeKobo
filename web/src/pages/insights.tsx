@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/Button";
 import { call, type Insights, type Me } from "@/lib/api";
@@ -31,13 +31,25 @@ export default function InsightsPage() {
   const [current, setCurrent] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
-  const fetchMonth = useCallback(async (m: string | null) => {
+  const tries = useRef(0);
+  const shownMonth = useRef<string | null>(null);
+  const fetchMonth = useCallback(async (m: string | null, again = false) => {
+    if (!again) tries.current = 0;
+    if (again && shownMonth.current !== m) return;  // the reader moved to another month meanwhile
     const r = await call<Insights>(m ? `insights?month=${m}` : "insights").catch(() => null);
+    if (again && shownMonth.current !== m) return;
     if (r?.status === 200 && r.data) {
+      shownMonth.current = r.data.month;
       setData(r.data);
       setMonth(r.data.month);
       setCurrent((c) => c ?? r.data!.month);
       setFailed(false);
+      // M4: the AI summary is written in the background; look again a few times while it is.
+      if (r.data.summary.updating && tries.current < 4) {
+        tries.current += 1;
+        const shown = r.data.month;
+        setTimeout(() => void fetchMonth(shown, true), 2500);
+      }
     } else {
       setFailed(true);
     }

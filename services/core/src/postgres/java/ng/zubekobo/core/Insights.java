@@ -92,26 +92,25 @@ final class Insights {
         var cached = sql.query("SELECT * FROM security.insight_get(?,?,?)",
                 (r, n) -> Map.of("text", r.getString("r_text"), "source", r.getString("r_source")),
                 digest, month.atDay(1), fingerprint);
-        Map<String, String> summary;
+        Map<String, Object> summary;
         if (!cached.isEmpty()) {
-            summary = (Map<String, String>) (Map<?, ?>) cached.getFirst();
+            summary = new LinkedHashMap<>(cached.getFirst());
         } else {
-            String text, source;
-            Optional<IntelligenceClient.Explanation> ai = Optional.empty();
-            if (now.in() + now.out() > 0) {
-                UUID customer = sql.queryForObject("SELECT identity.session_actor(?)", UUID.class, digest);
-                ai = intelligence.flatMap(c -> c.explain("insight", RiskEngine.subject("insight", customer), evidence));
-            }
-            if (ai.isPresent()) {
-                text = ai.get().text();
-                source = "MODEL";
+            String text = template(now, before);
+            summary = new LinkedHashMap<>(Map.of("text", text, "source", "TEMPLATE"));
+            if (intelligence.isEmpty() || now.in() + now.out() == 0) {
+                sql.queryForObject("SELECT security.insight_put(?,?,?,?,?)::text", String.class, digest, month.atDay(1),
+                        fingerprint, text, "TEMPLATE");
             } else {
-                text = template(now, before);
-                source = "TEMPLATE";
+                // The AI summary is written in the background; this request answers at once with the template.
+                summary.put("updating", true);
+                UUID customer = sql.queryForObject("SELECT identity.session_actor(?)", UUID.class, digest);
+                // Only checked AI text is cached; after a failure the next view tries again (within the daily caps).
+                AiBackground.submit("insight:" + customer + ":" + fingerprint, () -> intelligence
+                        .flatMap(c -> c.explain("insight", RiskEngine.subject("insight", customer), evidence))
+                        .ifPresent(ai -> sql.queryForObject("SELECT security.insight_put(?,?,?,?,?)::text", String.class,
+                                digest, month.atDay(1), fingerprint, ai.text(), "MODEL")));
             }
-            sql.queryForObject("SELECT security.insight_put(?,?,?,?,?)::text", String.class, digest, month.atDay(1),
-                    fingerprint, text, source);
-            summary = Map.of("text", text, "source", source);
         }
         body.put("summary", summary);
         return body;

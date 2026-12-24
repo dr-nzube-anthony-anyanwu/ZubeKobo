@@ -89,6 +89,16 @@ class RiskShieldHttpTests extends CustomerHttpTest {
 
     JsonNode holds(Session s) throws Exception { return read(get(C + "holds", s.cookie())).get("items"); }
 
+    /** M4: AI wording is written in the background; the first answer is the template, marked updating. */
+    JsonNode settledHold(Session s) throws Exception {
+        for (int i = 0; i < 40; i++) {
+            var hold = holds(s).get(0);
+            if (!hold.get("explanation").has("updating")) return hold;
+            Thread.sleep(250);
+        }
+        throw new AssertionError("the AI wording was never written");
+    }
+
     /** A pays B three ₦2,000 transfers, so A has history to compare with. */
     void history(Session a, String bNumber) throws Exception {
         for (int i = 0; i < 3; i++) assertThat(send(a, bNumber, 200_000, null).statusCode()).isEqualTo(201);
@@ -135,8 +145,10 @@ class RiskShieldHttpTests extends CustomerHttpTest {
                 "{\"amountKobo\":" + before + "}", UUID.randomUUID().toString());
         assertThat(deposit.statusCode()).isEqualTo(422);
 
-        var list = holds(phone);
-        var mine = list.get(0);
+        var first = holds(phone).get(0);
+        assertThat(first.get("explanation").get("source").asString()).as("answered at once with the template").isEqualTo("TEMPLATE");
+        assertThat(first.get("explanation").get("updating").asBoolean()).isTrue();
+        var mine = settledHold(phone);
         assertThat(mine.get("state").asString()).isEqualTo("HELD");
         assertThat(mine.get("counterparty").asString()).isEqualTo("Chidi New");
         assertThat(mine.get("explanation").get("source").asString()).isEqualTo("MODEL");
@@ -231,7 +243,12 @@ class RiskShieldHttpTests extends CustomerHttpTest {
         assertThat(month.get("moneyInKobo").asLong()).isEqualTo(10_000_000);
         assertThat(month.get("moneyOutKobo").asLong()).isEqualTo(500_000);
         assertThat(month.get("out").get(0).get("key").asString()).isEqualTo("transfers");
-        assertThat(month.get("summary").get("source").asString()).isEqualTo("MODEL");
+        assertThat(month.get("summary").get("source").asString()).as("answered at once").isEqualTo("TEMPLATE");
+        assertThat(month.get("summary").get("updating").asBoolean()).isTrue();
+        for (int i = 0; i < 40 && !read(get(C + "insights", ngozi.cookie())).get("summary").get("source").asString().equals("MODEL"); i++) {
+            Thread.sleep(250);
+        }
+        assertThat(read(get(C + "insights", ngozi.cookie())).get("summary").get("source").asString()).isEqualTo("MODEL");
         int calls = explained.get();
         assertThat(read(get(C + "insights", ngozi.cookie())).get("summary").get("text").asString())
                 .isEqualTo("Stub summary of your month.");
