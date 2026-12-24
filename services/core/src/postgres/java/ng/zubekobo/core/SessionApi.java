@@ -51,11 +51,13 @@ class SessionApi {
         return http.securityMatcher(paths)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .logout(l -> l.disable())
+                .csrf(c -> c.disable()) // read-only: every other method is denied, so no token (or session) is needed
                 .headers(h -> h.contentSecurityPolicy(c -> c.policyDirectives(
                         "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
                         + "img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"))
                         .addHeaderWriter(new org.springframework.security.web.header.writers.StaticHeadersWriter(
-                                "Permissions-Policy", "camera=(), microphone=(), geolocation=()")))
+                                "Permissions-Policy", "camera=(), microphone=(), geolocation=()"))
+                        .addHeaderWriter(WebPages.ISOLATION))
                 .authorizeHttpRequests(r -> r.requestMatchers(HttpMethod.GET, paths).permitAll()
                         .anyRequest().denyAll()).build();
     }

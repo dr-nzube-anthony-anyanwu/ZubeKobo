@@ -110,7 +110,7 @@ Keep placeholder names in .env.example. Ignore actual env files and generated cr
 1. Before the first commit add ignore rules, secret scanning and fixture validation. Check the staged diff for sensitive values.
 2. On pull requests run Gitleaks, applicable language tests, Semgrep, govulncheck and Bandit. Scan dependencies, images and infrastructure with Trivy as they appear. Use read-only CI permissions by default. Never share deployment secrets with untrusted builds.
 3. Block a release for any exposed credential, failing isolation or ledger test, or unresolved exploitable high or critical defect. Record false-positive rationale and review date. Test authorization after fixing findings.
-**M6 status (24 December 2026):** npm audit, pip-audit, Bandit, an OSV query over every Maven artifact, govulncheck, Semgrep and Gitleaks have run; results, fixes and false positives are in the [release register](M6-Release-Checks.md). Trivy waits for container images.
+**M6 status (24 December 2026):** npm audit, pip-audit, Bandit, an OSV query over every Maven artifact, govulncheck, Semgrep and Gitleaks have run; results, fixes and false positives are in the [release register](M6-Release-Checks.md). The ZAP baseline ran against a throwaway app with a canary redaction check, and three findings were fixed ([ZAP results](M6-Release-Checks.md#zap-baseline--24-december-2026)). Trivy waits for container images.
 4. Run controlled ZAP baseline checks only against the local disposable app. Validate redaction using synthetic canary values. Archive sanitized reports and an image inventory.
 
 ### Incident drill

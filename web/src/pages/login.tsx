@@ -58,7 +58,7 @@ export default function Login() {
 
   return (
     <AuthLayout title="Sign in" heading="Welcome back" intro={<p className="m-0">Sign in to see your wallet, savings and activity.</p>}>
-      <form onSubmit={submit} noValidate className="grid gap-5">
+      <form method="post" onSubmit={submit} noValidate className="grid gap-5">
         <Field label="Username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={128} required />
         <Field label="Password" name="password" type={show ? "text" : "password"} autoComplete="current-password" maxLength={256} required />
         <Check id="show-password" label="Show password" checked={show} onChange={setShow} />

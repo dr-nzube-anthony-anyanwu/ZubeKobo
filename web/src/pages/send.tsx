@@ -207,7 +207,7 @@ export default function Send() {
                   </LinkButton>
                 </div>
               ) : null}
-              <form onSubmit={review} noValidate className="mt-5 grid gap-5" data-testid="send-form">
+              <form method="post" onSubmit={review} noValidate className="mt-5 grid gap-5" data-testid="send-form">
                 {recipients.length ? (
                   <div className="grid gap-1.5">
                     <label htmlFor="saved" className="text-[15px] font-semibold">
@@ -558,7 +558,7 @@ function SavedRecipients({
           />
         </div>
       ) : null}
-      <form onSubmit={save} noValidate className="mt-4 grid gap-3" data-testid="save-recipient">
+      <form method="post" onSubmit={save} noValidate className="mt-4 grid gap-3" data-testid="save-recipient">
         <Field label="Account number" name="number" inputMode="numeric" maxLength={16} autoComplete="off" placeholder="080 462 5193" className="amount font-mono" />
         <Field label="Name to remember them by" name="nickname" maxLength={30} autoComplete="off" placeholder="For example, Mum" />
         <Button type="submit" size="sm" variant="outline" disabled={busy} className="justify-self-start">

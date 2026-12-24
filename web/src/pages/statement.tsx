@@ -150,7 +150,7 @@ export default function StatementPage() {
         <h2 id="filter-title" className="sr-only">
           Filter
         </h2>
-        <form onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.4fr_1fr_1fr_auto] lg:items-end" data-testid="filters">
+        <form method="post" onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.4fr_1fr_1fr_auto] lg:items-end" data-testid="filters">
           <label className="grid gap-1 text-sm font-semibold">
             Show
             <select name="group" defaultValue="" className="min-h-11 rounded-[var(--radius-control)] border border-line bg-card px-3 text-base font-normal text-ink">

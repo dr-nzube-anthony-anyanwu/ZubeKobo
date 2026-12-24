@@ -69,6 +69,9 @@ class WebPagesTests {
             assertThat(page.headers().firstValue("X-Content-Type-Options").orElse("")).isEqualTo("nosniff");
             assertThat(page.headers().firstValue("Permissions-Policy").orElse("")).isEqualTo("camera=(self), microphone=(), geolocation=()");
             assertThat(page.headers().firstValue("Set-Cookie")).isEmpty();
+            assertThat(page.headers().firstValue("Cross-Origin-Opener-Policy").orElse("")).isEqualTo("same-origin");
+            assertThat(page.headers().firstValue("Cross-Origin-Embedder-Policy").orElse("")).isEqualTo("require-corp");
+            assertThat(page.headers().firstValue("Cross-Origin-Resource-Policy").orElse("")).isEqualTo("same-origin");
         }
         var script = request("GET", "/_next/static/chunks/app.js");
         assertThat(script.statusCode()).isEqualTo(200);

@@ -127,6 +127,29 @@ class VerifyUpgradeHttpTests extends CustomerHttpTest {
                 .contains("camera=()");
     }
 
+    // M6 (ZAP): a refused write to a page, or to an unknown path, never starts a server session.
+    @Test
+    void aRefusedPageWriteCreatesNoSession() throws Exception {
+        for (String path : new String[] {"/", "/classic", "/wallet.html", "/command.html", "/login", "/no-such-page"}) {
+            var request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(origin() + path))
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString("username=a&password=b")).build();
+            var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode()).as(path).isEqualTo(403);
+            assertThat(response.headers().allValues("Set-Cookie")).as(path).isEmpty();
+        }
+    }
+
+    @Test
+    void everyPageIsIsolatedFromOtherOrigins() throws Exception {
+        for (String path : new String[] {"/", "/classic", "/wallet.html"}) {
+            var headers = get(path, null).headers();
+            assertThat(headers.firstValue("Cross-Origin-Opener-Policy").orElse("")).as(path).isEqualTo("same-origin");
+            assertThat(headers.firstValue("Cross-Origin-Embedder-Policy").orElse("")).as(path).isEqualTo("require-corp");
+            assertThat(headers.firstValue("Cross-Origin-Resource-Policy").orElse("")).as(path).isEqualTo("same-origin");
+        }
+    }
+
     @Test
     void historyAndNoticesBelongToTheirOwner() throws Exception {
         var chika = customer("c_chika", "Chika C");

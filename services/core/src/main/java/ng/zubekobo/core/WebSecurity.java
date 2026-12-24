@@ -14,6 +14,7 @@ class WebSecurity {
         return http
                 .logout(logout -> logout.disable())
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .csrf(c -> c.disable()) // read-only: every other method is denied, so no token (or session) is needed
                 .authorizeHttpRequests(routes -> routes
                         .requestMatchers(HttpMethod.GET, ReadinessController.PATH).permitAll()
                         .anyRequest().denyAll())

@@ -173,7 +173,7 @@ export default function Savings() {
             <h2 id="new-goal-title" className="m-0 text-xl">
               Start a goal
             </h2>
-            <form onSubmit={create} noValidate className="mt-4 grid gap-4" data-testid="goal-form">
+            <form method="post" onSubmit={create} noValidate className="mt-4 grid gap-4" data-testid="goal-form">
               <Field label="Goal name" name="name" maxLength={40} autoComplete="off" placeholder="New laptop" />
               <Field label="Target in naira" name="target" inputMode="decimal" maxLength={14} autoComplete="off" placeholder="100,000" className="amount" />
               <Field label="Target date (optional)" name="date" type="date" />

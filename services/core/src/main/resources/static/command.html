@@ -25,20 +25,20 @@
   <section id="signIn" class="panel narrow" hidden aria-labelledby="signInTitle">
     <h1 id="signInTitle">Staff sign-in</h1>
     <p>For ZubeKobo staff only. Customers sign in on the main page.</p>
-    <form id="passwordForm" novalidate>
+    <form method="post" id="passwordForm" novalidate>
       <label for="username">Staff username</label>
       <input id="username" name="username" autocomplete="username" required maxlength="32">
       <label for="password">Password</label>
       <input id="password" name="password" type="password" autocomplete="current-password" required>
       <button class="primary" type="submit">Continue</button>
     </form>
-    <form id="codeForm" hidden novalidate>
+    <form method="post" id="codeForm" hidden novalidate>
       <label for="code">Six-digit code from your authenticator app</label>
       <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6">
       <button class="primary" type="submit">Sign in</button>
       <button type="button" class="back" id="useRecovery">Use a recovery code instead</button>
     </form>
-    <form id="recoveryForm" hidden novalidate>
+    <form method="post" id="recoveryForm" hidden novalidate>
       <label for="recoveryCode">Recovery code (each works once)</label>
       <input id="recoveryCode" autocomplete="off" placeholder="xxxx-xxxx-xxxx" maxlength="14">
       <button class="primary" type="submit">Sign in</button>
@@ -54,7 +54,7 @@
     </ol>
     <code id="secret" class="secret"></code>
     <p class="small">Account name: ZubeKobo Command. Keep this key private.</p>
-    <form id="enrollForm" novalidate>
+    <form method="post" id="enrollForm" novalidate>
       <label for="newUsername">Choose a staff username</label>
       <input id="newUsername" autocomplete="username" pattern="[a-z0-9_]{3,32}" maxlength="32">
       <small>3–32 lowercase letters, digits or underscores.</small>
@@ -71,7 +71,7 @@
     <h1 id="resetTitle">Set up your authenticator again</h1>
     <p>You signed in with a recovery code. Before any Command data, replace your authenticator. Your old key and unused recovery codes stop working, and you sign in again.</p>
     <code id="resetSecret" class="secret"></code>
-    <form id="resetForm" novalidate>
+    <form method="post" id="resetForm" novalidate>
       <label for="resetCode">Six-digit code your app shows for the new key</label>
       <input id="resetCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
       <button class="primary" type="submit">Replace authenticator</button>

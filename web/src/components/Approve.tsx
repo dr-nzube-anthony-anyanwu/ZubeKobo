@@ -114,7 +114,7 @@ export function Approve({
   return (
     <div className="mt-5 grid gap-4" data-testid="approve">
       {state.pinSet ? (
-        <form
+        <form method="post"
           onSubmit={(e) => {
             e.preventDefault();
             withPin();

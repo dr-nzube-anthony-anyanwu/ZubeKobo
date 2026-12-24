@@ -27,6 +27,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.header.HeaderWriter;
 import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -49,6 +50,12 @@ class WebPages {
     static final String CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
             + "connect-src 'self'; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; "
             + "frame-ancestors 'none'; form-action 'none'";
+    // M6 (ZAP): every page loads only its own origin, so pages are isolated from other windows and origins.
+    static final HeaderWriter ISOLATION = (request, response) -> {
+        response.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+        response.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+        response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+    };
     // Exported names use only these characters. Anything else (%, \, :, spaces) is simply not found.
     private static final Pattern SAFE = Pattern.compile("(/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)*/?");
     private static final Pattern PAGE = Pattern.compile("[a-z0-9-]{1,40}");
@@ -99,7 +106,8 @@ class WebPages {
                         // Only this origin may ask for the camera (Verify selfie step, QR scanning).
                         .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy",
                                 "camera=(self), microphone=(), geolocation=()"))
-                        .addHeaderWriter(new StaticHeadersWriter("Referrer-Policy", "no-referrer")))
+                        .addHeaderWriter(new StaticHeadersWriter("Referrer-Policy", "no-referrer"))
+                        .addHeaderWriter(ISOLATION))
                 .authorizeHttpRequests(r -> r
                         .requestMatchers(HttpMethod.GET, matched).permitAll()
                         .requestMatchers(HttpMethod.HEAD, matched).permitAll()

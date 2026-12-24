@@ -190,7 +190,7 @@ export default function LoansPage() {
               <h2 id="repay-title" className="m-0 text-xl">
                 Repay
               </h2>
-              <form onSubmit={(e) => pay(e, active)} noValidate className="mt-4 grid gap-4" data-testid="repay-form">
+              <form method="post" onSubmit={(e) => pay(e, active)} noValidate className="mt-4 grid gap-4" data-testid="repay-form">
                 <Field id="repay-amount" label="Amount in naira" value={repay} onChange={(e) => setRepay(e.target.value)} inputMode="decimal" maxLength={14} autoComplete="off" className="amount" />
                 <div className="flex flex-wrap gap-2">
                   {nextLeft > 0 && nextLeft < active.outstandingKobo ? (
@@ -280,7 +280,7 @@ export default function LoansPage() {
               </LinkButton>
             </div>
           ) : null}
-          <form onSubmit={getQuote} noValidate className="mt-5 grid gap-4" data-testid="quote-form">
+          <form method="post" onSubmit={getQuote} noValidate className="mt-5 grid gap-4" data-testid="quote-form">
             <Field label="Amount in naira" name="amount" inputMode="decimal" maxLength={14} autoComplete="off" placeholder="30,000" hint="Between ₦5,000 and ₦100,000. No fee." className="amount" />
             <div className="grid gap-1.5">
               <label htmlFor="loan-months" className="text-[15px] font-semibold">

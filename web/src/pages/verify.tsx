@@ -243,7 +243,7 @@ export default function Verify() {
                 {nextCopy[next]?.[0]}
               </h2>
               <p className="m-0 mt-2 max-w-[62ch] text-muted">{nextCopy[next]?.[1]}</p>
-              <form onSubmit={submit} noValidate className="mt-6 grid gap-6">
+              <form method="post" onSubmit={submit} noValidate className="mt-6 grid gap-6">
                 {kinds
                   .filter((kind) => fixtures.some((f) => f.kind === kind))
                   .map((kind) => (

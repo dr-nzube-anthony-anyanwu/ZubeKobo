@@ -191,7 +191,7 @@ export default function Bills() {
                   </LinkButton>
                 </div>
               ) : null}
-              <form onSubmit={review} noValidate className="mt-5 grid gap-5" data-testid="bill-form">
+              <form method="post" onSubmit={review} noValidate className="mt-5 grid gap-5" data-testid="bill-form">
                 <div className="grid gap-1.5">
                   <label htmlFor="bill-meter" className="text-[15px] font-semibold">
                     Meter

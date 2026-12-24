@@ -209,12 +209,14 @@ class CustomerApi {
         return http.securityMatcher(PAGES)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .logout(l -> l.disable())
+                .csrf(c -> c.disable()) // read-only: every other method is denied, so no token (or session) is needed
                 .headers(h -> h.contentSecurityPolicy(c -> c.policyDirectives(
                         "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
                         + "img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"))
                         // Only this page may ask for the camera, for the optional on-device selfie step.
                         .addHeaderWriter(new org.springframework.security.web.header.writers.StaticHeadersWriter(
-                                "Permissions-Policy", "camera=(self), microphone=(), geolocation=()")))
+                                "Permissions-Policy", "camera=(self), microphone=(), geolocation=()"))
+                        .addHeaderWriter(WebPages.ISOLATION))
                 .authorizeHttpRequests(r -> r.requestMatchers(HttpMethod.GET, PAGES).permitAll()
                         .anyRequest().denyAll())
                 .build();

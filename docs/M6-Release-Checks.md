@@ -11,8 +11,8 @@ A release is blocked by any exposed credential, a failing isolation or ledger te
 | Gate | Status on 24 Dec 2026 |
 |---|---|
 | Exposed credentials | None. Gitleaks passes on staged changes and the full history. `.env`, `infra/.secrets/` and the AI spending ledger are ignored by Git |
-| Isolation and ledger tests | 147 PostgreSQL-profile tests, 15 default tests and 34 Python tests pass. `payments.ledger_issue` is empty on the local database |
-| Exploitable high or critical defects | None known after the scans below. Two dependency findings were fixed today (see below) |
+| Isolation and ledger tests | 150 PostgreSQL-profile tests, 15 default tests and 34 Python tests pass (after the ZAP fixes). `payments.ledger_issue` is empty on the local database |
+| Exploitable high or critical defects | None known after the scans below and the ZAP baseline. Two dependency findings and three ZAP findings were fixed today (see below) |
 
 ## Dependency and code scans · 24 December 2026
 
@@ -25,8 +25,9 @@ A release is blocked by any exposed credential, a failing isolation or ledger te
 | Go simulator | `govulncheck` | No vulnerabilities found | None |
 | Java, TypeScript, Python, pages, scripts | Semgrep 1.190 (`p/java`, `p/typescript`, `p/python`, `p/secrets`, metrics off) | 2 findings, both `formatted-sql-string` in `RegistrationTests` | False positives: test code concatenating the repository's own SQL file names and fixed table names. Recorded, review again at the next scan |
 | Secrets | Gitleaks (`scripts/Scan-Secrets.ps1`) | Staged and history scans pass | None |
+| Running app (dynamic) | ZAP 2.17.1 baseline, passive and alpha rules, traditional and AJAX spiders, against a throwaway app only | First run: 0 failures, 7 warnings, one of them real. Final: 0 failures, 65 passes, 6 informational or false-positive warnings | **Fixed three findings** (see [ZAP baseline](#zap-baseline--24-december-2026)). Reports archived in [docs/evidence/m6-zap](evidence/m6-zap) |
 
-The scanners run from an ignored tools folder (`build/m6-tools`: pip-audit 2.10.1, Bandit 1.9.4, Semgrep 1.190.0 and govulncheck), so no project dependency changed for them. Trivy (images) and ZAP (dynamic scan) wait for container images and the disposable dynamic-scan run respectively.
+The scanners run from an ignored tools folder (`build/m6-tools`: pip-audit 2.10.1, Bandit 1.9.4, Semgrep 1.190.0 and govulncheck), so no project dependency changed for them. Trivy (images) waits for container images.
 
 ## Release acceptance suite (document 09)
 
@@ -43,7 +44,7 @@ The scanners run from an ignored tools folder (`build/m6-tools`: pip-audit 2.10.
 | T09 race two transactions | Pass | TransferTests (`racesTwoBeneficiariesOnIndependentConnectionsOneHundredTimes`, `racesTransferAgainstReservationOneHundredTimes`), RegisteredTransfersHttpTests | None locally |
 | T10 load (N03 demo transfers; N03a registered transfers) | **Pass (local)** | [T10 results](#t10--load-measurement--24-december-2026) | N03: p95 333 ms, 0%. N03a (decided 24 Dec 2026): p95 955 ms at 10 users, 0%. The 20-user registered figure (p95 3.06 s) is recorded as a stress result. Re-measure on hosting |
 | T11 keyboard and screen reader (N05) | Partial | Keyboard order and 360/768/1440 px in every web check | No screen-reader run |
-| T12 service-call security | Partial | Go handler and Java-to-Go signing tests, HMAC tests for the intelligence service, CSRF and origin tests | ZAP baseline not run |
+| T12 service-call security | **Pass (local)** | Go handler and Java-to-Go signing tests, HMAC tests for the intelligence service, CSRF and origin tests, the [ZAP baseline](#zap-baseline--24-december-2026) and the canary redaction check | Repeat ZAP on any hosting, with its TLS and proxy |
 | T13 durable identity boundaries | Partial | IdentityBoundaryTests, StaffBoundaryTests, upgrade rehearsals | Restart with holds, savings and loans in one run |
 | T14 signup races | Pass | CustomerProfileTests, CustomerSignupTests, RegistrationRestartTests | None locally |
 | T15 sessions, throttling, foreign objects | Partial | Login, logout, session and pre-auth tests; HTTP 429 tests | Trusted-proxy handling waits for hosting |
@@ -89,9 +90,41 @@ The scanners run from an ignored tools folder (`build/m6-tools`: pip-audit 2.10.
 
 **Decision (24 December 2026, the owner).** A separate target for registered transfers: **N03a, p95 under 1.5 s at 10 users for five minutes, under 1% unexpected errors**, with a clean ledger and no busy refusal counted as a wrong PIN ([document 02](02-SRS.md)). The measured 10-user run meets it: p95 955 ms, 0% errors. N03 keeps its meaning for the demo's internal transfer, which passes at 20 users. The 20-user registered run is recorded as a stress result. Re-measure both on any hosting before release.
 
+## ZAP baseline · 24 December 2026
+
+**Setup.** The official `zaproxy/zap-stable` image (ZAP 2.17.1) ran `zap-baseline.py` from Docker against a **throwaway** app: a fresh PostgreSQL 17 container on 127.0.0.1:15432 provisioned by the current build (27 scripts, 34 migrations), with the core on 127.0.0.1:8080, Command switched on and your local core stopped for the scan. The baseline crawls (traditional spider for 3 minutes plus the AJAX spider in Firefox) and checks every response with the passive and alpha rules. It sends no attacks. Targets: `/` (the new pages), `/command.html` and `/classic`. Your local database was not touched.
+
+**Findings fixed.**
+
+| Finding (ZAP rule) | What it meant | Fix |
+|---|---|---|
+| Sensitive information in URL (10024) | The sign-in and sign-up forms had no `method`. ZAP's crawler fills in forms without running JavaScript and sent `/login?password=…`. A real browser already refuses such a submit, because the pages' policy says `form-action 'none'` | Every form in the new pages, `/classic`, the demo wallet and Command now says `method="post"`, so a submit without JavaScript can never put a field in a URL. The server refuses that POST (403). JavaScript users see no change |
+| Cross-origin isolation headers missing (90004) | The pages did not send `Cross-Origin-Opener-Policy`, `-Embedder-Policy` or `-Resource-Policy` | All four page groups send `same-origin`, `require-corp` and `same-origin`. Everything they load is from the same origin. Tests: WebPagesTests, `everyPageIsIsolatedFromOtherOrigins` |
+| Session cookie without SameSite (10054) and session response (10112) | Found on the second run: an anonymous POST to `/wallet.html`, `/command.html`, `/classic` or an unknown path got a `JSESSIONID`. The refused write still stored a CSRF token in a new server session, so anyone could create server sessions | The read-only page chains and the catch-all (GET only, everything else denied) no longer keep CSRF tokens. The API chains keep their own CSRF checks unchanged. Test: `aRefusedPageWriteCreatesNoSession` |
+
+**Final run (all fixes in).** Root and Command each: 0 failures, 65 passes, 6 warnings, all recorded as acceptable:
+
+| Warning | Why it stays |
+|---|---|
+| Absence of anti-CSRF tokens (10202, Medium risk, Low confidence) | False positive. The forms never submit natively (`form-action 'none'`, and the POST is refused). Every write is a JSON request with a session-bound `X-CSRF-Token` header and an exact `Origin` check |
+| Non-storable content (10049) | Deliberate: every page and answer is `no-store` for a banking app |
+| Base64 disclosure (10094) | Next.js build file names and the brand icons |
+| Modern web application (10109), authentication request identified (10111) | Informational only |
+| Sec-Fetch-* headers missing (90005) | About ZAP's own requests, not the app's responses |
+
+**Redaction check with canary values (document 04).** On the same throwaway app a script registered a customer and signed in, then made a deliberately wrong sign-in, re-authenticated and set a PIN. It also sent a query-string value and an Authorization header. Every secret carried a unique marker. **None of the seven markers** (password, wrong password, PIN, session cookie, CSRF token, query value, bearer value) appeared in the core logs, the PostgreSQL log, a full `pg_dump` of the database or the ZAP reports.
+
+**Image inventory for this run.**
+
+| Image | Digest | Used for |
+|---|---|---|
+| `zaproxy/zap-stable` (ZAP 2.17.1) | `sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c` | Baseline scan, run with `--rm` |
+| `postgres:17-alpine` | `sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24` | Throwaway database (same image as the local database) |
+
+**Notes.** One run hung inside ZAP on its own add-on update check. Later runs pass `-config start.checkAddonUpdates=false`. Sanitized Markdown reports (no cookies, tokens or markers) are in [docs/evidence/m6-zap](evidence/m6-zap). While this was tested, one race test hit a database lock timeout once under full laptop load (scan, throwaway core and test containers at once). It passed 14/14 twice on its own and in the next full run (150/150). The money path gives up after a 2-second lock wait by design, so nothing was posted twice.
+
 ## Next steps, in order
 
-1. ZAP baseline against the local throwaway app.
-2. Screen-reader pass (Windows Narrator) on the main journeys.
-3. Lab re-run (T08) and the connected scenario (T23).
-4. Hosting write-up (document 08), with no provisioning.
+1. Screen-reader pass (Windows Narrator) on the main journeys.
+2. Lab re-run (T08) and the connected scenario (T23).
+3. Hosting write-up (document 08), with no provisioning.

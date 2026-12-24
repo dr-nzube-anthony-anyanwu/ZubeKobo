@@ -83,7 +83,7 @@ export default function Signup() {
       heading="Create your account"
       intro={<p className="m-0">Choose a display name and a unique password. Use sample details here.</p>}
     >
-      <form onSubmit={submit} noValidate className="grid gap-5">
+      <form method="post" onSubmit={submit} noValidate className="grid gap-5">
         <Field label="Display name" name="displayName" autoComplete="nickname" maxLength={60} required hint="Shown in your wallet, for example Tony." />
         <Field
           label="Username"

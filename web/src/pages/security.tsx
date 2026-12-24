@@ -126,7 +126,7 @@ export default function SecurityCentre() {
             Confirm it’s you
           </h2>
           <p className="m-0 mt-1 text-muted">Enter your sign-in password to change security settings.</p>
-          <form onSubmit={reauth} className="mt-4 grid max-w-[420px] gap-3">
+          <form method="post" onSubmit={reauth} className="mt-4 grid max-w-[420px] gap-3">
             <Field label="Password" name="password" type="password" autoComplete="current-password" autoFocus />
             <div className="flex gap-2">
               <Button type="submit" disabled={busy}>
@@ -389,7 +389,7 @@ function PinCreate({ csrf, onDone, onCancel }: { csrf: string | null; onDone: ()
   }
 
   return (
-    <form onSubmit={submit} className="mt-4 grid gap-3" data-testid="pin-create-form">
+    <form method="post" onSubmit={submit} className="mt-4 grid gap-3" data-testid="pin-create-form">
       {stage === 1 ? (
         <PinInput key="first" label="Create your transaction PIN" value={first} onChange={setFirst} hint="Choose six digits you don’t use for real banking." autoFocus />
       ) : (
@@ -429,7 +429,7 @@ function PinChange({ csrf, onDone, onCancel }: { csrf: string | null; onDone: ()
     setMessage(data?.code === "PIN_INVALID" ? "That new PIN is too easy to guess." : (refusal(r)?.text ?? "We couldn’t change your PIN."));
   }
   return (
-    <form onSubmit={submit} className="mt-4 grid gap-3" data-testid="pin-change-form">
+    <form method="post" onSubmit={submit} className="mt-4 grid gap-3" data-testid="pin-change-form">
       <PinInput label="Current PIN" value={current} onChange={setCurrent} autoFocus />
       <PinInput label="New PIN" value={next} onChange={setNext} />
       <PinInput label="Confirm new PIN" value={again} onChange={setAgain} />
@@ -491,7 +491,7 @@ function AddPasskey({ csrf, onDone, onCancel }: { csrf: string | null; onDone: (
     }
   }
   return (
-    <form onSubmit={submit} className="mt-4 grid gap-3" data-testid="passkey-form">
+    <form method="post" onSubmit={submit} className="mt-4 grid gap-3" data-testid="passkey-form">
       <Field label="Name for this passkey" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={40} />
       <PinInput label="Transaction PIN" value={pin} onChange={setPin} hint="Your PIN approves adding a passkey." />
       <p role="status" className={message ? "m-0 text-[15px] font-medium text-error" : "sr-only"}>

@@ -24,7 +24,7 @@
 <section id="signup" class="view panel narrow" hidden aria-labelledby="signupTitle">
 <h2 id="signupTitle">Create your account</h2>
 <p>Use a made-up name. Never enter a real BVN, NIN, phone number, card or banking password.</p>
-<form id="signupForm" novalidate>
+<form method="post" id="signupForm" novalidate>
 <label for="displayName">Display name</label>
 <input id="displayName" maxlength="60" autocomplete="off" required>
 <label for="newUsername">Username</label>
@@ -44,7 +44,7 @@
 
 <section id="login" class="view panel narrow" hidden aria-labelledby="loginTitle">
 <h2 id="loginTitle">Log in</h2>
-<form id="loginForm" novalidate>
+<form method="post" id="loginForm" novalidate>
 <label for="username">Username</label>
 <input id="username" maxlength="32" autocomplete="username" spellcheck="false" required>
 <label for="password">Password</label>
@@ -89,7 +89,7 @@
 <ol class="progress" id="progress" aria-label="Verification progress"><li>Unverified</li><li>Tier 1 · Basic</li><li>Tier 2 · Plus</li><li>Tier 3 · Enhanced</li></ol>
 <p id="setupIntro"></p>
 <p id="openApplication" class="pending" role="status" hidden></p>
-<form id="setupForm" novalidate>
+<form method="post" id="setupForm" novalidate>
 <div id="fixtures"></div>
 <div id="camera" class="camera" hidden>
 <p>Your picture stays inside this page and is deleted when you continue, cancel or leave. Nothing is uploaded or stored. This is a simulated step, not real identity verification, and no face matching takes place.</p>
@@ -109,7 +109,7 @@
 <div class="columns lower">
 <section class="panel" aria-labelledby="sendTitle">
 <h3 id="sendTitle">Send money</h3>
-<form id="sendForm" novalidate>
+<form method="post" id="sendForm" novalidate>
 <div id="savedPick" hidden><label for="savedRecipient">Saved recipient</label>
 <select id="savedRecipient"><option value="">Choose a saved recipient…</option></select></div>
 <label for="recipient">Recipient wallet reference</label>
@@ -122,7 +122,7 @@
 </form>
 <details id="recipientsBox"><summary>Saved recipients</summary>
 <ul id="recipientList" class="messages"></ul>
-<form id="recipientForm" novalidate>
+<form method="post" id="recipientForm" novalidate>
 <label for="saveReference">Wallet reference</label>
 <input id="saveReference" maxlength="40" autocomplete="off" spellcheck="false" placeholder="ZK-…">
 <label for="saveNickname">Name to remember them by</label>
@@ -147,7 +147,7 @@
 <section class="panel" id="billsPanel" hidden aria-labelledby="billTitle">
 <h3 id="billTitle">Pay a bill</h3>
 <p class="hint">Simulated electricity only. Meters and companies are fictional. Pending payments keep your money on hold until the provider answers.</p>
-<form id="billForm" novalidate>
+<form method="post" id="billForm" novalidate>
 <label for="meter">Sample meter</label>
 <select id="meter" required></select>
 <label for="billAmount">Amount in naira</label>
@@ -167,7 +167,7 @@
 <h3 id="savingsTitle">Savings goals</h3>
 <p class="hint">Move money into a goal to keep it apart from spending. Saving never counts against your daily payment limit.</p>
 <div id="goals"></div>
-<form id="goalForm" novalidate>
+<form method="post" id="goalForm" novalidate>
 <label for="goalName">New goal name</label>
 <input id="goalName" maxlength="40" autocomplete="off" placeholder="For example, school fees">
 <label for="goalTarget">Target in naira</label>
@@ -184,13 +184,13 @@
 <dt>Next payment</dt><dd id="loanNext">—</dd>
 </dl>
 <ol id="loanSchedule" class="schedule"></ol>
-<form id="repayForm" novalidate>
+<form method="post" id="repayForm" novalidate>
 <label for="repayAmount">Repay in naira</label>
 <input id="repayAmount" inputmode="decimal" maxlength="14" autocomplete="off" placeholder="0.00">
 <button class="primary" id="repaySubmit">Repay</button>
 </form>
 </div>
-<form id="quoteForm" novalidate>
+<form method="post" id="quoteForm" novalidate>
 <label for="loanAmount">Borrow in naira (₦5,000 to ₦100,000)</label>
 <input id="loanAmount" inputmode="decimal" maxlength="14" autocomplete="off" placeholder="0.00">
 <label for="loanMonths">Months to repay</label>
@@ -203,7 +203,7 @@
 <div class="line"><h3 id="activityTitle">Statement</h3>
 <div class="actions small-actions"><button id="printStatement">Print statement</button><button id="downloadStatement">Download CSV</button></div></div>
 <p class="small">Everything that touched your wallet: transfers, bills, savings and loans. Choose dates to print or download a statement for that period.</p>
-<form id="filterForm" class="filters" novalidate>
+<form method="post" id="filterForm" class="filters" novalidate>
 <div><label for="filterGroup">Show</label>
 <select id="filterGroup"><option value="">Everything</option><option value="TRANSFERS">Transfers</option><option value="BILLS">Bills</option><option value="SAVINGS">Savings</option><option value="LOANS">Loans</option></select></div>
 <div><label for="filterText">Search name or amount</label><input id="filterText" maxlength="40" autocomplete="off" placeholder="Name, reference or ₦ amount"></div>
