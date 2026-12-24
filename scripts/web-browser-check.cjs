@@ -1,4 +1,4 @@
-// M5 Chrome check: the new customer pages at /preview (homepage, sign-up, sign-in, dashboard),
+// M5 Chrome check: the customer pages at the root (homepage, sign-up, sign-in, dashboard),
 // served by Java from the same origin. Creates one fictional account through the new sign-up page.
 // Checks layout at 360, 768 and 1440 px, keyboard use, the story maths, fonts and the ₦ glyph,
 // the Content-Security-Policy, loading/offline/ended states and that every figure on the dashboard
@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const origin = 'http://127.0.0.1:8080';
-const app = origin + '/preview';
+const app = origin;
 const widths = [360, 768, 1440];
 const shots = path.join(__dirname, '..', 'build', 'screens', 'm5');
 fs.mkdirSync(shots, {recursive: true});
@@ -88,7 +88,7 @@ async function run() {
       const response = await page.goto(app);
       assert.equal(response.status(), 200);
       const csp = response.headers()['content-security-policy'] || '';
-      assert.ok(csp.includes("script-src 'self'") && csp.includes("style-src 'self'") && !csp.includes('unsafe'), 'strict CSP on /preview');
+      assert.ok(csp.includes("script-src 'self'") && csp.includes("style-src 'self'") && !csp.includes('unsafe'), 'strict CSP on the customer pages');
       await page.waitForFunction(() => document.fonts.status === 'loaded');
       await page.locator('h1').waitFor();
       assert.equal((await page.textContent('h1')).replace(/\s+/g, ' ').trim(), 'Every kobo accounted for.');
@@ -143,7 +143,7 @@ async function run() {
     const links = await home.$$eval('a[href]', as => [...new Set(as.map(a => a.getAttribute('href')))]);
     for (const href of links) {
       const url = new URL(href, app + '/');
-      if (url.hash && url.pathname.replace(/\/$/, '') === '/preview') {
+      if (url.hash && url.pathname === '/') {
         assert.ok(await home.$(url.hash), `section ${url.hash} exists`);
         continue;
       }
@@ -171,9 +171,10 @@ async function run() {
     assert.ok(parseFloat(duration) < 0.001, 'reduced motion: ' + duration);
     console.log('motion: animations stop with prefers-reduced-motion');
 
-    // 404 page
-    const missing = await small.goto(app + '/nowhere');
+    // 404 page for a missing file; unknown top-level addresses are refused outright (403), never guessed
+    const missing = await small.goto(app + '/brand/nowhere.svg');
     assert.equal(missing.status(), 404);
+    assert.equal((await small.context().request.get(app + '/nowhere')).status(), 403);
     assert.ok((await small.textContent('h1')).includes('couldn’t find'));
 
     // ---- sign-up through the new page
@@ -220,7 +221,7 @@ async function run() {
     for (const title of api.titles) assert.ok(activity.includes(title), 'activity shows ' + title);
     assert.ok(activity.includes('+' + naira.format(api.deltas[0] / 100)), 'opening credit shown as a posted credit');
     assert.equal(api.tier, 'UNVERIFIED');
-    assert.ok(await page.isVisible('main a[href="/preview/verify"]'), 'unverified customers are sent to finish setup');
+    assert.ok(await page.isVisible('main a[href="/verify"]'), 'unverified customers are sent to finish setup');
     assert.ok((await page.textContent('section[aria-labelledby=goals-title]')).includes('Give your savings a name'), 'savings empty state');
     assert.ok((await page.textContent('section[aria-labelledby=loan-title]')).includes('No active loan'), 'loan empty state');
     console.log(`dashboard: greeting, ${naira.format(api.available / 100)}, account number and ${api.titles.length} activity line(s) equal the API`);
@@ -239,14 +240,14 @@ async function run() {
     await page.setViewportSize({width: 1440, height: 900});
 
     // A quick action opens the current full wallet at the right section, still signed in.
-    assert.ok(await page.isVisible('main a[href="/preview/send"]'), 'Send money stays in the new pages');
+    assert.ok(await page.isVisible('main a[href="/send"]'), 'Send money stays in the new pages');
     // Every screen now lives in the new pages: nothing on the dashboard leads back to the current wallet.
-    for (const inApp of ['/preview/send', '/preview/savings', '/preview/loans', '/preview/statement', '/preview/inbox']) {
+    for (const inApp of ['/send', '/savings', '/loans', '/statement', '/inbox']) {
       assert.ok(await page.$(`a[href="${inApp}"]`), inApp + ' linked from the dashboard');
     }
-    const legacy = await page.$$eval('a[href]', as => as.map(a => a.getAttribute('href')).filter(h => h === '/' || h.startsWith('/#') || h.startsWith('/index')));
+    const legacy = await page.$$eval('a[href]', as => as.map(a => a.getAttribute('href')).filter(h => h.startsWith('/classic') || h.startsWith('/#') || h.startsWith('/index')));
     assert.deepEqual(legacy, [], 'no links to the current wallet');
-    await page.click('main a[href="/preview/statement"]');
+    await page.click('main a[href="/statement"]');
     await page.waitForURL(app + '/statement');
     await page.waitForSelector('[data-testid=statement]');
     console.log('complete: every destination is a new page; no link leads back to the current wallet');
@@ -268,7 +269,7 @@ async function run() {
 
     // Sign out, then the dashboard needs a sign-in again.
     await page.click('[data-signout]');
-    await page.waitForURL(/\/preview\/login\?notice=signedout/);
+    await page.waitForURL(/\/login\?notice=signedout/);
     await page.waitForFunction(() => document.querySelector('[role=status]').textContent.includes('signed out'));
     await page.goto(app + '/dashboard');
     await page.waitForURL(app + '/login');
@@ -292,7 +293,7 @@ async function run() {
     // A session that ends elsewhere sends the customer to sign in with a notice.
     await page.context().clearCookies();
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await page.waitForURL(/\/preview\/login\?notice=ended/);
+    await page.waitForURL(/\/login\?notice=ended/);
     await page.waitForFunction(() => document.querySelector('[role=status]').textContent.includes('session ended'));
     console.log('session: sign-out notice, protected dashboard, login errors, ended session');
 

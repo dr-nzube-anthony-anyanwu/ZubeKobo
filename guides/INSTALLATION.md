@@ -137,7 +137,7 @@ Command (phase F) needs no new dependency. Staff sign-in uses an authenticator a
 
 ## M5 customer pages
 
-**Why.** The new customer pages (homepage, sign-up, sign-in and dashboard, more screens later) are built with Next.js, React, TypeScript and Tailwind CSS. The build produces plain files that Java serves at http://127.0.0.1:8080/preview. Nothing runs in Node while you use ZubeKobo, and the pages call the same Java API as today.
+**Why.** The new customer pages (homepage, sign-up, sign-in and dashboard, more screens later) are built with Next.js, React, TypeScript and Tailwind CSS. The build produces plain files that Java serves at http://127.0.0.1:8080. Nothing runs in Node while you use ZubeKobo, and the pages call the same Java API as today.
 
 **Check what you have first.** In a new PowerShell terminal run `node --version` and `npm --version`. You need Node 20.9 or newer. On the checked machine Node 24.18.0 and npm 11.5.2 were already installed, so nothing new was needed. If Node is missing, install the LTS version from [nodejs.org](https://nodejs.org/) with the Windows installer and default options, then open a new terminal and check again. It is free and needs no account.
 
@@ -150,7 +150,7 @@ npm ci
 
 `npm ci` installs exactly the versions in web/package-lock.json into web/node_modules, which Git ignores. It changes nothing outside web/. It downloads from the public npm registry and takes a few minutes the first time. Expected result: `added … packages` and `found 0 vulnerabilities`. If it fails part-way, delete web/node_modules and run it again.
 
-**Build after each change.** Still in web/, run `npm run check`. It regenerates the API types from contracts/openapi.yaml, type-checks, builds into web/out and checks the output for anything the browser policy would block. Expected last line: `Export check passed`. Restart the core (it reads web/out through `zubekobo.web.root` in the local profile), then open http://127.0.0.1:8080/preview.
+**Build after each change.** Still in web/, run `npm run check`. It regenerates the API types from contracts/openapi.yaml, type-checks, builds into web/out and checks the output for anything the browser policy would block. Expected last line: `Export check passed`. Restart the core (it reads web/out through `zubekobo.web.root` in the local profile), then open http://127.0.0.1:8080.
 
 **Fonts** (Inter, Plus Jakarta Sans and JetBrains Mono, all under the SIL Open Font License) come from the pinned Fontsource packages and are served by Java with the pages. Pages never contact a font service, analytics or any other site.
 

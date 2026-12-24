@@ -1,10 +1,10 @@
 # ZubeKobo web (M5)
 
-The new customer pages, built with Next.js 16 (Pages Router), React 19, TypeScript and Tailwind CSS 4, in the ZubeKobo brand (see [ZubeKobo-Brand](../ZubeKobo-Brand/ZubeKobo-Brand.md)). All six slices are done: the homepage, sign-up, sign-in, the dashboard, send money with saved recipients, receipts, Verify, bills, savings, loans, the statement and the inbox. The current pages at `/` stay until the switch.
+The new customer pages, built with Next.js 16 (Pages Router), React 19, TypeScript and Tailwind CSS 4, in the ZubeKobo brand (see [ZubeKobo-Brand](../ZubeKobo-Brand/ZubeKobo-Brand.md)). All six slices are done: the homepage, sign-up, sign-in, the dashboard, send money with saved recipients, receipts, Verify, bills, savings, loans, the statement and the inbox. Since 24 December 2026 they are served at `/`; the previous pages are at `/classic`.
 
 ## How it runs
 
-`npm run build` writes a static export to `out/`. Java serves those files at http://127.0.0.1:8080/preview when `zubekobo.web.root` points at the folder, as the local profile does. The pages call `/api/v1/customer/...` on the same origin, so the existing HttpOnly cookies, exact Origin check, CSRF proof and Content-Security-Policy apply unchanged. There is no Node server, proxy or server-side code at run time, and no route that the current pages cannot already reach.
+`npm run build` writes a static export to `out/`. Java serves those files at http://127.0.0.1:8080 when `zubekobo.web.root` points at the folder, as the local profile does. The pages call `/api/v1/customer/...` on the same origin, so the existing HttpOnly cookies, exact Origin check, CSRF proof and Content-Security-Policy apply unchanged. There is no Node server, proxy or server-side code at run time, and no route that the current pages cannot already reach.
 
 | Rule | Where it is enforced |
 |---|---|

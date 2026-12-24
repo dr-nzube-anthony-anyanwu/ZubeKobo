@@ -168,6 +168,13 @@ class CustomerAccountsHttpTests {
             assertThat(get(asset, null).statusCode()).as(asset).isEqualTo(200);
         }
         assertThat(get("/wallet.html", null).statusCode()).isEqualTo(200);
+        // The same page stays reachable at /classic after the new pages take over "/" (M5 switch).
+        var classic = get("/classic", null);
+        assertThat(classic.statusCode()).isEqualTo(200);
+        assertThat(classic.body()).isEqualTo(page.body());
+        assertThat(classic.headers().firstValue("Content-Type").orElse("")).startsWith("text/html");
+        assertThat(classic.headers().firstValue("Content-Security-Policy").orElse(""))
+                .isEqualTo(page.headers().firstValue("Content-Security-Policy").orElse(""));
     }
 
     @Test

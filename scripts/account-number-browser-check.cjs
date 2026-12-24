@@ -13,7 +13,7 @@ const path = require('node:path');
 const qrcode = require(path.join(__dirname, '..', 'web', 'node_modules', 'qrcode-generator'));
 
 const origin = 'http://127.0.0.1:8080';
-const app = origin + '/preview';
+const app = origin;
 const shots = path.join(__dirname, '..', 'build', 'screens', 'm5');
 fs.mkdirSync(shots, {recursive: true});
 const grouped = n => `${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6)}`;

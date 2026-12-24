@@ -1,4 +1,4 @@
-// M5 slice 3 Chrome check: Verify in the new pages (/preview/verify), served by Java. Uses Chrome's
+// M5 slice 3 Chrome check: Verify in the new pages (/verify), served by Java. Uses Chrome's
 // synthetic fake camera, never a real one. Creates two fictional accounts through the new sign-up.
 // Covers Tier 1 rejection and approval, the Tier 2 camera (explicit start, capture, retake, camera off
 // after capture, picture erased), the denied-camera fallback, Tier 3 simulated review with a
@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const origin = 'http://127.0.0.1:8080';
-const app = origin + '/preview';
+const app = origin;
 const shots = path.join(__dirname, '..', 'build', 'screens', 'm5');
 fs.mkdirSync(shots, {recursive: true});
 
@@ -57,7 +57,7 @@ async function run() {
   try {
     // ---- Tier 1 from the dashboard's Finish setup, a rejection, then approval
     const ife = await account(browser, 1440, 'ife_' + tag, 'Ife Verify', true);
-    await ife.click('main a[href="/preview/verify"]:has-text("Finish setup")');
+    await ife.click('main a[href="/verify"]:has-text("Finish setup")');
     await ife.waitForURL(app + '/verify');
     await tier(ife, 'Unverified');
     assert.equal(await ife.textContent('[data-testid=next-title]'), 'Finish setup to start sending');

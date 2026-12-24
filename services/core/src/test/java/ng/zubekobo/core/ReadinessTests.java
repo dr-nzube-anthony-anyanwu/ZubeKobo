@@ -48,9 +48,10 @@ class ReadinessTests {
 
     @Test
     void newCustomerPagesAreOffByDefault() throws Exception {
-        assertThat(context.getBeanNamesForType(WebPreview.class)).isEmpty();
-        assertThat(request("GET", "/preview").statusCode()).isNotEqualTo(200);
-        assertThat(request("GET", "/preview/login").statusCode()).isNotEqualTo(200);
+        assertThat(context.getBeanNamesForType(WebPages.class)).isEmpty();
+        for (String path : new String[] {"/login", "/dashboard", "/preview", "/_next/static/x.js"}) {
+            assertThat(request("GET", path).statusCode()).as(path).isNotEqualTo(200);
+        }
     }
 
     @Test

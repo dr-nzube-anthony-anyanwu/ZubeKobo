@@ -43,7 +43,7 @@ async function run() {
     const settled = () => page.waitForLoadState('networkidle');
 
     const password = 'river lantern copper ' + crypto.randomBytes(4).toString('hex');
-    await page.goto(origin + '/');
+    await page.goto(origin + '/classic');
     await page.click('#goSignup');
     await page.fill('#displayName', 'Kola Check');
     await page.fill('#newUsername', 'kola_' + tag);

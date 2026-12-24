@@ -1,4 +1,4 @@
-// M5 slice 5 Chrome check: savings and loans in the new pages (/preview/savings, /preview/loans). Creates
+// M5 slice 5 Chrome check: savings and loans in the new pages (/savings, /loans). Creates
 // one fictional account. Covers the loan tier gate, a goal at 20% with a date, a withdrawal, close refused
 // while not empty, saving not using the daily allowance, a deposit whose reply is lost after Java saved it
 // (pressing again moves money once), closing an empty goal, a ₦30,000 three-month quote, acceptance, a
@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const origin = 'http://127.0.0.1:8080';
-const app = origin + '/preview';
+const app = origin;
 const shots = path.join(__dirname, '..', 'build', 'screens', 'm5');
 fs.mkdirSync(shots, {recursive: true});
 
@@ -80,10 +80,10 @@ async function run() {
     await page.goto(app + '/verify');
     await page.click('[data-testid=verify-submit]');
     await page.waitForFunction(() => document.querySelector('[data-testid=tier]')?.textContent === 'Tier 1 · Basic');
-    await page.click('aside a[href="/preview/loans"]');
+    await page.click('aside a[href="/loans"]');
     await page.waitForSelector('[data-testid=loan-tier]');
     assert.ok(await page.isDisabled('[data-testid=quote-form] button[type=submit]'));
-    await page.click('[data-testid=loan-tier] a[href="/preview/verify"]');
+    await page.click('[data-testid=loan-tier] a[href="/verify"]');
     await page.waitForSelector('input[value="DEMO-SELFIE-01"]');
     await page.click('[data-testid=verify-submit]');
     await page.waitForFunction(() => document.querySelector('[data-testid=tier]')?.textContent === 'Tier 2 · Plus');
@@ -91,7 +91,7 @@ async function run() {
 
     // ---- savings: create, add, withdraw, close refused
     const allowance = (await api(page, 'limits')).remainingKobo;
-    await page.click('aside a[href="/preview/savings"]');
+    await page.click('aside a[href="/savings"]');
     await page.waitForSelector('[data-testid=no-goals]');
     await page.fill('[data-testid=goal-form] input[name=name]', 'New laptop');
     await page.fill('[data-testid=goal-form] input[name=target]', '100,000');
@@ -141,7 +141,7 @@ async function run() {
     console.log('savings: emptied and closed, wallet back to ₦100,000.00');
 
     // ---- loans: quote, not now, quote again, accept
-    await page.click('aside a[href="/preview/loans"]');
+    await page.click('aside a[href="/loans"]');
     await page.waitForSelector('[data-testid=quote-form]');
     await page.fill('[data-testid=quote-form] input[name=amount]', '30,000');
     await page.selectOption('#loan-months', '3');
@@ -194,8 +194,8 @@ async function run() {
     // ---- dashboard cards link to the new pages
     await page.goto(app + '/dashboard');
     await page.waitForSelector('[data-testid=greeting]');
-    assert.ok(await page.isVisible('main a[href="/preview/savings"]'));
-    assert.ok(await page.isVisible('main a[href="/preview/loans"]'));
+    assert.ok(await page.isVisible('main a[href="/savings"]'));
+    assert.ok(await page.isVisible('main a[href="/loans"]'));
     console.log('dashboard: savings and loan cards open the new pages');
 
     assert.deepEqual(problems, [], 'no CSP violations, page errors or other origins');

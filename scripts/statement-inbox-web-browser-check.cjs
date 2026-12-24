@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const origin = 'http://127.0.0.1:8080';
-const app = origin + '/preview';
+const app = origin;
 const shots = path.join(__dirname, '..', 'build', 'screens', 'm5');
 fs.mkdirSync(shots, {recursive: true});
 const grouped = n => `${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6)}`;
@@ -118,7 +118,7 @@ async function run() {
     await ada.waitForSelector('[data-testid=bill-outcome][data-state=POSTED]');
 
     // ---- statement: newest first, filters, search, open receipt and bill
-    await ada.click('aside a[href="/preview/statement"]');
+    await ada.click('aside a[href="/statement"]');
     await ada.waitForSelector('[data-testid=statement]');
     let all = await lines(ada);
     assert.equal(all.length, 3, 'opening, transfer, bill');

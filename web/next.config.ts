@@ -5,7 +5,6 @@ import type { NextConfig } from "next";
 // There is no Node server, proxy or server-side code at run time.
 const config: NextConfig = {
   output: "export",
-  basePath: "/preview",
   trailingSlash: false,
   reactStrictMode: true,
   poweredByHeader: false,

@@ -25,6 +25,6 @@ The approved identity is in [ZubeKobo-Brand](../ZubeKobo-Brand/ZubeKobo-Brand.md
 
 ## Future Next.js migration
 
-M5 has started: the homepage, sign-up, sign-in and dashboard are rebuilt in Next.js at /preview (see [web/README.md](../web/README.md)). Retain the customer experience and optional engineering path. Build each route against a verified real API contract. Add searchable activity only once history exists. Add scoped Command and Lab routes only when access checks and their scenarios pass. Introduce AI insights only after evidence and fallback checks. Never place infrastructure controls in the public app.
+M5 is complete: every customer screen is rebuilt in Next.js and served at `/` since 24 December 2026, with the previous pages at `/classic` (see [web/README.md](../web/README.md)). Retain the customer experience and optional engineering path. Build each route against a verified real API contract. Add searchable activity only once history exists. Add scoped Command and Lab routes only when access checks and their scenarios pass. Introduce AI insights only after evidence and fallback checks. Never place infrastructure controls in the public app.
 
 Test with five people of different backgrounds. Give no guidance initially. Record whether each can send a transfer, find the receipt, distinguish simulated money and explain a decline. Then invite a technical viewer to explain the replay. Aim for four independent completions in three minutes. Record observations, never fictional scores.

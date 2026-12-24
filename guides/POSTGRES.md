@@ -142,7 +142,7 @@ Do not start `target/postgres/core-0.0.1-SNAPSHOT.jar` (the Phase H build) again
 docker compose -f infra/compose.yaml exec -T db psql -U postgres -d zubekobo -At -c "SELECT count(*) FILTER (WHERE n.number IS NULL) AS without_number, count(n.number) AS numbers, count(n.number) - count(DISTINCT n.number) AS duplicates FROM finance.wallet w LEFT JOIN finance.account_number n ON (n.ledger_id, n.account_id) = (w.ledger_id, w.account_id)"
 ```
 
-4. Start the core as usual with the Phase H build (the README command plus `--zubekobo.bills.enabled=true --zubekobo.command.enabled=true`) and open http://127.0.0.1:8080/preview/dashboard. Your account number is on the wallet card.
+4. Start the core as usual with the Phase H build (the README command plus `--zubekobo.bills.enabled=true --zubekobo.command.enabled=true`) and open http://127.0.0.1:8080/dashboard. Your account number is on the wallet card.
 
 **If something goes wrong.**
 

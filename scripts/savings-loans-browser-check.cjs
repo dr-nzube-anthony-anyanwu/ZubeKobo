@@ -21,7 +21,7 @@ async function run() {
     const balance = amount => page.waitForFunction(a => document.getElementById('balance').textContent.includes(a), amount);
 
     const password = 'river lantern copper ' + crypto.randomBytes(4).toString('hex');
-    await page.goto(origin + '/');
+    await page.goto(origin + '/classic');
     await page.click('#goSignup');
     await page.fill('#displayName', 'Bisi Check');
     await page.fill('#newUsername', 'bisi_' + tag);

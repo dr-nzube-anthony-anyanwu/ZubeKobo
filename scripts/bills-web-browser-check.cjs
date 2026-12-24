@@ -1,4 +1,4 @@
-// M5 slice 4 Chrome check: bills in the new pages (/preview/bills) with the real Go simulator. Needs the
+// M5 slice 4 Chrome check: bills in the new pages (/bills) with the real Go simulator. Needs the
 // core with bills enabled and the simulator running on 8090. Creates two fictional accounts. Covers the
 // unverified state, review and edit, a paid bill with its simulated token, printing only the receipt,
 // a provider failure that releases the hold, a per-payment decline, a pending bill that holds money and
@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const origin = 'http://127.0.0.1:8080';
-const app = origin + '/preview';
+const app = origin;
 const shots = path.join(__dirname, '..', 'build', 'screens', 'm5');
 fs.mkdirSync(shots, {recursive: true});
 
@@ -85,11 +85,11 @@ async function run() {
   try {
     const ada = await signup(browser, 1440, 'billa_' + tag, 'Ada Bills');
     // ---- unverified: explained, cannot review
-    await ada.click('aside a[href="/preview/bills"]');
+    await ada.click('aside a[href="/bills"]');
     await ada.waitForURL(app + '/bills');
     await ada.waitForSelector('[data-testid=unverified]');
     assert.ok(await ada.isDisabled('[data-testid=bill-form] button[type=submit]'));
-    await ada.click('[data-testid=unverified] a[href="/preview/verify"]');
+    await ada.click('[data-testid=unverified] a[href="/verify"]');
     await ada.click('[data-testid=verify-submit]');
     await ada.waitForFunction(() => document.querySelector('[data-testid=tier]')?.textContent === 'Tier 1 · Basic');
     await ada.goto(app + '/bills');
@@ -187,8 +187,8 @@ async function run() {
     const failedId = bills.find(b => b.state === 'FAILED').id;
     await ada.goto(app + '/dashboard');
     await ada.waitForSelector('[data-testid=activity]');
-    await ada.click('[data-testid=activity] a[href*="/preview/bills?id="] >> nth=0');
-    await ada.waitForURL(/\/preview\/bills\?id=/);
+    await ada.click('[data-testid=activity] a[href*="/bills?id="] >> nth=0');
+    await ada.waitForURL(/\/bills\?id=/);
     await ada.waitForSelector('[data-testid=bill-outcome]');
     console.log('history: five bills with their states, reopened from history and from Home');
 

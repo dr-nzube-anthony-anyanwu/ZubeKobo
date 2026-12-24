@@ -8,7 +8,7 @@ import { join } from "node:path";
 
 const root = new URL("../out/", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 const target = join(root, "_next", "static", "inline");
-const base = "/preview/_next/static/inline/";
+const base = "/_next/static/inline/";
 mkdirSync(target, { recursive: true });
 
 let moved = 0;

@@ -77,7 +77,9 @@ class CustomerApi {
     private static final String PERIOD = STATEMENT + "/period";
     private static final String RECIPIENTS = BASE + "/beneficiaries";
     private static final String INBOX = BASE + "/inbox";
-    private static final String[] PAGES = {"/", "/index.html", "/account.css", "/account.js"};
+    // "/" shows these pages only while the new customer pages (WebPages) are off; /classic always does.
+    static final String CLASSIC = "/classic";
+    private static final String[] PAGES = {"/", "/index.html", CLASSIC, "/account.css", "/account.js"};
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
     private static final JsonMapper JSON = JsonMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY, DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
@@ -373,6 +375,13 @@ class CustomerApi {
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, cookie(sessionCookie, session.token(), seconds).toString())
                 .body(new SignedIn(csrf(session.token()), session.idleUntil(), session.absoluteUntil()));
+    }
+
+    /** The previous customer pages, kept reachable after the switch to the new pages at "/". */
+    @GetMapping(CLASSIC)
+    ResponseEntity<org.springframework.core.io.Resource> classic() {
+        return ResponseEntity.ok().contentType(MediaType.TEXT_HTML)
+                .body(new org.springframework.core.io.ClassPathResource("static/index.html"));
     }
 
     @GetMapping(ME)

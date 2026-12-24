@@ -36,7 +36,7 @@ async function run() {
     };
 
     // Welcome
-    await page.goto(origin + '/');
+    await page.goto(origin + '/classic');
     await visible('welcome');
     for (const label of ['Create account', 'Log in', 'Try demo']) {
       assert.ok((await page.textContent('body')).includes(label), label);
@@ -88,7 +88,7 @@ async function run() {
     const phone = await browser.newContext({viewport: {width: 360, height: 800}});
     watch(phone);
     const other = await phone.newPage();
-    await other.goto(origin + '/');
+    await other.goto(origin + '/classic');
     await other.waitForSelector('#welcome', {state: 'visible'});
     await other.click('#goLogin');
     await other.fill('#username', username.toUpperCase());
@@ -119,7 +119,7 @@ async function run() {
     assert.ok((await text('balance')).includes('100,000.00'));
 
     // Try demo still opens the Ada and Emeka wallet
-    await page.goto(origin + '/');
+    await page.goto(origin + '/classic');
     await visible('dashboard');
     await page.click('#dashboard a[href="/wallet.html"]');
     await page.waitForSelector('#send:enabled');

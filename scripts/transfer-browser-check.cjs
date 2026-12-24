@@ -13,7 +13,7 @@ async function signup(browser, username, display, viewport) {
   page.on('pageerror', () => page.errors++);
   context.on('request', r => { if (new URL(r.url()).origin !== origin) page.errors++; });
   const password = 'river lantern copper ' + crypto.randomBytes(4).toString('hex');
-  await page.goto(origin + '/');
+  await page.goto(origin + '/classic');
   await page.click('#goSignup');
   await page.fill('#displayName', display);
   await page.fill('#newUsername', username);

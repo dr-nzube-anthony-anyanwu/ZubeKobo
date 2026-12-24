@@ -39,7 +39,7 @@ async function run() {
     const shopper = await customer.newPage();
     shopper.on('pageerror', () => errors++);
     const password = 'river lantern copper ' + crypto.randomBytes(4).toString('hex');
-    await shopper.goto(origin + '/');
+    await shopper.goto(origin + '/classic');
     await shopper.click('#goSignup');
     await shopper.fill('#displayName', 'Kemi Review');
     await shopper.fill('#newUsername', 'kemi_' + tag);

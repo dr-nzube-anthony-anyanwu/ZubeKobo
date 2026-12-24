@@ -20,7 +20,7 @@ async function account(browser, username, display, camera) {
     if (body) page.bodies.push(body);
   });
   const password = 'river lantern copper ' + crypto.randomBytes(4).toString('hex');
-  await page.goto(origin + '/');
+  await page.goto(origin + '/classic');
   await page.click('#goSignup');
   await page.fill('#displayName', display);
   await page.fill('#newUsername', username);

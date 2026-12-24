@@ -32,7 +32,8 @@ for (const file of files) {
     if (/<style\b/i.test(html)) problems.push(`${name}: inline <style> would be blocked by style-src 'self'`);
     if (/\sstyle\s*=\s*["']/i.test(html)) problems.push(`${name}: style attribute would be blocked by style-src 'self'`);
     if (remote.test(html)) problems.push(`${name}: loads something from another origin`);
-    if (!html.includes('href="/preview/_next/') && !name.startsWith("404")) problems.push(`${name}: expected assets under /preview/_next/`);
+    if (!html.includes('href="/_next/') && !name.startsWith("404")) problems.push(`${name}: expected assets under /_next/`);
+    if (html.includes('/preview/')) problems.push(`${name}: still refers to the old /preview address`);
   }
   if (name.endsWith(".css") && cssRemote.test(readFileSync(file, "utf8"))) problems.push(`${name}: CSS loads from another origin`);
 }

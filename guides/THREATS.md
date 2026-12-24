@@ -171,3 +171,11 @@ Commit the first submission intent before calling the provider. A crash immediat
 | Exported files mistaken for official statements | The printout and CSV say they are simulated and not official, and show the account number rather than internal references | statement-inbox-web-browser-check |
 | A saved recipient used to skip review | Choosing one only fills the number; review and Confirm are unchanged | statement-inbox-web-browser-check, send-browser-check |
 | A retried save creating duplicates | One Idempotency-Key until a definite answer; the server returns the existing entry for a saved person | statement-inbox-web-browser-check |
+
+## M5 switch · The new pages at `/`
+
+| Threat | Control | Evidence |
+|---|---|---|
+| The new pages shadow API, demo or staff routes | Only the export's own page names (read from its files), `/_next/**` and `/brand/**` are routed to it; everything else keeps its handlers or is refused | WebPagesTests, WebSwitchHttpTests |
+| Old `/preview` links used as an open redirect | The 301 target is the validated path on this origin only; `//host` and encoded tricks never redirect off-site | WebPagesTests |
+| Weaker headers at `/` | The new pages' chain runs first at `/` with the same strict policy plus `font-src 'self'`; `/classic` keeps the previous policy | WebSwitchHttpTests |

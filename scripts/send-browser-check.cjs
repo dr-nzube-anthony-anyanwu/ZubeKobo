@@ -1,4 +1,4 @@
-// M5 slice 2 Chrome check: send money in the new pages (/preview/send and /preview/receipt), served
+// M5 slice 2 Chrome check: send money in the new pages (/send and /receipt), served
 // by Java. Creates two fictional accounts through the new sign-up page and finishes Tier 1 for one
 // of them through the new Verify page. Covers validation, review, edit, confirm, receipt, a decline,
 // a reply lost after Java posted (retry with the same key pays once), an expired review, saved
@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const origin = 'http://127.0.0.1:8080';
-const app = origin + '/preview';
+const app = origin;
 const shots = path.join(__dirname, '..', 'build', 'screens', 'm5');
 fs.mkdirSync(shots, {recursive: true});
 const naira = kobo => new Intl.NumberFormat('en-NG', {style: 'currency', currency: 'NGN'}).format(kobo / 100);
@@ -85,12 +85,12 @@ async function run() {
     const bisiRef = (await api(bisi, 'me')).wallet.reference;
 
     // ---- unverified: the screen explains and sends to setup instead of letting a decline happen
-    await ada.click('aside a[href="/preview/send"]');
+    await ada.click('aside a[href="/send"]');
     await ada.waitForURL(app + '/send');
     await ada.waitForSelector('[data-testid=unverified]');
     assert.ok(await ada.isDisabled('[data-testid=send-form] button[type=submit]'), 'review disabled until setup');
     await ada.screenshot({path: path.join(shots, 'send-unverified-1440.png'), fullPage: true});
-    await ada.click('[data-testid=unverified] a[href="/preview/verify"]');
+    await ada.click('[data-testid=unverified] a[href="/verify"]');
     await ada.waitForURL(app + '/verify');
     await ada.check('input[value="DEMO-ID-01"]');
     await ada.click('[data-testid=verify-submit]');
@@ -241,7 +241,7 @@ async function run() {
     const recent = await ada.textContent('[data-testid=recent]');
     assert.ok(recent.includes('To Bisi Okafor') && recent.includes('Declined'), 'recent transfers include the decline');
     await ada.click(`[data-testid=recent] a:has-text("₦5,000.00")`);
-    await ada.waitForURL(/\/preview\/receipt\?id=/);
+    await ada.waitForURL(/\/receipt\?id=/);
     await ada.waitForSelector('[data-testid=receipt]');
     assert.equal(await ada.textContent('[data-testid=receipt-reference]'), firstRef, 'reopened receipt matches');
     const declined = after.items.find(p => p.state === 'DECLINED');

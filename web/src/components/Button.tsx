@@ -30,7 +30,7 @@ export function Button({ variant = "primary", size = "md", className = "", type 
 
 type LinkProps = { href: string; variant?: Variant; size?: Size; className?: string; children: ReactNode };
 
-/** A link inside this app (the /preview base path is added automatically). */
+/** A link inside this app (client navigation between the customer pages). */
 export function LinkButton({ href, variant = "primary", size = "md", className = "", children }: LinkProps) {
   return (
     <Link href={href} className={buttonClass(variant, size, className)}>
