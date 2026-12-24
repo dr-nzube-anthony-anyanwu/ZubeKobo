@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { formatKobo, HIDDEN_AMOUNT, spokenKobo } from "@/lib/money";
+import { useLargeText } from "@/lib/useLargeText";
 import { colors, space, TOUCH } from "@/theme";
 
 type Props = {
@@ -17,8 +18,18 @@ type Props = {
 };
 
 export function ActivityRow({ icon, title, detail, amountKobo, hidden, pending, onPress }: Props) {
+  const large = useLargeText(); // at large text the amount moves under the description, so nothing splits
   const amount = hidden ? HIDDEN_AMOUNT : `${amountKobo > 0 ? "+" : ""}${formatKobo(amountKobo)}`;
   const spoken = `${title}. ${detail}. ${hidden ? "Amount hidden" : pending ? `${spokenKobo(Math.abs(amountKobo))} reserved, not sent` : spokenKobo(amountKobo)}`;
+  const amountText = (
+    <AppText
+      variant="amount"
+      numberOfLines={1}
+      style={[large ? styles.amountBelow : styles.amount, pending && { color: colors.warning }]}
+    >
+      {amount}
+    </AppText>
+  );
   const content = (
     <>
       <View style={[styles.icon, pending && styles.iconPending]}>
@@ -27,10 +38,9 @@ export function ActivityRow({ icon, title, detail, amountKobo, hidden, pending, 
       <View style={styles.text}>
         <AppText variant="strong">{title}</AppText>
         <AppText variant="small">{detail}</AppText>
+        {large ? amountText : null}
       </View>
-      <AppText variant="amount" style={[styles.amount, pending && { color: colors.warning }]}>
-        {amount}
-      </AppText>
+      {large ? null : amountText}
     </>
   );
   if (!onPress) {
@@ -59,5 +69,6 @@ const styles = StyleSheet.create({
   icon: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#EAF7C8", alignItems: "center", justifyContent: "center" },
   iconPending: { backgroundColor: colors.warningBg },
   text: { flex: 1 },
-  amount: { textAlign: "right", flexShrink: 0, maxWidth: "45%" },
+  amount: { textAlign: "right", flexShrink: 0 },
+  amountBelow: { marginTop: space.xs },
 });

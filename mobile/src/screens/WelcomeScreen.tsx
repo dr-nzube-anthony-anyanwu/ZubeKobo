@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from "expo-router";
 import { setStatusBarStyle } from "expo-status-bar";
 import { useCallback } from "react";
-import { StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/ui/AppText";
@@ -27,6 +27,7 @@ export function WelcomeScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <ScrollView contentContainerStyle={styles.scroll}>
       <View style={styles.body}>
         <View style={styles.brand}>
           <BrandMark width={120} tone="dark" />
@@ -49,14 +50,16 @@ export function WelcomeScreen() {
           Sample funds. No real money moves.
         </AppText>
       </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.emerald, paddingHorizontal: space.lg },
-  body: { flex: 1, justifyContent: "center", gap: space.xl },
-  brand: { flexDirection: "row", alignItems: "center", gap: space.md },
+  safe: { flex: 1, backgroundColor: colors.emerald },
+  scroll: { flexGrow: 1, paddingHorizontal: space.lg },
+  body: { flexGrow: 1, justifyContent: "center", gap: space.xl, paddingVertical: space.lg },
+  brand: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md },
   wordmark: { color: colors.ivory, fontSize: 24, lineHeight: 30 },
   copy: { gap: space.md },
   title: { color: colors.ivory, fontSize: 40, lineHeight: 46 },

@@ -4,9 +4,18 @@ import { colors, fonts } from "@/theme";
 
 type Variant = "display" | "title" | "heading" | "body" | "strong" | "small" | "label" | "amount" | "mono";
 
-// Text that follows the brand type scale. Font scaling stays on so large text works everywhere.
-export function AppText({ variant = "body", style, ...rest }: TextProps & { variant?: Variant }) {
-  return <Text {...rest} style={[styles.base, styles[variant], style]} />;
+// Text that follows the brand type scale. Font scaling stays on everywhere. Only the two largest
+// heading sizes stop growing at a limit, because they are already big and would otherwise split words.
+const maxScale: Partial<Record<Variant, number>> = { display: 1.3, title: 1.5 };
+
+export function AppText({ variant = "body", style, maxFontSizeMultiplier, ...rest }: TextProps & { variant?: Variant }) {
+  return (
+    <Text
+      {...rest}
+      maxFontSizeMultiplier={maxFontSizeMultiplier ?? maxScale[variant]}
+      style={[styles.base, styles[variant], style]}
+    />
+  );
 }
 
 const styles = StyleSheet.create({
