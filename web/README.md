@@ -29,8 +29,8 @@ Then, from the repository root with the core running: `node scripts/web-browser-
 
 | Path | Contents |
 |---|---|
-| `src/pages` | `index` (homepage), `signup`, `login`, `dashboard`, `send`, `receipt`, `verify`, `bills`, `savings`, `loans`, `statement`, `inbox`, `security` (Security Centre, phase I), `404` |
-| `src/components` | Brand mark and weave, buttons, fields, status message, header, footer, app shell, receipt, bill outcome, Receive dialog and copy feedback, QR code and scanner, on-device camera, sample wallet, payday story, `Approve` (the PIN or passkey step of every money action) and `PinInput` |
+| `src/pages` | `index` (homepage), `signup`, `login`, `dashboard`, `send`, `receipt`, `verify`, `bills`, `savings`, `loans`, `statement`, `inbox`, `security` (Security Centre, phase I; held transfers since M4), `insights` (M4), `404` |
+| `src/components` | Brand mark and weave, buttons, fields, status message, header, footer, app shell, receipt, bill outcome, Receive dialog and copy feedback, QR code and scanner, on-device camera, sample wallet, payday story, `Approve` (the PIN or passkey step of every money action), `PinInput` and `HeldTransfer` (a transfer Shield held, with its explanation and Cancel) |
 | `src/lib` | API client and error wording, the session hook, keyed money calls (one Idempotency-Key until a definite answer), account-number parsing, formatting and QR payload, the statement CSV (all with tests), `approval.ts` (refusal wording, passkey creation and assertion through the browser's WebAuthn API, security event words), money parsing and Lagos formatting (with tests), sign-in helpers, the homepage example |
 | `src/styles/globals.css` | Brand and semantic tokens (light, with dark prepared), Tailwind theme, reduced motion |
 | `public/brand` | SVG assets from ZubeKobo-Brand |

@@ -216,7 +216,7 @@
     $('who').textContent = me.data.username;
     if (me.data.factorResetRequired) return startReset();
     show('board');
-    await Promise.all([overview(generation), activity(generation), reviews(generation), security(generation), audit(generation)]);
+    await Promise.all([overview(generation), activity(generation), reviews(generation), risk(generation), security(generation), audit(generation)]);
   }
 
   function card(title, value, detail, tone) {
@@ -341,6 +341,71 @@
     await load();
   }
 
+  // ---- M4: transfers held by Shield (SECURITY_REVIEW) -----------------------------------------------
+  const kobo = k => '₦' + (k / 100).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  async function risk(generation) {
+    const allowed = state.permissions.includes('SECURITY_REVIEW');
+    $('riskPanel').hidden = !allowed;
+    if (!allowed) return;
+    const result = await api('GET', '/risk');
+    if (generation !== state.generation || result.status !== 200) return;
+    const { cases, last30Days } = result.data;
+    $('riskEmpty').hidden = cases.length > 0;
+    $('riskList').replaceChildren(...cases.map(riskCard));
+    const held = last30Days.REVIEW || 0, allowedCount = last30Days.ALLOW || 0;
+    $('riskCounts').textContent = `Last 30 days: ${allowedCount} transfers allowed, ${held} held for review.`;
+  }
+
+  function riskCard(item) {
+    const box = el('article', null, 'review');
+    box.setAttribute('data-risk', '');
+    box.append(el('h3', `${item.customer} · ${kobo(item.amountKobo)}`));
+    const facts = el('dl');
+    facts.append(el('dt', 'Held'), el('dd', when(item.heldAt)));
+    for (const f of item.facts) facts.append(el('dt', f.label), el('dd', f.value));
+    if (item.score !== null && item.score !== undefined) {
+      facts.append(el('dt', 'Model score'), el('dd', `${item.score.toFixed(2)} (review at ${item.threshold.toFixed(2)}) · ${item.modelVersion}`));
+    }
+    const rules = el('ul', null, 'feed');
+    for (const r of item.rules) rules.append(el('li', r));
+    box.append(facts, el('p', 'Why it was held', 'small'), rules);
+    if (item.summary) {
+      box.append(el('p', item.summary.text));
+      box.append(el('p', item.summary.source === 'MODEL' ? 'Summary written by AI from the facts above only, then checked.' : 'Summary written by ZubeKobo from the facts above.', 'small'));
+    }
+    const row = el('div', null, 'decide');
+    const release = el('button', 'Release transfer', 'primary');
+    release.type = 'button';
+    const reject = el('button', 'Reject');
+    reject.type = 'button';
+    release.addEventListener('click', guarded(release, () => decideRisk(item, 'RELEASE')));
+    reject.addEventListener('click', guarded(reject, () => decideRisk(item, 'REJECT')));
+    row.append(release, reject);
+    box.append(row);
+    return box;
+  }
+
+  async function decideRisk(item, decision) {
+    const path = `/risk/${item.id}/decision`;
+    let result = await api('POST', path, { decision });
+    if (result.status === 403 && result.data.code === 'STEP_UP_REQUIRED') {
+      if (!(await stepUp())) return;
+      result = await api('POST', path, { decision });
+    }
+    if (result.status === 401) return sessionEnded();
+    if (result.status === 200) {
+      status(result.data.outcome === 'RELEASED'
+        ? `Released · ${kobo(item.amountKobo)} from ${item.customer} was sent.`
+        : `Rejected · ${kobo(item.amountKobo)} is available to ${item.customer} again.`, true);
+    } else if (result.data.code === 'ALREADY_DECIDED' || result.status === 404) {
+      status('This transfer was already decided.');
+    } else {
+      status(explain(result, 'The decision was not recorded. Nothing changed.'));
+    }
+    await load();
+  }
+
   // ---- phase I: PIN resets, Shield observations and security activity (SECURITY_REVIEW) -----------
   const SECURITY_WORDS = { PIN_CREATED: 'PIN created', PIN_CHANGED: 'PIN changed', PIN_RESET: 'New PIN after a reset',
     PIN_WARNING: 'Three wrong PINs', LOCKED: 'Approvals locked', FROZEN: 'Payments frozen', UNFROZEN: 'Payments unfrozen',
@@ -348,7 +413,12 @@
     PASSKEY_ADDED: 'Passkey added', PASSKEY_REMOVED: 'Passkey removed', SESSION_REVOKED: 'Session ended',
     SIGNED_OUT_EVERYWHERE: 'Signed out everywhere', APPROVED: 'Payment approved', SHIELD_FLAG: 'Shield observation' };
   const SHIELD_WORDS = { LARGE_VS_USUAL: 'Larger than usual', NEW_RECIPIENT: 'New recipient', VELOCITY: 'Many payments quickly',
-    RECENT_FAILURES: 'After wrong PINs', RECENT_RECOVERY: 'Soon after a PIN reset', UNFAMILIAR_DEVICE: 'Unfamiliar device' };
+    RECENT_FAILURES: 'After wrong PINs', RECENT_RECOVERY: 'Soon after a PIN reset', UNFAMILIAR_DEVICE: 'Unfamiliar device',
+    // M4 review rules (recorded with each held transfer)
+    RATIO_NEW_RECIPIENT_NEW_DEVICE: 'Held: much larger than usual, new recipient and device',
+    TAKEOVER_SIGNALS: 'Held: new device and recipient after a wrong PIN or reset',
+    BURST_TO_NEW_RECIPIENT: 'Held: several payments, then a new recipient',
+    LARGE_FIRST_PAYMENT: 'Held: large first payment to a new recipient', MODEL_SCORE: 'Held: model score' };
 
   async function security(generation) {
     const allowed = state.permissions.includes('SECURITY_REVIEW');

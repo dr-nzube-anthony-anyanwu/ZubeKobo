@@ -122,7 +122,7 @@ class AccountNumberTests {
         TestDatabase.provisionRuntime(db);
         var before = RegisteredProvisioning.apply(db.getJdbcUrl(), db.getUsername(), db.getPassword(), INFRA,
                 Map.of("finance", "4", "payments", "4"));
-        assertThat(before.migrationsApplied()).isEqualTo(30); // everything except finance V5 and payments V5
+        assertThat(before.migrationsApplied()).isEqualTo(31); // everything except finance V5 and payments V5-V6
         assertThat(number("SELECT count(*) FROM pg_class WHERE oid = to_regclass('finance.account_number')")).isZero();
 
         try (var writer = new Writer()) {
@@ -140,7 +140,7 @@ class AccountNumberTests {
         String fingerprint = fingerprint();
 
         var upgrade = RegisteredProvisioning.apply(db.getJdbcUrl(), db.getUsername(), db.getPassword(), INFRA);
-        assertThat(upgrade.migrationsApplied()).as("finance V5 and payments V5").isEqualTo(2);
+        assertThat(upgrade.migrationsApplied()).as("finance V5 and payments V5-V6").isEqualTo(3);
         assertThat(fingerprint()).as("balances, references, grants, recipients and tiers unchanged").isEqualTo(fingerprint);
         checkEveryWalletNumberedOnce();
         assertThat(number("SELECT finance.backfill_account_numbers(500)")).as("a second run numbers nothing").isZero();

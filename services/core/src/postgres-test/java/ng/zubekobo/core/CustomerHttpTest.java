@@ -118,11 +118,17 @@ abstract class CustomerHttpTest {
     }
 
     private HttpResponse<String> withProof(String path, String body) throws Exception {
+        return withProof(path, body, null);
+    }
+
+    private HttpResponse<String> withProof(String path, String body, String userAgent) throws Exception {
         var issued = post("/api/v1/customer/preauth", null, null, null);
         assertThat(issued.statusCode()).isEqualTo(201);
         String binding = cookie(issued, "zk-preauth");
         var request = HttpRequest.newBuilder(URI.create(origin() + path)).timeout(Duration.ofSeconds(30))
-                .header("Origin", origin()).header("Cookie", binding)
+                .header("Origin", origin()).header("Cookie", binding);
+        if (userAgent != null) request.header("User-Agent", userAgent);
+        request
                 .header("X-CSRF-Token", read(issued).get("csrfToken").asString())
                 .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body));
         return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
@@ -169,9 +175,15 @@ abstract class CustomerHttpTest {
     }
 
     Session signIn(String username, String password) throws Exception {
+        return signIn(username, password, null);
+    }
+
+    /** M4: signing in from another browser gives the session a different device label (Shield's new device). */
+    Session signIn(String username, String password, String userAgent) throws Exception {
         admin("DELETE FROM throttle.slot");
         var login = withProof("/api/v1/customer/login",
-                json.writeValueAsString(json.createObjectNode().put("username", username).put("password", password)));
+                json.writeValueAsString(json.createObjectNode().put("username", username).put("password", password)),
+                userAgent);
         assertThat(login.statusCode()).isEqualTo(200);
         return new Session(cookie(login, "zk_customer"), read(login).get("csrfToken").asString());
     }
@@ -185,4 +197,31 @@ abstract class CustomerHttpTest {
     long balance(Session session) throws Exception { return me(session).get("wallet").get("postedKobo").asLong(); }
 
     String reference(Session session) throws Exception { return me(session).get("wallet").get("reference").asString(); }
+
+    static final String PHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1";
+
+    static void setTier(String username, String tier) throws Exception {
+        admin("UPDATE verify.customer_tier SET tier='" + tier + "' WHERE customer_id=(SELECT customer_id FROM "
+                + "identity.customer_profile WHERE username='" + username + "')");
+    }
+
+    String accountNumber(Session s) throws Exception { return me(s).get("wallet").get("accountNumber").asString(); }
+
+    long available(Session s) throws Exception { return me(s).get("wallet").get("availableKobo").asLong(); }
+
+    /** Review then confirm (with the PIN) a transfer by account number; returns the confirmation reply. */
+    HttpResponse<String> send(Session from, String toNumber, long kobo, String key) throws Exception {
+        return confirmTransfer(from, reviewTransfer(from, toNumber, kobo), key == null ? UUID.randomUUID().toString() : key);
+    }
+
+    String reviewTransfer(Session from, String toNumber, long kobo) throws Exception {
+        var r = post("/api/v1/customer/transfer-intents", from,
+                "{\"recipientAccountNumber\":\"" + toNumber + "\",\"amountKobo\":" + kobo + "}", null);
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(201);
+        return read(r).get("intentId").asString();
+    }
+
+    HttpResponse<String> confirmTransfer(Session from, String intent, String key) throws Exception {
+        return post("/api/v1/customer/transfer-intents/" + intent + "/confirm", from, null, key);
+    }
 }

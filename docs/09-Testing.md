@@ -126,3 +126,17 @@ Results for [docs/ZubeKobo-Security-Tests.md](ZubeKobo-Security-Tests.md), 24 De
 | 14 No PIN, verifier or secrets exposed; staff cannot approve for a customer | Pass | Log scan, storage assertion, events and Shield records, masked Command queue; staff can only approve a reset |
 | 15 Upgrade twice, compare, rollback | Pass on throwaway | 58 tables identical, second run 0 migrations; the old build refuses to start with customers on and serves only the demo with customers off |
 | 16 Narrow and wide screens, keyboard, screen reader, demo and lab | Partial | Chrome at 360, 768 and 1440 px, demo check passed. Screen reader not tested; the lab is unchanged |
+
+## M4 · Shield holds, AI explanations and insights
+
+| Check | Result | Evidence |
+|---|---|---|
+| T06 risk model on synthetic data, chronological split, frozen threshold | Pass (synthetic only) | `experiment/run.py`, [report](../services/intelligence/reports/m4-experiment.md): decision tree 93% recall at 10 false alerts per 1,000 on test, 92% on unseen customers |
+| T07 AI explanations without paid calls in tests, deterministic fallback | Pass | 33 Python tests with a fake OpenRouter (the 20 fixed cases of document 07, fenced JSON, poisoned facts, provider errors, caps); Java falls back to templates (RiskShieldHttpTests) |
+| A held transfer reserves money, posts once on release, frees it on reject or cancel | Pass | RiskShieldHttpTests, CommandHttpTests, risk-web and command Chrome checks |
+| Retry of a held confirmation; same key with another review | Pass | RiskShieldHttpTests (200 same hold, 409) |
+| The service down or slow: rules still hold | Pass | whenTheServiceIsDownRulesStillApplyAndTemplatesExplain |
+| Spending caps and parallel reservations | Pass | Python ledger tests; live setup spend $0.0005 for 6 calls |
+| Insights equal the statement; month switching; cache | Pass | RiskShieldHttpTests, risk-web check |
+| Upgrade twice and rollback | Pass on throwaway | 69 existing tables identical, second run 0 migrations; the Phase I build passes its own send and Security Centre checks on the M4 database, with held money still reserved |
+| Screen reader, physical devices | Not tested | |

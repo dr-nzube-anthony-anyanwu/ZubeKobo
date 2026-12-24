@@ -3,12 +3,13 @@ import { useRouter } from "next/router";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Approve } from "@/components/Approve";
+import { HeldTransfer } from "@/components/HeldTransfer";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { Icon } from "@/components/Icon";
 import { PinInput } from "@/components/PinInput";
 import { Status } from "@/components/Status";
-import { call, explain, type Me } from "@/lib/api";
+import { call, explain, type Hold, type Me } from "@/lib/api";
 import { PIN_SHAPE, createPasskey, eventWords, passkeysSupported, refusal, type SecurityState } from "@/lib/approval";
 import { formatDateTime } from "@/lib/money";
 import { useSession } from "@/lib/useSession";
@@ -25,9 +26,11 @@ export default function SecurityCentre() {
   const [needPassword, setNeedPassword] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const [holds, setHolds] = useState<Hold[]>([]);
   const load = useCallback(async (_me: Me, isCurrent: () => boolean) => {
-    const r = await call<SecurityState>("security");
+    const [r, h] = await Promise.all([call<SecurityState>("security"), call<{ items: Hold[] }>("holds").catch(() => null)]);
     if (isCurrent() && r.status === 200) setState(r.data);
+    if (isCurrent() && h?.status === 200 && h.data) setHolds(h.data.items);
   }, []);
   const session = useSession(load);
   const csrf = session.csrf.current;
@@ -250,6 +253,19 @@ export default function SecurityCentre() {
               </p>
             )}
           </Card>
+
+          {holds.length ? (
+            <div id="held" className="scroll-mt-6">
+              <Card id="held-card-title" title="Held transfers" testid="held-card">
+                <p className="m-0 text-[15px] text-muted">ZubeKobo Shield holds a transfer that looks different from how you usually pay, until a person checks it. Nothing leaves your account while it waits.</p>
+                <div className="mt-4 grid gap-3">
+                  {holds.slice(0, 5).map((h) => (
+                    <HeldTransfer key={h.paymentId} hold={h} csrf={csrf} onChanged={() => void session.refresh()} />
+                  ))}
+                </div>
+              </Card>
+            </div>
+          ) : null}
 
           <Card id="sessions-title" title="Where you’re signed in" testid="sessions-card">
             <ul className="m-0 list-none p-0" data-testid="sessions">

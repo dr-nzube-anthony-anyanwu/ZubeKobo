@@ -34,6 +34,7 @@ export function Receipt({ receipt, children, why }: { receipt: ReceiptData; chil
 
   async function copy() {
     try {
+      if (!receipt.reference) return;
       await navigator.clipboard.writeText(receipt.reference);
       setCopied(true);
     } catch {

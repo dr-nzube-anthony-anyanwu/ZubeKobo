@@ -69,6 +69,8 @@ class CommandApi {
     private static final String AUDIT = BASE + "/audit";
     // Phase I: PIN recovery reviews and the masked security activity, behind SECURITY_REVIEW.
     private static final String SECURITY = BASE + "/security";
+    // M4: transfers held by Shield, released or rejected by a reviewer with SECURITY_REVIEW and a fresh code.
+    private static final String RISK = BASE + "/risk";
     // account.css is shared. When customer pages are on, their chain (lower order) serves it first.
     private static final String[] PAGES = {"/command.html", "/command.css", "/command.js", "/account.css"};
     private static final Set<String> FOREIGN_SESSIONS = Set.of("zk_customer", "__Host-zk-customer", "zk_session");
@@ -96,11 +98,16 @@ class CommandApi {
     private final String origin;  // null on loopback: http://127.0.0.1 on the receiving port
     private final String sessionCookie;
     private final String challengeCookie;
+    private final RiskReviews riskReviews;
 
     CommandApi(StaffDatabase db, ObjectProvider<BillService> bills,
                @Value("${zubekobo.command.origin:loopback}") String origin,
-               @Value("${zubekobo.command.key:}") String configuredKey) {
+               @Value("${zubekobo.command.key:}") String configuredKey,
+               @Value("${zubekobo.intelligence.enabled:false}") boolean intelligenceEnabled,
+               @Value("${zubekobo.intelligence.url:http://127.0.0.1:8095}") String intelligenceUrl,
+               @Value("${zubekobo.intelligence.key:}") String intelligenceKey) {
         this.db = db;
+        riskReviews = new RiskReviews(IntelligenceClient.create(intelligenceEnabled, intelligenceUrl, intelligenceKey));
         this.bills = bills;
         auth = new StaffAuth(db.auth);
         if ("loopback".equals(origin)) {
@@ -137,8 +144,8 @@ class CommandApi {
                 .csrf(c -> c.ignoringRequestMatchers(BASE + "/**"))
                 .authorizeHttpRequests(r -> r
                         .requestMatchers(HttpMethod.POST, ENROLL_START, ENROLL, LOGIN, MFA, STEP_UP, LOGOUT,
-                                FACTOR_START, FACTOR_RESET, REVIEWS + "/*/decision", SECURITY + "/recoveries/*/decision").permitAll()
-                        .requestMatchers(HttpMethod.GET, ME, OVERVIEW, ACTIVITY, REVIEWS, AUDIT, SECURITY).permitAll()
+                                FACTOR_START, FACTOR_RESET, REVIEWS + "/*/decision", SECURITY + "/recoveries/*/decision", RISK + "/*/decision").permitAll()
+                        .requestMatchers(HttpMethod.GET, ME, OVERVIEW, ACTIVITY, REVIEWS, AUDIT, SECURITY, RISK).permitAll()
                         .anyRequest().denyAll())
                 .build();
     }
@@ -470,6 +477,47 @@ class CommandApi {
         body.put("shield", db.command.query("SELECT * FROM security.shield_summary(?)", (r, n) -> Map.of(
                 "reason", r.getString("r_reason"), "count", r.getInt("r_count")), digest));
         return body;
+    }
+
+    @GetMapping(RISK)
+    Map<String, Object> risk(HttpServletRequest request) {
+        CustomerApi.noBody(request);
+        String token = gate(request, "SECURITY_REVIEW", "RISK_QUEUE");
+        byte[] digest = SessionStore.digest(token);
+        var body = new LinkedHashMap<String, Object>();
+        body.put("cases", riskReviews.queue(db.command, digest));
+        var decisions = new LinkedHashMap<String, Object>();
+        int[] open = {0};
+        db.command.query("SELECT * FROM security.risk_summary(?)", (org.springframework.jdbc.core.RowCallbackHandler) r -> {
+            decisions.put(r.getString("r_decision"), r.getInt("r_count"));
+            open[0] = r.getInt("r_open");
+        }, digest);
+        body.put("last30Days", decisions);
+        return body;
+    }
+
+    /** Release (post once) or reject (free the money) a held transfer. Needs a fresh code. Audited. */
+    @PostMapping(RISK + "/{id}/decision")
+    Map<String, Object> decideRisk(HttpServletRequest request, @PathVariable String id) {
+        UUID caseId = CustomerApi.uuid(id);
+        var data = CustomerApi.body(request, Set.of("decision"), Set.of());
+        boolean release = switch (CustomerApi.text(data, "decision")) {
+            case "RELEASE" -> true;
+            case "REJECT" -> false;
+            default -> throw new CustomerApi.Malformed();
+        };
+        String token = authorizedWrite(request);
+        UUID trace = trace(request);
+        switch (auth.authorize(token, "SECURITY_REVIEW", true, trace, "RISK_REVIEW")) {
+            case "ALLOWED" -> { }
+            case "DENIED" -> throw new Denied();
+            case "STEP_UP_REQUIRED" -> throw new StepUpRequired();
+            case "FACTOR_RESET_REQUIRED" -> throw new FactorResetRequired();
+            default -> throw notStaff(request);
+        }
+        String outcome = db.command.queryForObject("SELECT security.decide_review(?,?,?,?)", String.class,
+                SessionStore.digest(token), caseId, release, trace);
+        return Map.of("outcome", outcome);
     }
 
     /** Approve or reject a PIN reset. Needs a fresh authenticator code. The reviewer never sees a PIN. */

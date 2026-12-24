@@ -156,6 +156,21 @@ Only the dedicated [NOLOGIN reader](../infra/staff-session-role.sql) receives an
 
 [Security V1](../services/core/src/main/resources/db/security/V1__transaction_approval.sql) is a new schema owned by `zk_security_owner`, with its own Flyway history. Its tables are `account` (credential version, lock window, lock, freeze, reset permission), `pin` (only an `$argon2id$` verifier and the pepper version; one current PIN), `attempt`, `reauth`, `recovery`, `passkey`, `challenge` (single use, two minutes, bound to a SHA-256 of the operation and subject), `session_label`, `event` and `shield`; the last two are append-only. Customers reach it only through SECURITY DEFINER functions granted to `zk_security_app`. Staff reach it through `recovery_queue`, `decide_recovery`, `activity_feed` and `shield_summary`, granted to `zk_security_staff`, and each checks `SECURITY_REVIEW` and audits. [Staff V4](../services/core/src/main/resources/db/staff/V4__security_review.sql) widens the permission checks. `infra/security-grants.sql` moves `zk_payments_writer` from `zk_customer_app` to `zk_customer_approved`, the role this build's customer pool uses, so builds that never check approval cannot move money.
 
+### M4 · Shield holds and insights
+
+[Payments V6](../services/core/src/main/resources/db/payments/V6__review_holds.sql) adds `payments.transfer_hold`, one row per transfer Shield held, keyed by the claim's payment id. It moves once, from HELD to POSTED (released) or RELEASED (rejected or cancelled), and a trigger refuses any other update, delete or truncate, even by the owner. `active_holds` now adds held transfers to pending bills, so every available-funds and daily-allowance check excludes them. Payments V6 also adds four functions:
+- `hold_transfer` runs inside the confirmation, after the claim, locks and limit checks.
+- `hold_for_key` makes a retry answer "held", and the same key with another review is a conflict.
+- `holds` lists the customer's own holds.
+- `settle_hold`, granted only to the security owner, marks the hold, then writes the ordinary payment row, audit, outbox and two entries with the original claim, so the unchanged evidence and balance checks run at commit.
+
+[Security V2](../services/core/src/main/resources/db/security/V2__risk_reviews.sql):
+- **Shield records** gain `score`, `model_version` and `payment_id`, and decisions ALLOW and REVIEW. Old rows stay OBSERVED.
+- **Review cases** (`review_case`) store the facts as JSON, never names, together with the rules, score and threshold. A case is decided once; its facts never change and its explanations are written once.
+- **The insight cache** (`insight`) keeps one summary per customer, month, Lagos day and facts fingerprint.
+- **Customer functions:** `risk_facts`, `record_risk`, `open_review`, `my_reviews`, `set_customer_text`, `cancel_review`, `insight_get` and `insight_put`.
+- **Staff functions** check `SECURITY_REVIEW` and audit: `review_queue`, `set_staff_text`, `decide_review` (with a fresh code) and `risk_summary`.
+
 ## Planned registered and reporting data
 
 Use [the impact map](P1-Ownership.md#repository-impact-map) for V1–V5 dependencies. Additional owner-scoped tables arrive only with their workstreams.

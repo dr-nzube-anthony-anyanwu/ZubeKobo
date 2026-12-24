@@ -143,7 +143,29 @@ Command (phase F) needs no new dependency. Staff sign-in uses an authenticator a
 
 **Passkeys.** Use Chrome or Edge on Windows with Windows Hello (PIN, fingerprint or face), or a phone through the browser's own prompt. Open ZubeKobo at http://localhost:8080 for passkeys, because WebAuthn does not accept an IP address such as 127.0.0.1. Nothing biometric ever reaches ZubeKobo. Passkeys have been tested only with Chrome's built-in virtual authenticator, not yet with a physical device.
 
-## M5 customer pages
+## M4 intelligence service
+
+**Why.** Shield's risk model and the AI explanations run in a small Python service on your computer (127.0.0.1:8095). Java asks it for advice and keeps working without it.
+
+**Check what you have first.** `python --version` should print 3.11 or newer (checked: 3.13.6). If Python is missing, install it from [python.org](https://www.python.org/downloads/windows/) with "Add python.exe to PATH" ticked. It is free and needs no account.
+
+**Set up once.** From the repository root:
+
+```powershell
+Set-Location .\services\intelligence
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.lock
+Set-Location ..\..
+.\scripts\New-IntelligenceKey.ps1
+.\scripts\Start-Intelligence.ps1 -Test
+```
+
+The install downloads about 400 MB from PyPI into services/intelligence/.venv, which Git ignores; on the exFAT drive it takes several minutes. `New-IntelligenceKey.ps1` writes the key Java uses to sign its requests to `infra\.secrets\core\zubekobo.intelligence.key` (ignored by Git, never printed). Expected test result: `33 passed`. On this exFAT drive, if a script stops with "dubious ownership", see [the git note](POSTGRES.md#phase-i--transaction-approval-local-upgrade-needs-your-approval).
+
+**Run it.** `.\scripts\Start-Intelligence.ps1` in its own terminal; stop with Ctrl+C. Expected: `Uvicorn running on http://127.0.0.1:8095`.
+
+**Live AI (optional, paid, capped).** The explanations use OpenRouter only when the root `.env` (ignored by Git) has `AI_ENABLED=true` and `OPENROUTER_API_KEY=sk-or-…`. Leave `AI_BASE_URL` empty: the key is only ever sent to https://openrouter.ai. The service refuses to spend more than $0.50 in total or $0.10 a day (lower them with `AI_TOTAL_BUDGET_USD` and `AI_DAILY_BUDGET_USD`; they cannot go above $1.00 and $0.25). One explanation costs about $0.0001. Keep your OpenRouter key's own limit (yours is $2) as a second guard. With `AI_ENABLED=false` everything still works with written templates and no calls.
+
 
 **Why.** The new customer pages (homepage, sign-up, sign-in and dashboard, more screens later) are built with Next.js, React, TypeScript and Tailwind CSS. The build produces plain files that Java serves at http://127.0.0.1:8080. Nothing runs in Node while you use ZubeKobo, and the pages call the same Java API as today.
 
@@ -175,7 +197,7 @@ npm ci
 | M3.8 reservations and recovery | Reuse the M2 setup. No extra software. The PostgreSQL profile tests V4 and V5 and restarts a disposable container. Back up existing volumes before starting the upgraded core. | [Migration recovery](POSTGRES.md#recovery) |
 | Browser tests | Node.js, Chrome and playwright-core for automated UI checks. Manual wallet use only requires a browser | [Lab tests](CHECKS.md), [persistent wallet tests](POSTGRES.md) |
 | M3 | Go Modules under services/pay. Use the instructions above | [Provider contract](../contracts/provider-v1.md), [first Go lesson](LEARN.md) |
-| M4 | Deferred. Python environment only under services/intelligence/.venv. No project-wide virtual environment | [Runtime boundaries](STACK.md) |
+| M4 | Python 3.13 (checked: 3.13.6) with a private environment in services/intelligence/.venv and the locked libraries. See [M4 intelligence service](#m4-intelligence-service) | [Runtime boundaries](STACK.md) |
 | Phase I | Nothing new. The PIN pepper file from `scripts/New-PinPepper.ps1`. Passkeys need http://localhost:8080 | [Phase I](#phase-i-transaction-approval), [upgrade and rollback](POSTGRES.md#phase-i--transaction-approval-local-upgrade-needs-your-approval) |
 | M5 | Node.js 20.9 or newer (checked: 24.18.0) and the packages pinned in web/package-lock.json. Nothing global. See [M5 customer pages](#m5-customer-pages) | [web/README.md](../web/README.md) |
 | Hosting and AI services | Deferred. No paid accounts, hosted resources or live keys needed for current work | [Account planning](ACCOUNTS.md) |

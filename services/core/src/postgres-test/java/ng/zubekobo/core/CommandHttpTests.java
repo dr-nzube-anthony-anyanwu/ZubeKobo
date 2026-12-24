@@ -279,6 +279,48 @@ class CommandHttpTests extends CustomerHttpTest {
                 .contains("RECOVERY_APPROVED").contains("PIN_RESET");
         assertThat(auditCount("target='PIN_RECOVERY' AND outcome='SUCCEEDED' AND permission='SECURITY_REVIEW'")).isOne();
 
+        // ---- M4: Shield holds transfers; a reviewer releases one (posted once) and rejects another (freed)
+        var payer = customer("c_risk_ada", "Ada Risky");
+        setTier("c_risk_ada", "TIER_3");
+        var usual = customer("c_risk_bisi", "Bisi Usual");
+        var first = customer("c_risk_chi", "Chi First");
+        var second = customer("c_risk_dee", "Dee Second");
+        for (int i = 0; i < 3; i++) assertThat(send(payer, accountNumber(usual), 200_000, null).statusCode()).isEqualTo(201);
+        var phone = signIn("c_risk_ada", passwords.get("c_risk_ada"), PHONE);
+        long before = balance(phone);
+        assertThat(send(phone, accountNumber(first), 3_000_000, null).statusCode()).isEqualTo(202);
+        assertThat(send(phone, accountNumber(second), 2_500_000, null).statusCode()).isEqualTo(202);
+        assertThat(available(phone)).isEqualTo(before - 5_500_000);
+        assertThat(staffGet(C + "/risk", reviewer.cookie()).statusCode()).as("needs SECURITY_REVIEW").isIn(401, 403);
+        var risk = read(staffGet(C + "/risk", guard.cookie()));
+        assertThat(risk.get("cases").size()).isEqualTo(2);
+        assertThat(risk.toString()).doesNotContain("c_risk_ada").doesNotContain("Ada Risky").doesNotContain("Chi First")
+                .contains("much larger than usual");
+        assertThat(risk.get("cases").get(0).get("summary").get("source").asString()).isEqualTo("TEMPLATE");
+        assertThat(risk.get("last30Days").get("REVIEW").asInt()).isEqualTo(2);
+        String release = null, reject = null;
+        for (JsonNode c : risk.get("cases")) {
+            if (c.get("amountKobo").asLong() == 3_000_000) release = c.get("id").asString(); else reject = c.get("id").asString();
+        }
+        String releaseUrl = C + "/risk/" + release + "/decision";
+        assertThat(staffPost(releaseUrl, guard.cookie(), null, "{\"decision\":\"RELEASE\"}").statusCode()).isEqualTo(403);
+        assertThat(staffPost(releaseUrl, guard.cookie(), guard.csrf(), "{\"decision\":\"MAYBE\"}").statusCode()).isEqualTo(400);
+        var released = staffPost(releaseUrl, guard.cookie(), guard.csrf(), "{\"decision\":\"RELEASE\"}");
+        assertThat(released.statusCode()).as(released.body()).isEqualTo(200);
+        assertThat(read(released).get("outcome").asString()).isEqualTo("RELEASED");
+        assertThat(staffPost(releaseUrl, guard.cookie(), guard.csrf(), "{\"decision\":\"REJECT\"}").statusCode()).isEqualTo(409);
+        var rejected = staffPost(C + "/risk/" + reject + "/decision", guard.cookie(), guard.csrf(), "{\"decision\":\"REJECT\"}");
+        assertThat(read(rejected).get("outcome").asString()).isEqualTo("REJECTED");
+        assertThat(balance(first)).as("received once").isEqualTo(13_000_000);
+        assertThat(balance(second)).isEqualTo(10_000_000);
+        assertThat(balance(phone)).isEqualTo(before - 3_000_000);
+        assertThat(available(phone)).as("the rejected hold is free again").isEqualTo(before - 3_000_000);
+        var states = read(get("/api/v1/customer/holds", phone.cookie())).get("items").toString();
+        assertThat(states).contains("\"state\":\"SENT\"").contains("\"state\":\"REJECTED\"");
+        assertThat(read(get("/api/v1/customer/inbox", phone.cookie())).toString()).contains("REVIEW_RELEASED").contains("REVIEW_REJECTED");
+        assertThat(auditCount("target='RISK_REVIEW' AND outcome='SUCCEEDED' AND permission='SECURITY_REVIEW'")).isEqualTo(2);
+        assertThat(adminLong("SELECT count(*) FROM payments.ledger_issue")).isZero();
+
         // ---- revocation applies on the next request
         StaffBootstrap.revoke(db.getJdbcUrl(), db.getUsername(), db.getPassword(), "VERIFY_REVIEW");
         assertThat(staffGet(C + "/reviews", reviewer.cookie()).statusCode()).isEqualTo(401);

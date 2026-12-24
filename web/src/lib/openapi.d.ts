@@ -985,6 +985,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer/holds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description M4. The caller's transfers held by Shield, newest first (at most 50), with the reasons and an explanation written once per case (checked AI text, source MODEL, or a template, source TEMPLATE). */
+        get: operations["listHolds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/holds/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description M4. Cancel your own held transfer; the reserved money is available again. 404 for anyone else's, 409 ALREADY_DECIDED once decided. No body. */
+        post: operations["cancelHold"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description M4. Money in and out for a Lagos calendar month (this month by default, at most 12 months back) from your posted statement lines, by category and by day, with last month's money out and a short summary (checked AI text, source MODEL, cached for the day; or a template, source TEMPLATE). Only totals by category are ever sent to the AI. */
+        get: operations["monthInsights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/command/enrollment/start": {
         parameters: {
             query?: never;
@@ -1256,10 +1307,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/command/risk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Needs SECURITY_REVIEW. Transfers held by Shield, oldest first, masked, with the facts, rules, model score and a summary written once per case; plus decision counts for the last 30 days. Audited (RISK_QUEUE). */
+        get: operations["commandRisk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/command/risk/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Needs SECURITY_REVIEW and a fresh authenticator code (403 STEP_UP_REQUIRED). RELEASE posts the held transfer exactly once with its original claim; REJECT frees the reserved money. 409 ALREADY_DECIDED afterwards. Audited (RISK_REVIEW). */
+        post: operations["commandDecideRisk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Explained: {
+            text: string;
+            /**
+             * @description MODEL is AI text that passed every check against the facts; TEMPLATE is written by ZubeKobo from the same facts
+             * @enum {unknown}
+             */
+            source: "MODEL" | "TEMPLATE";
+        };
+        Hold: {
+            paymentId: components["schemas"]["Id"];
+            /** Format: int64 */
+            amountKobo: number;
+            /** @enum {unknown} */
+            state: "HELD" | "SENT" | "REJECTED" | "CANCELLED";
+            counterparty: string;
+            /** @description Masked */
+            accountNumber: string | null;
+            /** Format: date-time */
+            heldAt: string;
+            /** Format: date-time */
+            decidedAt: string | null;
+            /** @description The transaction reference once sent */
+            reference: string | null;
+            reasons: string[];
+            explanation: components["schemas"]["Explained"] | null;
+        };
+        Insights: {
+            month: string;
+            /** Format: int64 */
+            moneyInKobo: number;
+            /** Format: int64 */
+            moneyOutKobo: number;
+            /** Format: int64 */
+            previousOutKobo: number;
+            out: components["schemas"]["InsightCategory"][];
+            in: components["schemas"]["InsightCategory"][];
+            days: {
+                /** Format: date */
+                date: string;
+                /** Format: int64 */
+                inKobo: number;
+                /** Format: int64 */
+                outKobo: number;
+            }[];
+            summary: components["schemas"]["Explained"];
+        };
+        InsightCategory: {
+            key: string;
+            label: string;
+            /** Format: int64 */
+            kobo: number;
+        };
         /** @description Six-digit transaction PIN. Never stored or logged; Java keeps only a peppered Argon2id verifier. */
         Pin: string;
         /** @description A WebAuthn assertion for a challenge from /customer/security/approval-options, bound to this exact action. User verification is required and checked by the server. */
@@ -1415,8 +1552,11 @@ export interface components {
             amountKobo: number;
             /** @constant */
             currency: "NGN";
-            /** @enum {string} */
-            state: "POSTED" | "DECLINED";
+            /**
+             * @description M4: HELD while Shield waits for a reviewer (money reserved, nothing posted); REJECTED or CANCELLED when a held transfer was not sent
+             * @enum {string}
+             */
+            state: "POSTED" | "DECLINED" | "HELD" | "REJECTED" | "CANCELLED";
             /**
              * @description Outgoing only
              * @enum {string|null}
@@ -1426,7 +1566,8 @@ export interface components {
             counterparty: string;
             /** @description The counterpart's masked account number (•••• 5193). Wallets without a number would show a masked reference */
             counterpartyReference: string;
-            reference: string;
+            /** @description Null while held or when a held transfer was not sent */
+            reference: string | null;
             /** Format: date-time */
             at: string;
         };
@@ -2454,6 +2595,15 @@ export interface operations {
             };
             /** @description Posted */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredReceipt"];
+                };
+            };
+            /** @description M4: held by Shield for a review. The money is reserved; nothing is posted until a reviewer releases it. See /customer/holds */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3729,6 +3879,86 @@ export interface operations {
             423: components["responses"]["Error"];
         };
     };
+    listHolds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Held transfers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Hold"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    cancelHold: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                /** @description Exactly one proof from the current session. */
+                "X-CSRF-Token": components["parameters"]["Proof"];
+            };
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        state: "CANCELLED";
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    monthInsights: {
+        parameters: {
+            query?: {
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Insights */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Insights"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
     startStaffEnrollment: {
         parameters: {
             query?: never;
@@ -4194,6 +4424,67 @@ export interface operations {
                 content: {
                     "application/json": {
                         outcome: string;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    commandRisk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Held transfers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    commandDecideRisk: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                /** @description Exactly one proof from the current session. */
+                "X-CSRF-Token": components["parameters"]["Proof"];
+            };
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {unknown} */
+                    decision: "RELEASE" | "REJECT";
+                };
+            };
+        };
+        responses: {
+            /** @description Decided */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {unknown} */
+                        outcome: "RELEASED" | "REJECTED";
                     };
                 };
             };

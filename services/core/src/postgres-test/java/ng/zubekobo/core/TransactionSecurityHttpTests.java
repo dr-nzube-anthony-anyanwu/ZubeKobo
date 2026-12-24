@@ -298,8 +298,12 @@ class TransactionSecurityHttpTests extends CustomerHttpTest {
         assertThat(balance(ada)).isEqualTo(10_000_000);
     }
 
+    // M4 replaced Phase I's observe-only Shield for transfers with a decision per transfer. Without the
+    // intelligence service (this context) only the rules apply: a large payment to a new recipient from a
+    // known device fires none, so it is allowed and recorded as ALLOW with no score. RiskShieldHttpTests
+    // covers holds, the model and explanations.
     @Test
-    void shieldObservesWithoutBlockingAndRecordsReasons() throws Exception {
+    void shieldDecidesEveryTransferAndAllowsWhenNoRuleFires() throws Exception {
         var ada = tier1(customer("sec_sh", "Shield Ada"));
         tier("sec_sh", "TIER_3");
         var usual = customer("sec_sh2", "Usual Bisi");
@@ -309,11 +313,12 @@ class TransactionSecurityHttpTests extends CustomerHttpTest {
                     UUID.randomUUID().toString()).statusCode()).isEqualTo(201);
         }
         var big = post(C + "transfer-intents/" + review(ada, number(fresh), 6_000_000) + "/confirm", ada, null, UUID.randomUUID().toString());
-        assertThat(big.statusCode()).as("observation never blocks").isEqualTo(201);
-        String reasons = text("SELECT array_to_string(s.reasons, ' ') FROM security.shield s JOIN identity.customer_profile c "
-                + "ON c.customer_id = s.customer_id WHERE c.username = 'sec_sh' ORDER BY s.at DESC LIMIT 1");
-        assertThat(reasons).contains("LARGE_VS_USUAL").contains("NEW_RECIPIENT");
-        assertThat(adminLong("SELECT count(*) FROM security.shield WHERE decision <> 'OBSERVED'")).isZero();
+        assertThat(big.statusCode()).as("no rule fires and the model is off: allowed").isEqualTo(201);
+        assertThat(text("SELECT s.decision || ':' || cardinality(s.reasons) || ':' || coalesce(s.score::text, 'none') "
+                + "FROM security.shield s JOIN identity.customer_profile c ON c.customer_id = s.customer_id "
+                + "WHERE c.username = 'sec_sh' AND s.operation = 'TRANSFER' ORDER BY s.at DESC LIMIT 1")).isEqualTo("ALLOW:0:none");
+        assertThat(adminLong("SELECT count(*) FROM security.shield s JOIN identity.customer_profile c ON c.customer_id = s.customer_id "
+                + "WHERE c.username = 'sec_sh' AND s.operation = 'TRANSFER'")).as("one decision per transfer").isEqualTo(4);
     }
 
     // Test 15: builds before phase I switch into zk_customer_app and never check approval. After the upgrade that

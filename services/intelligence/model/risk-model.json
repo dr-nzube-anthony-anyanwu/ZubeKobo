@@ -1,0 +1,116 @@
+{
+  "kind": "tree",
+  "nodes": [
+    {
+      "feature": 4,
+      "threshold": 0.5,
+      "p": 0.5000000000000306,
+      "left": 1,
+      "right": 2
+    },
+    {
+      "leaf": true,
+      "p": 0.0
+    },
+    {
+      "feature": 7,
+      "threshold": 0.05000000074505806,
+      "p": 0.7519847570657185,
+      "left": 3,
+      "right": 10
+    },
+    {
+      "feature": 1,
+      "threshold": 5.40110969543457,
+      "p": 0.5686060752230833,
+      "left": 4,
+      "right": 7
+    },
+    {
+      "feature": 5,
+      "threshold": 0.5,
+      "p": 0.3226941535532216,
+      "left": 5,
+      "right": 6
+    },
+    {
+      "leaf": true,
+      "p": 0.24309389812561621
+    },
+    {
+      "leaf": true,
+      "p": 0.8905815145744836
+    },
+    {
+      "feature": 5,
+      "threshold": 0.5,
+      "p": 0.9742149325571297,
+      "left": 8,
+      "right": 9
+    },
+    {
+      "leaf": true,
+      "p": 0.9371768931279961
+    },
+    {
+      "leaf": true,
+      "p": 0.9994955248938543
+    },
+    {
+      "feature": 7,
+      "threshold": 0.15000000223517418,
+      "p": 0.9865383784395477,
+      "left": 11,
+      "right": 14
+    },
+    {
+      "feature": 3,
+      "threshold": 0.17000000178813934,
+      "p": 0.9467121647903787,
+      "left": 12,
+      "right": 13
+    },
+    {
+      "leaf": true,
+      "p": 0.8938468097200513
+    },
+    {
+      "leaf": true,
+      "p": 0.958044614188085
+    },
+    {
+      "feature": 7,
+      "threshold": 0.2500000074505806,
+      "p": 0.9996154454012263,
+      "left": 15,
+      "right": 16
+    },
+    {
+      "leaf": true,
+      "p": 0.9987397658697555
+    },
+    {
+      "leaf": true,
+      "p": 1.0
+    }
+  ],
+  "version": "m4-2026-12-24-seed20261224",
+  "features": [
+    "log_amount",
+    "amount_ratio",
+    "has_history",
+    "prior_count",
+    "new_recipient",
+    "new_device",
+    "night",
+    "velocity_1h",
+    "recent_failures",
+    "recent_recovery",
+    "account_age"
+  ],
+  "threshold": 0.8905815145744846,
+  "generator": "zk-synthetic-1",
+  "seed": 20261224,
+  "chosen": "decision tree (depth 4)",
+  "synthetic": true
+}

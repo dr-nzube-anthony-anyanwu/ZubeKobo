@@ -254,6 +254,8 @@ class RegisteredTransfersHttpTests extends CustomerHttpTest {
                 + "identity.customer_profile WHERE username='b_uche')");
         var phone = signIn("b_uche", passwords.get("b_uche"));
         String to = reference(bola);
+        // M4: one small earlier payment, so Shield's large-first-payment rule does not hold the race below.
+        assertThat(confirm(uche, intent(uche, to, 100_000), UUID.randomUUID()).statusCode()).isEqualTo(201);
         String a = intent(uche, to, 6_000_000);
         String b = intent(phone, to, 6_000_000);
         var gate = new CyclicBarrier(2);
@@ -265,8 +267,8 @@ class RegisteredTransfersHttpTests extends CustomerHttpTest {
             assertThat(x.statusCode() + y.statusCode()).isEqualTo(201 + 422);
             assertThat(read(x.statusCode() == 422 ? x : y).get("reason").asString()).isEqualTo("INSUFFICIENT_FUNDS");
         }
-        assertThat(balance(uche)).isEqualTo(4_000_000);
-        assertThat(balance(bola)).isEqualTo(16_000_000);
+        assertThat(balance(uche)).isEqualTo(3_900_000);
+        assertThat(balance(bola)).isEqualTo(16_100_000);
         assertThat(adminLong("SELECT count(*) FROM payments.ledger_issue")).isZero();
     }
 

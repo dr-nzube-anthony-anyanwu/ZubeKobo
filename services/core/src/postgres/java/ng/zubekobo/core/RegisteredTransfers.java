@@ -60,10 +60,19 @@ final class RegisteredTransfers {
     }
 
     Decision confirm(String token, UUID intent, UUID key, UUID trace) {
+        return confirm(token, intent, key, trace, null);
+    }
+
+    /**
+     * M4: {@code risk} is the Shield decision made just before this call (null when Shield is not in use).
+     * A REVIEW holds the transfer instead of posting it: the money is reserved, a case is opened, and a
+     * reviewer or the customer decides later. Retries with the same key answer with the same hold.
+     */
+    Decision confirm(String token, UUID intent, UUID key, UUID trace, RiskEngine.Decision risk) {
         byte[] digest = SessionStore.digest(token);
         for (int attempt = 0; ; attempt++) {
             try {
-                return transaction.execute(status -> decide(digest, intent, key, trace));
+                return transaction.execute(status -> decide(digest, intent, key, trace, risk));
             } catch (PessimisticLockingFailureException busy) {
                 if (attempt == 2) throw busy;
             }
@@ -74,7 +83,10 @@ final class RegisteredTransfers {
     private record Locked(UUID ledger, UUID source, UUID target, long amount, boolean expired,
                           TransferLimits.Policy policy, long used, long holds, long available) {}
 
-    private Decision decide(byte[] digest, UUID intent, UUID key, UUID trace) {
+    private Decision decide(byte[] digest, UUID intent, UUID key, UUID trace, RiskEngine.Decision risk) {
+        var held = db.sql.query("SELECT * FROM payments.hold_for_key(?,?,?)",
+                (row, n) -> row.getObject("r_payment", UUID.class), digest, key, intent);
+        if (!held.isEmpty()) return new Decision(heldOrPosted(digest, held.getFirst()), true);
         var claim = db.sql.queryForObject("SELECT * FROM payments.claim(?,?,?,?)",
                 (row, n) -> new Claim(row.getString("r_status"), row.getObject("r_payment", UUID.class)),
                 digest, intent, key, UUID.randomUUID());
@@ -94,6 +106,16 @@ final class RegisteredTransfers {
                 locked.available(), locked.amount());
         String state = reason == null ? "POSTED" : "DECLINED";
         UUID payment = claim.payment();
+        if (reason == null && risk != null && risk.review()) {
+            db.sql.queryForObject("SELECT payments.hold_transfer(?,?,?,?,?)", UUID.class, digest, intent, key,
+                    locked.policy().tier(), locked.policy().version());
+            db.sql.queryForObject("SELECT security.open_review(?,?,?,?::real,?::real,?,string_to_array(?, ','),"
+                    + "string_to_array(?, ','),?::jsonb)", UUID.class, digest, payment, locked.amount(), risk.score(),
+                    risk.threshold(), risk.modelVersion(), String.join(",", risk.rules()), String.join(",", risk.reasons()),
+                    toJson(risk.facts().json()));
+            record(digest, risk, locked.amount(), payment);
+            return new Decision(heldOrPosted(digest, payment), false);
+        }
         UUID customer = db.sql.queryForObject("SELECT identity.session_actor(?)", UUID.class, digest);
         db.sql.update("""
                 INSERT INTO payments.payment(id,customer_id,request_key,intent_id,ledger_id,source_account,
@@ -108,8 +130,49 @@ final class RegisteredTransfers {
             String line = "INSERT INTO payments.entry(payment_id,ledger_id,account_id,delta_kobo) VALUES (?,?,?,?)";
             db.sql.update(line, payment, locked.ledger(), locked.source(), Math.negateExact(locked.amount()));
             db.sql.update(line, payment, locked.ledger(), locked.target(), locked.amount());
+            if (risk != null) record(digest, risk, locked.amount(), payment);
         }
         return new Decision(receipt(digest, payment), false);
+    }
+
+    private void record(byte[] digest, RiskEngine.Decision risk, long amount, UUID payment) {
+        db.sql.queryForObject("SELECT security.record_risk(?,?,?,?::real,?,?,string_to_array(?, ','),?)", UUID.class,
+                digest, amount, risk.targetHash(), risk.score(), risk.modelVersion(), risk.decision(),
+                String.join(",", risk.rules()), payment);
+    }
+
+    private static String toJson(java.util.Map<String, Object> facts) {
+        try {
+            return tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(facts);
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("facts not serialisable", e);
+        }
+    }
+
+    record Hold(UUID payment, long amountKobo, String state, String outcome, String counterparty, String number,
+                Instant heldAt, Instant decidedAt, String reference) {}
+
+    List<Hold> holds(String token) {
+        return holds(SessionStore.digest(token));
+    }
+
+    private List<Hold> holds(byte[] digest) {
+        return db.sql.query("SELECT * FROM payments.holds(?)", (row, n) -> new Hold(
+                row.getObject("r_payment", UUID.class), row.getLong("r_amount"), row.getString("r_state"),
+                row.getString("r_outcome"), row.getString("r_counterparty"), row.getString("r_number"),
+                row.getTimestamp("r_held").toInstant(),
+                row.getTimestamp("r_decided") == null ? null : row.getTimestamp("r_decided").toInstant(),
+                row.getString("r_reference")), digest);
+    }
+
+    /** A held transfer as a receipt-shaped answer (state HELD), or the real receipt once it was released. */
+    private Receipt heldOrPosted(byte[] digest, UUID payment) {
+        var hold = holds(digest).stream().filter(h -> h.payment().equals(payment)).findFirst()
+                .orElseThrow(CustomerApi.NotFound::new);
+        if ("POSTED".equals(hold.state())) return receipt(digest, payment);
+        String state = "HELD".equals(hold.state()) ? "HELD" : hold.outcome();  // REJECTED or CANCELLED
+        return new Receipt(payment, "OUT", hold.amountKobo(), "NGN", state, null, hold.counterparty(), hold.number(),
+                null, hold.heldAt());
     }
 
     private static Receipt map(ResultSet row) throws SQLException {

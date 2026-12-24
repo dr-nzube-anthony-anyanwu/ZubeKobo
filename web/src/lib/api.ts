@@ -34,6 +34,8 @@ export type Payments =
 export type Statement =
   paths["/customer/statement"]["get"]["responses"]["200"]["content"]["application/json"];
 export type StatementLine = Statement["items"][number];
+export type Hold = Schemas["Hold"];
+export type Insights = Schemas["Insights"];
 
 export type Result<T> = { status: number; data: T | null; retryAfter: string | null };
 

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZubeKobo local banking simulation
-  version: 1.10.1
+  version: 1.11.0
   description: All operations use no-store and return X-Trace-Id. Only history, the customer statements and the Command overview, activity and audit reads accept query parameters. Only transfer submission, customer registration and customer login accept a body. Customer operations need zubekobo.customers.enabled and a provisioned database. Command operations need zubekobo.command.enabled.
 servers:
   - url: http://127.0.0.1:8080/api/v1
@@ -511,6 +511,9 @@ paths:
       responses:
         '200':
           description: Replay of the original decision
+          content: {application/json: {schema: {$ref: '#/components/schemas/RegisteredReceipt'}}}
+        '202':
+          description: 'M4: held by Shield for a review. The money is reserved; nothing is posted until a reviewer releases it. See /customer/holds'
           content: {application/json: {schema: {$ref: '#/components/schemas/RegisteredReceipt'}}}
         '201':
           description: Posted
@@ -1299,6 +1302,46 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '423': {$ref: '#/components/responses/Error'}
+  /customer/holds:
+    get:
+      operationId: listHolds
+      tags: [customer, security]
+      description: M4. The caller's transfers held by Shield, newest first (at most 50), with the reasons and an explanation written once per case (checked AI text, source MODEL, or a template, source TEMPLATE).
+      security:
+        - customerSession: []
+      responses:
+        '200': {description: Held transfers, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Hold'}}}}}}}
+        '401': {$ref: '#/components/responses/Error'}
+  /customer/holds/{id}/cancel:
+    post:
+      operationId: cancelHold
+      tags: [customer, security]
+      description: M4. Cancel your own held transfer; the reserved money is available again. 404 for anyone else's, 409 ALREADY_DECIDED once decided. No body.
+      security:
+        - customerSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      responses:
+        '200': {description: Cancelled, content: {application/json: {schema: {type: object, required: [state], properties: {state: {const: CANCELLED}}}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /customer/insights:
+    get:
+      operationId: monthInsights
+      tags: [customer]
+      description: M4. Money in and out for a Lagos calendar month (this month by default, at most 12 months back) from your posted statement lines, by category and by day, with last month's money out and a short summary (checked AI text, source MODEL, cached for the day; or a template, source TEMPLATE). Only totals by category are ever sent to the AI.
+      security:
+        - customerSession: []
+      parameters:
+        - {name: month, in: query, required: false, schema: {type: string, pattern: '^[0-9]{4}-[0-9]{2}$'}}
+      responses:
+        '200': {description: Insights, content: {application/json: {schema: {$ref: '#/components/schemas/Insights'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
   /command/enrollment/start:
     post:
       operationId: startStaffEnrollment
@@ -1566,6 +1609,40 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+  /command/risk:
+    get:
+      operationId: commandRisk
+      tags: [command]
+      description: Needs SECURITY_REVIEW. Transfers held by Shield, oldest first, masked, with the facts, rules, model score and a summary written once per case; plus decision counts for the last 30 days. Audited (RISK_QUEUE).
+      security:
+        - staffSession: []
+      responses:
+        '200': {description: Held transfers}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /command/risk/{id}/decision:
+    post:
+      operationId: commandDecideRisk
+      tags: [command]
+      description: Needs SECURITY_REVIEW and a fresh authenticator code (403 STEP_UP_REQUIRED). RELEASE posts the held transfer exactly once with its original claim; REJECT frees the reserved money. 409 ALREADY_DECIDED afterwards. Audited (RISK_REVIEW).
+      security:
+        - staffSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [decision], properties: {decision: {enum: [RELEASE, REJECT]}}}
+      responses:
+        '200': {description: Decided, content: {application/json: {schema: {type: object, required: [outcome], properties: {outcome: {enum: [RELEASED, REJECTED]}}}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
 components:
   parameters:
     Origin:
@@ -1614,6 +1691,45 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Problem'}
   schemas:
+    Explained:
+      type: object
+      required: [text, source]
+      properties:
+        text: {type: string, maxLength: 600}
+        source: {enum: [MODEL, TEMPLATE], description: MODEL is AI text that passed every check against the facts; TEMPLATE is written by ZubeKobo from the same facts}
+    Hold:
+      type: object
+      required: [paymentId, amountKobo, state, counterparty, accountNumber, heldAt, decidedAt, reference, reasons, explanation]
+      properties:
+        paymentId: {$ref: '#/components/schemas/Id'}
+        amountKobo: {type: integer, format: int64}
+        state: {enum: [HELD, SENT, REJECTED, CANCELLED]}
+        counterparty: {type: string}
+        accountNumber: {type: [string, 'null'], description: Masked}
+        heldAt: {type: string, format: date-time}
+        decidedAt: {type: [string, 'null'], format: date-time}
+        reference: {type: [string, 'null'], description: The transaction reference once sent}
+        reasons: {type: array, items: {type: string}}
+        explanation: {oneOf: [{$ref: '#/components/schemas/Explained'}, {type: 'null'}]}
+    Insights:
+      type: object
+      required: [month, moneyInKobo, moneyOutKobo, previousOutKobo, out, in, days, summary]
+      properties:
+        month: {type: string}
+        moneyInKobo: {type: integer, format: int64}
+        moneyOutKobo: {type: integer, format: int64}
+        previousOutKobo: {type: integer, format: int64}
+        out: {type: array, items: {$ref: '#/components/schemas/InsightCategory'}}
+        in: {type: array, items: {$ref: '#/components/schemas/InsightCategory'}}
+        days: {type: array, items: {type: object, required: [date, inKobo, outKobo], properties: {date: {type: string, format: date}, inKobo: {type: integer, format: int64}, outKobo: {type: integer, format: int64}}}}
+        summary: {$ref: '#/components/schemas/Explained'}
+    InsightCategory:
+      type: object
+      required: [key, label, kobo]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        kobo: {type: integer, format: int64}
     Pin:
       type: string
       pattern: '^[0-9]{6}$'
@@ -1738,11 +1854,11 @@ components:
         direction: {type: string, enum: [OUT, IN]}
         amountKobo: {type: integer, format: int64}
         currency: {type: string, const: NGN}
-        state: {type: string, enum: [POSTED, DECLINED]}
+        state: {type: string, enum: [POSTED, DECLINED, HELD, REJECTED, CANCELLED], description: 'M4: HELD while Shield waits for a reviewer (money reserved, nothing posted); REJECTED or CANCELLED when a held transfer was not sent'}
         reason: {type: [string, 'null'], enum: [INSUFFICIENT_FUNDS, LIMIT_UNVERIFIED, LIMIT_SINGLE, LIMIT_DAILY, null], description: Outgoing only}
         counterparty: {type: string, description: The other participant's display name}
         counterpartyReference: {type: string, description: 'The counterpart''s masked account number (•••• 5193). Wallets without a number would show a masked reference'}
-        reference: {type: string, pattern: '^ZKT-[0-9A-F]{32}$'}
+        reference: {type: [string, 'null'], pattern: '^ZKT-[0-9A-F]{32}$', description: Null while held or when a held transfer was not sent}
         at: {type: string, format: date-time}
     BillReceipt:
       type: object

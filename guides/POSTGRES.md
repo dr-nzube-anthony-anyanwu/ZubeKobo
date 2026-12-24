@@ -195,3 +195,42 @@ java -jar ../../build/preI/core-preI.jar --spring.profiles.active=local
 
 - *You want the database exactly as it was:* restore the backup from step 3 into a separate volume with `pg_restore`, as described in [Recovery](#customer-accounts). Check it there, and switch only after accounting for anything done since the upgrade. Backups hold tables, not roles: in the new volume, today's setup recreates today's roles, so today's version works there normally.
 - **Never** run the previous version's `Enable-CustomerAccounts.ps1` (or its provisioning) against the upgraded database. Its grant script gives the money functions back to `zk_customer_app` and would reopen payments without a PIN. Running the Phase I setup again moves them back.
+
+## M4 · Shield holds and insights (local upgrade needs your approval)
+
+**What it changes.** Payments V6 adds `payments.transfer_hold`: a transfer Shield holds for review reserves the money, like a pending bill, without posting anything. It also adds the functions that hold, list and settle a hold exactly once. Nothing in the existing payment, entry or claim tables changes. Security V2 does three things:
+- adds review cases, the monthly insight cache and three columns on Shield records (score, model version, payment), empty for every older row
+- widens two checks, the Shield decision (adding ALLOW and REVIEW) and the event kinds (adding four review alerts)
+- adds the risk, review and insight functions
+
+The grant script gains a block that lets the security functions read earlier payments and settle holds. It skips itself until payments V6 exists.
+
+**Until you approve,** keep running today's version, copied to `build/preM4` (ignored by Git). From services/core:
+
+```powershell
+java -jar ../../build/preM4/core-preM4.jar --spring.profiles.active=local --zubekobo.customers.enabled=true --zubekobo.bills.enabled=true --zubekobo.command.enabled=true --zubekobo.web.root=../../build/preM4/web-out
+```
+
+**Upgrade, once approved.** Rehearsed on 24 December 2026 on a throwaway database provisioned by today's version, with real data from today's send, savings and loans, bills and Security Centre checks (PINs, a lock, a freeze, a passkey and Shield records). Results:
+- 9 scripts run, 18 already present, 2 migrations applied.
+- All 69 existing tables identical row for row. On Shield records, the original columns are identical and the three new ones empty.
+- A second run applied nothing.
+
+1. Stop the core.
+2. Set up the intelligence service once: [M4 intelligence service](INSTALLATION.md#m4-intelligence-service). This covers the Python environment, `.\scripts\New-IntelligenceKey.ps1` and `.\scripts\Start-Intelligence.ps1 -Test`.
+3. Run `.\scripts\Enable-CustomerAccounts.ps1` without `2>&1` or `*>`. It backs up first. Expected last line: `... 2 migrations applied`.
+4. Verify. Expect `6`, then `2`, then `f`:
+
+```powershell
+docker compose -f infra/compose.yaml exec -T db psql -U postgres -d zubekobo -At -c "SELECT max(version) FROM payments.flyway_schema_history" -c "SELECT max(version) FROM security.flyway_schema_history" -c "SELECT pg_has_role('zk_customer_app','zk_payments_writer','MEMBER')"
+```
+
+5. In one terminal run `.\scripts\Start-Intelligence.ps1`. In another, start the core as usual with the M4 build. Shield works without the service, using its rules and templates, so the order does not matter.
+6. For live AI wording, set `AI_ENABLED=true` in the root `.env` and restart the service. Spending is capped as described in the installation guide.
+
+**If something goes wrong.**
+
+- *The script stops with an error:* each migration is transactional. Start today's version again with the command above.
+- *After a successful upgrade you want today's version back:* stop the core and start the `build/preM4` command above. The rehearsal showed it starts on the upgraded database and its send and Security Centre checks pass. Transfers held at that moment stay reserved: today's version cannot release them, and they wait for the M4 version to come back.
+- *You want the database exactly as it was:* restore the step 3 backup into a separate volume, as described in [Recovery](#customer-accounts).
+- As before, never run an older version's setup script on an upgraded database.

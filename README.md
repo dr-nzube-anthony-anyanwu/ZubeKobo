@@ -30,7 +30,8 @@ P1.3 connects [shared login limits](docs/05-Database.md#p13-customer-login-limit
 | New customer pages (M5) | All six slices verified locally on 24 December 2026: every customer screen is now in the new design. The ZubeKobo brand in Next.js: homepage with the payday story, create account, sign in, a dashboard built from your real wallet data, send money with review, receipt, safe retry and printable receipts, Verify with the on-device camera step, electricity bills, savings goals, loans, the statement and the inbox. Java serves them from the same address as the API. Other screens open the current pages. | [Open ZubeKobo](http://127.0.0.1:8080) |
 | Account numbers (phase H) | Complete and on your database since 24 December 2026: a permanent ten-digit number per wallet, Send by number, Receive with a share card and QR code, scanning. | [Account numbers](#account-numbers-phase-h) |
 | Transaction approval (phase I) | Complete and on your database since 24 December 2026 (backup first). Every payment, bill, savings move, loan, repayment and saved recipient needs your six-digit PIN or a passkey. Freeze, sign out everywhere, PIN reset reviewed in Command, Security Centre. | [Approve payments](#approve-payments-with-a-pin-phase-i) |
-| Financial intelligence and hosting | Planned | [Roadmap](docs/10-Roadmap.md) |
+| Shield and insights (M4) | Built and verified on throwaway databases on 24 December 2026. **Not yet on your database:** that needs your approval. Unusual transfers are held for a person to check (released once or rejected in Command, or cancelled by you), explained in plain words, and a monthly Insights page shows where your money went. AI wording by a small model through OpenRouter, checked against the facts and capped at $0.50. | [Shield and insights](#shield-and-insights-m4) |
+| Hosting | Planned | [Roadmap](docs/10-Roadmap.md) |
 
 Start the selected application before opening its link. The current wallet supports internal transfers from Ada to Emeka, simulated receipts, transaction history and reset. The separate Go simulator supports in-memory tests and [single-writer restart recovery](contracts/provider-v1.md#local-restart-contract) for immediate and delayed outcomes. It has no connection to the wallet. No cloud account, live provider or AI key is required.
 
@@ -149,6 +150,30 @@ Every action that moves money or adds a trusted recipient needs your approval in
 5. Optional, at http://localhost:8080: on **Security**, add a passkey and approve a ₦1,000 payment with it. Cancelling the device prompt sends nothing.
 6. On A's **Security**, press **Freeze**. A payment is refused even with the right PIN, and the inbox shows the alert. **Unfreeze** with your password and PIN.
 
+## Shield and insights (M4)
+
+**Status: built and rehearsed, not yet on your database.** The steps below work after the [M4 upgrade](guides/POSTGRES.md#m4--shield-holds-and-insights-local-upgrade-needs-your-approval), which needs your approval.
+
+**Shield** checks every transfer before any money moves. It looks at:
+- how the amount compares with your usual payments
+- whether you have paid this person before
+- whether this is a new device
+- how many payments you made in the last hour
+- recent wrong PINs or a PIN reset
+
+A small model trained on fictional data adds a score. If something looks different, the transfer is **held**: nothing leaves your account, the money is set aside, and the screen explains why in plain words, labelled when AI wrote the wording. You can **Cancel** it from the screen or from **Security**. Otherwise a staff member checks it in Command, then **Releases** it (sent exactly once) or **Rejects** it (the money is available again). You get an inbox message either way. If the intelligence service is off, Shield still applies its rules.
+
+**Insights** (in the menu, and from Home) shows the month: money in and out, where it went by category, day by day, and a one-sentence summary. You can step back up to a year. The figures come from your own statement; only totals are ever sent to the AI.
+
+**AI and cost.** The wording comes from Google's gemini-2.5-flash-lite through OpenRouter, using your key from the root `.env`. Every answer is checked against the facts, and a written template is shown instead if it fails. The service refuses to spend more than $0.50 in total or $0.10 a day. Setup and rehearsal used 24 live calls for about $0.0017. See [the installation guide](guides/INSTALLATION.md#m4-intelligence-service).
+
+**Try it in two browsers.**
+1. In Chrome, create A, verify with sample identity A and create a PIN. In a private window, create B. Copy B's account number and send B ₦2,000 three times.
+2. Create C in another private window and copy C's number.
+3. Sign in as A from a different browser, such as Edge (a new device), and send C ₦25,000. You see **Your transfer is waiting for a quick check**, with the reasons. A's money is set aside; C has received nothing.
+4. In [Command](#open-command), with `SECURITY_REVIEW`, open **Held transfers** and press **Release transfer**. C receives ₦25,000 once. Or press **Cancel transfer** as A first.
+5. Open **Insights** as A.
+
 ## Open Command
 
 Command is the private staff side. Nobody can sign up for it. With the core stopped, run `.\scripts\Enable-CustomerAccounts.ps1 -Staff Bootstrap` once. It backs up, provisions, creates the owner and writes a single-use link, valid 24 hours, to `infra/.secrets/command-enrollment.url`. That file is ignored by git. Never paste the link anywhere. Start the core with `--zubekobo.customers.enabled=true --zubekobo.command.enabled=true`, then open the link yourself.
@@ -157,7 +182,7 @@ Command is the private staff side. Nobody can sign up for it. With the core stop
 2. Save the ten recovery codes. They are shown once. A recovery code signs you in only far enough to replace a lost authenticator.
 3. Sign in at [Command](http://127.0.0.1:8080/command.html) with your password, then a code. Sessions end after 10 idle minutes or 4 hours.
 
-The owner starts read-only: overview, masked activity and the staff audit. To review Tier 3 applications, grant the permission with `.\scripts\Enable-CustomerAccounts.ps1 -Staff Grant -Permission VERIFY_REVIEW`. Your current session ends and you sign in again. Approving or rejecting asks for a fresh code if your last one is more than five minutes old. To review PIN resets (phase I), grant `SECURITY_REVIEW` the same way: Command then lists masked reset requests, Shield's observation counts and security activity. Approving a reset needs a fresh code and never shows a PIN. While Command is on, Tier 3 applications wait for a person. With Command off, the labelled simulated reviewer decides as before. Use `-Staff Revoke` to take a permission away and `-Staff Reissue` for a new link before enrollment.
+The owner starts read-only: overview, masked activity and the staff audit. To review Tier 3 applications, grant the permission with `.\scripts\Enable-CustomerAccounts.ps1 -Staff Grant -Permission VERIFY_REVIEW`. Your current session ends and you sign in again. Approving or rejecting asks for a fresh code if your last one is more than five minutes old. To review PIN resets (phase I) and transfers held by Shield (M4), grant `SECURITY_REVIEW` the same way: Command then lists held transfers with their facts and a summary, masked reset requests, Shield's reasons and security activity. Approving a reset needs a fresh code and never shows a PIN. While Command is on, Tier 3 applications wait for a person. With Command off, the labelled simulated reviewer decides as before. Use `-Staff Revoke` to take a permission away and `-Staff Reissue` for a new link before enrollment.
 
 ## Run the standalone lab
 
@@ -188,6 +213,7 @@ Java owns all financial writes. Amounts use whole kobo. One request key identifi
 |---|---|
 | [services/core](services/core) | Spring Boot API, customer wallet, migrations and tests |
 | [services/pay](services/pay) | Go module for deterministic provider simulation |
+| [services/intelligence](services/intelligence) | M4 Python service: Shield's risk model, the synthetic experiment and checked AI explanations (loopback only, no database access) |
 | [examples/java-lab](examples/java-lab) | Standalone teaching application |
 | [infra](infra) | Local Compose configuration and database roles |
 | [contracts](contracts) | Public API schemas, including the six customer operations, and the internal provider contract |
@@ -218,6 +244,8 @@ Run each command from the directory shown. The [installation guide](guides/INSTA
 | Root | `node scripts/verify-web-browser-check.cjs` | M5 slice 3: Verify in the new pages with Chrome's fake camera. Tier 1 rejection and approval, camera start, capture, retake and erase, denied-camera fallback, Tier 3 review, history, no image data sent or stored. Core with Command off. Creates two accounts |
 | web | `npm run check` | M5: API types from OpenAPI, money unit tests, type check, static build and a check for inline scripts, styles and other-origin URLs |
 | Root | `node scripts/security-web-browser-check.cjs` | Phase I: PIN asked for before the first payment, simple and mismatched PINs refused, a wrong PIN moving nothing, the right PIN paying once, warning and lock, freeze and unfreeze, sessions in two browsers, sign out everywhere, a PIN reset request, passkeys at localhost with Chrome's virtual authenticator (cancel, missing verification and a bad signature refused by the server), nothing secret in browser storage. Creates three accounts |
+| Root | `node scripts/risk-web-browser-check.cjs` | M4: three ₦2,000 payments, then a new device sends ₦25,000 to someone new and Shield holds it (explained, money set aside, recipient unchanged), Cancel frees it, a second hold on Security, Insights totals, bars, day chart with keyboard readout and table, month switching, 360/768/1440 px. Creates three accounts. Works with or without the intelligence service |
+| Root | `.\scripts\Start-Intelligence.ps1 -Test` | M4 Python tests: model, the 20 fixed explanation cases, spending caps, signed requests, all with a fake OpenRouter (no cost) |
 | Root | `node scripts/classic-readonly-browser-check.cjs` | Phase I: `/classic` still signs up and verifies, but transfer, saved recipient, savings deposit and bill are refused and explained, and no balance changes. Replaces the retired classic transfer, statement, savings-loans and bill checks. Creates two accounts |
 | Root | `node scripts/verify-browser-check.cjs` | Chrome phase C journey with a synthetic fake camera: capture, retake and erase, denied-camera fallback, Tier 2 and 3, simulated review, notices and history. Checks that no request carries image data. Creates two accounts. Takes about two minutes because of the review wait |
 | Root | `node scripts/browser-check.cjs` | [Chrome lab checks](guides/CHECKS.md) with the standalone lab running |

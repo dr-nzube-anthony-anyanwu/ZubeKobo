@@ -199,3 +199,19 @@ Commit the first submission intent before calling the provider. A crash immediat
 | Risk scoring blocks or leaks | Shield only observes: append-only records with decision `OBSERVED`, reasons from simple rules, no AI and no outbound calls | TransactionSecurityHttpTests (Shield) |
 
 Open: passkeys tested only with Chrome's virtual authenticator, not physical devices. No hosted origin, so passkeys work only at http://localhost:8080. Running the previous version's setup script would grant the money functions back to the old role (documented in [Phase I rollback](POSTGRES.md#phase-i--transaction-approval-local-upgrade-needs-your-approval)). Shield never blocks yet.
+
+## M4 · Shield risk holds, AI explanations and insights (T06, T07, T19, T23)
+
+| Threat | Control | Evidence |
+|---|---|---|
+| A model or AI moves, blocks or reverses money | The model only scores. Java's documented policy decides ALLOW or REVIEW before posting. A REVIEW holds the money (a reservation) until a person releases or rejects it or the customer cancels. The AI writes text only, with no tools | RiskShieldHttpTests, CommandHttpTests, risk-web and command checks |
+| A held transfer posts twice or spends reserved money | Release inserts the ordinary payment row with its original claim exactly once. A hold changes once, from held to decided, and nobody (not even the owner) can edit or delete it. Held money counts in `active_holds`, so every available-funds check excludes it. The existing payment checks run unchanged at commit | RiskShieldHttpTests (double release, decided hold refused, savings refused), ledger_issue 0 |
+| An older build bypasses Shield | Older builds cannot reach the money functions at all (Phase I role fence). A Phase I build on an M4 database still sees held money as reserved | rehearsal rollback |
+| Fail-open when the service is down | The rules apply without the model (900 ms timeout). Every explanation falls back to a template | whenTheServiceIsDownRulesStillApplyAndTemplatesExplain |
+| A forged scoring service | Java signs every request with HMAC-SHA256 over timestamp, path and body, and the service refuses stale or unsigned requests. Java accepts only a loopback URL and checks the answer's shape and ranges | Python signature tests, IntelligenceClient |
+| AI invents facts, gives advice or leaks data | Only the reader's own non-identifying facts are sent (no names, references or account numbers; insights send totals only). An answer is refused unless it is JSON citing known facts, with every number taken from the facts and no links, phone numbers, money instructions or fraud claims. `data_collection: deny`. Text is rendered as text | 20 fixed cases plus fenced and poisoned facts (Python tests) |
+| Runaway AI spend | A local ledger reserves each call's worst case first, with caps of $0.50 total and $0.10 a day (never above $1.00 and $0.25), five calls per subject a day, and token ceilings. A failed call keeps its reservation. Allowlisted models with fixed prices. Answers are cached | ledger tests (caps, parallel reservations), live setup spend $0.0005 |
+| The OpenRouter key leaks | Read from the ignored root .env by the Python service only, never logged, never sent to a host other than openrouter.ai (a custom base URL disables AI), never in Java, the pages or Git | config tests, secret scans |
+| Reviewer sees customer identities | The queue shows masked names; decisions need SECURITY_REVIEW plus a fresh code and are audited (`RISK_REVIEW`) | CommandHttpTests, command check |
+
+Open: the model is trained on synthetic data only, and real fraud differs. Holds cover transfers, not bills, savings or loans. Held transfers do not expire on their own. Explanations are checked for facts, not for tone.

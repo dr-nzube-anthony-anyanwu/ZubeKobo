@@ -56,6 +56,8 @@ Use docs 02, 03, 05, 06, 09 and 11. First write Go contract tests for a determin
 
 Follow doc 07. Generate reproducible synthetic data, compare a rule baseline with a small model using chronological splits and report measured limitations. Add typed FastAPI scoring, authenticated requests, REVIEW policy in Java and scoped reviewer rejection. Test deterministic templates first. Add a disabled OpenRouter adapter with allowlisted configurable models, mocked cost accounting, strict evidence validation and a hard budget fallback. No financial tools for the model. Pass T06 and T07 with no paid calls. Label synthetic metrics clearly.
 
+**Built 24 December 2026 (M4).** See [document 07's implementation section](../docs/07-AI.md#implementation--m4-24-december-2026): synthetic experiment (decision tree chosen), Java review policy with real holds released or rejected in Command, checked AI explanations and monthly insights through OpenRouter with a hard spending ledger. Spending analytics beyond the monthly view and executive assistance remain later work.
+
 ## Phase H • Account numbers (built 24 December 2026)
 
 Follow [the specification](../docs/ZubeKobo-Account-Numbers.md) and [the original prompt](../docs/ZubeKobo-Claude-Prompt.md). Built and verified on throwaway databases; see the implementation history. The local upgrade and the push wait for the owner's approval. Remaining: transaction PIN as a separate protected change, native testing once Expo exists.

@@ -1,6 +1,6 @@
 # ZubeKobo build sequence
 
-**24 December 2026 · Simulation only · Phases A–G complete and on your machine · M5 Next.js slices 1–3 verified locally · Phase H account numbers complete and on your machine · M5 complete: the new pages are the main site at `/` (previous pages at `/classic`) · Phase I transaction approval complete and on your machine · Next: AI insights (M4) or release checks (M6)**
+**24 December 2026 · Simulation only · Phases A–G complete and on your machine · M5 Next.js slices 1–3 verified locally · Phase H account numbers complete and on your machine · M5 complete: the new pages are the main site at `/` (previous pages at `/classic`) · Phase I transaction approval complete and on your machine · M4 Shield holds and AI insights built and rehearsed; local upgrade awaits your approval · Next: release checks (M6)**
 
 | Where we are | What that means for you |
 |---|---|
@@ -21,6 +21,7 @@
 | **New look, slice 6** | Statement, inbox and saved recipients in the new design. Every customer screen is now in the new pages. |
 | **New pages are the main site** | Since 24 December 2026 http://127.0.0.1:8080 shows the new design; the previous pages stay at `/classic` and old `/preview` links redirect. |
 | **Transaction approval** | Phase I: a six-digit PIN or a passkey approves every payment, bill, savings move, loan, repayment and saved recipient, one action at a time. Lock after five wrong tries, freeze, sign out everywhere, a staff-reviewed PIN reset in Command, a Security Centre and Shield observations. Verified on throwaway databases on 24 December 2026, including an upgrade from today's build run twice and a rollback, then applied to your database with a backup the same day. All 12 Chrome checks then passed on your database. |
+| **Shield and insights** | M4: unusual transfers are held for a person to check (released once or rejected in Command, or cancelled by the customer), explained in plain words; a monthly Insights page. A decision-tree model trained on synthetic data plus written rules; AI wording through OpenRouter, checked against the facts and capped at $0.50. Verified on throwaway databases on 24 December 2026, including an upgrade from today's build run twice and a rollback. **Not yet on your database.** |
 | **Building next** | bills, savings and loans, statement and inbox. Later: AI insights (M4), passkeys with release checks (M6) and the mobile app (M8). |
 
 **How to follow the plan.** Work now moves in [delivery phases](#delivery-phases). Each phase ends with something you can open and use. P stages describe what customers can do, Command stages describe private staff tools and M milestones cover the supporting technology. A phase groups several of them.
@@ -39,7 +40,8 @@
 | H · Account numbers | **Complete** 24 Dec 2026 | Ten-digit account numbers ([specification](docs/ZubeKobo-Account-Numbers.md)): Send by number, Receive with a share card and QR code, scanning, masked numbers on receipts and statements. |
 | I · Transaction approval | **Complete** 24 Dec 2026 | Transaction PIN and passkeys for every money action ([specification](docs/ZubeKobo-Transaction-Security.md), [acceptance tests](docs/ZubeKobo-Security-Tests.md), [results](docs/09-Testing.md#phase-i--transaction-approval-acceptance-matrix)), lockout, freeze, sessions, staff PIN reset review, Security Centre, Shield in observation mode. Native app approval waits for the mobile app (M8). |
 | M5 · New customer pages | **Complete** 24 Dec 2026, live at `/` | Every customer screen in Next.js: homepage, sign-up, sign-in, dashboard, send money, Verify, bills, savings, loans, statement, inbox and saved recipients. Each remaining screen moves in its own slice. |
-| Later | Planned | AI insights (M4), release checks (M6), optional depth (M7) and the [mobile app](docs/Mobile.md) (M8). |
+| M4 · Shield and insights | **Built** 24 Dec 2026; local upgrade awaits approval | Risk model on synthetic data ([report](services/intelligence/reports/m4-experiment.md)), Java review policy with real holds, Command review queue, checked AI explanations and monthly insights ([design and deviations](docs/07-AI.md#implementation--m4-24-december-2026), [results](docs/09-Testing.md#m4--shield-holds-ai-explanations-and-insights)). |
+| Later | Planned | Release checks (M6), optional depth (M7) and the [mobile app](docs/Mobile.md) (M8). |
 
 [Delivery phases](#delivery-phases) · [Customer stages](#customer-stages) · [Command stages](#command-stages) · [Engineering milestones](#engineering-milestones) · [Test evidence](#test-evidence) · [Latest handoff](docs/implementation.md#resume-here)
 

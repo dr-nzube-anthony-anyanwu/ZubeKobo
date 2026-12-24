@@ -19,6 +19,8 @@ export const destinations: Destination[] = [
   { key: "statement", href: "/statement", label: "Statement", short: "Activity", icon: "list", inApp: true },
   // Desktop sidebar only; on phones it is reached from Home and Send money (six items fit the bar).
   { key: "verify", href: "/verify", label: "Verification", short: "Verify", icon: "user", inApp: true, phone: false },
+  // M4: monthly insights. Desktop sidebar; on phones it is reached from Home.
+  { key: "insights", href: "/insights", label: "Insights", short: "Insights", icon: "chart", inApp: true, phone: false },
   // Phase I. On phones it is the shield beside the inbox bell.
   { key: "security", href: "/security", label: "Security", short: "Security", icon: "shield", inApp: true, phone: false },
 ];

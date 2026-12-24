@@ -109,13 +109,21 @@
       <p id="reviewsEmpty" class="empty" hidden>No applications are waiting.</p>
     </section>
 
+    <section id="riskPanel" class="panel lowerPanel" hidden aria-labelledby="riskTitle">
+      <h2 id="riskTitle">Held transfers</h2>
+      <p>ZubeKobo Shield held these transfers because they look different from the customer's usual payments. Release sends one exactly once; Reject returns the money to the customer's available balance. Both need a fresh code. The summary only restates the facts listed; you decide.</p>
+      <p id="riskCounts" class="small"></p>
+      <div id="riskList"></div>
+      <p id="riskEmpty" class="empty" hidden>No transfers are waiting.</p>
+    </section>
+
     <section id="securityPanel" class="panel lowerPanel" hidden aria-labelledby="securityTitle">
       <h2 id="securityTitle">PIN resets and security</h2>
       <p>Customers who forgot their transaction PIN ask for a reset. Approving ends their sessions and lets them choose a new PIN after their password. You never see or set a PIN and cannot approve payments.</p>
       <div id="recoveryList"></div>
       <p id="recoveriesEmpty" class="empty" hidden>No PIN resets are waiting.</p>
-      <h3>Shield observations</h3>
-      <p class="small">Observation only: Shield never blocks a payment yet.</p>
+      <h3>Shield reasons</h3>
+      <p class="small">Why Shield noted or held payments. Transfers waiting for a decision are under Held transfers.</p>
       <ul id="shieldList" class="feed"></ul>
       <p id="shieldEmpty" class="empty" hidden>Nothing observed yet.</p>
       <h3>Security activity</h3>

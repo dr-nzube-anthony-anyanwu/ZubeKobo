@@ -6,6 +6,7 @@ import { Field } from "@/components/Field";
 import { QrScanner } from "@/components/Qr";
 import { Icon } from "@/components/Icon";
 import { Approve } from "@/components/Approve";
+import { HeldTransfer } from "@/components/HeldTransfer";
 import { Receipt, declineText } from "@/components/Receipt";
 import { Status } from "@/components/Status";
 import {
@@ -20,6 +21,7 @@ import {
   type Recipient,
   type Recipients,
   type TransferReview,
+  type Hold,
 } from "@/lib/api";
 import { formatAccountNumber, normalizeAccountNumber } from "@/lib/accountNumber";
 import { refusal, type Proof } from "@/lib/approval";
@@ -28,7 +30,9 @@ import { useKeyedCall } from "@/lib/useKeyedCall";
 import { useSession } from "@/lib/useSession";
 import { useStatus } from "@/lib/useStatus";
 
-type Step = { kind: "form" } | { kind: "review"; review: TransferReview } | { kind: "uncertain"; review: TransferReview } | { kind: "result"; receipt: ReceiptData };
+type Step = { kind: "form" } | { kind: "review"; review: TransferReview } | { kind: "uncertain"; review: TransferReview } | { kind: "result"; receipt: ReceiptData }
+  // M4: Shield held the transfer for a person to check; nothing was posted.
+  | { kind: "held"; paymentId: string };
 
 
 export default function Send() {
@@ -58,6 +62,7 @@ export default function Send() {
   // Each new step moves focus to its heading, so keyboard and screen-reader users follow along.
   useEffect(() => {
     if (step.kind === "result") document.getElementById("receipt-title")?.focus();
+    else if (step.kind === "held") document.getElementById("held-title")?.focus();
     else if (step.kind !== "form") heading.current?.focus();
   }, [step]);
 
@@ -142,7 +147,11 @@ export default function Send() {
       }
       pending.current = null;
       const data = result.data as (ReceiptData & Partial<Problem>) | null;
-      if ((result.status === 201 || result.status === 200 || result.status === 422) && data?.state) {
+      if ((result.status === 202 || result.status === 200) && data?.state === "HELD") {
+        setReference("");
+        setAmount("");
+        setStep({ kind: "held", paymentId: data.id });
+      } else if ((result.status === 201 || result.status === 200 || result.status === 422) && data?.state) {
         if (data.state === "POSTED") {
           setReference("");
           setAmount("");
@@ -317,6 +326,8 @@ export default function Send() {
               </div>
             </section>
           ) : null}
+
+          {step.kind === "held" ? <HeldStep paymentId={step.paymentId} csrf={session.csrf.current} onAnother={() => backToForm()} /> : null}
 
           {step.kind === "result" ? (
             <Receipt
@@ -558,3 +569,36 @@ function SavedRecipients({
   );
 }
 
+// M4: what the customer sees when Shield holds a transfer. The hold details come from /customer/holds.
+function HeldStep({ paymentId, csrf, onAnother }: { paymentId: string; csrf: string | null; onAnother: () => void }) {
+  const [hold, setHold] = useState<Hold | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(async () => {
+    const r = await call<{ items: Hold[] }>("holds").catch(() => null);
+    const found = r?.status === 200 ? r.data?.items.find((h) => h.paymentId === paymentId) : undefined;
+    if (found) setHold(found);
+    else setFailed(true);
+  }, [paymentId]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return (
+    <section aria-labelledby="held-heading" className="rounded-[var(--radius-panel)] border border-line bg-card p-6 sm:p-8" data-testid="held-step">
+      <h2 id="held-heading" className="m-0 text-xl">Your transfer is waiting for a quick check</h2>
+      <p className="m-0 mt-2 text-muted">ZubeKobo Shield noticed something different about this transfer, so a person will check it before it is sent.</p>
+      <div className="mt-5">
+        {hold ? (
+          <HeldTransfer hold={hold} csrf={csrf} onChanged={load} headingId="held-title" />
+        ) : failed ? (
+          <p className="m-0" id="held-title" tabIndex={-1}>Your transfer is held. You can see it, and cancel it, on <Link href="/security#held" className="font-semibold underline underline-offset-4">Security</Link>.</p>
+        ) : (
+          <p className="m-0 h-24 animate-shimmer rounded-2xl bg-soft" aria-label="Loading" id="held-title" tabIndex={-1} />
+        )}
+      </div>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <LinkButton href="/dashboard">Back to home</LinkButton>
+        <Button variant="outline" onClick={onAnother}>Send another</Button>
+      </div>
+    </section>
+  );
+}

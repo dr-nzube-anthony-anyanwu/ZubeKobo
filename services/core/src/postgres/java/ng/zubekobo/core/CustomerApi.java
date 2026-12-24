@@ -83,6 +83,9 @@ class CustomerApi {
             SECURITY + "/recovery", SECURITY + "/freeze", SECURITY + "/unfreeze", SECURITY + "/sign-out-everywhere",
             SECURITY + "/sessions/*/revoke", SECURITY + "/passkeys/options", SECURITY + "/passkeys",
             SECURITY + "/passkeys/*/remove", SECURITY + "/approval-options"};
+    // M4: transfers held for a risk review, and the monthly insights page.
+    private static final String HOLDS = BASE + "/holds";
+    private static final String INSIGHTS = BASE + "/insights";
     // "/" shows these pages only while the new customer pages (WebPages) are off; /classic always does.
     static final String CLASSIC = "/classic";
     private static final String[] PAGES = {"/", "/index.html", CLASSIC, "/account.css", "/account.js"};
@@ -127,12 +130,18 @@ class CustomerApi {
     private final TransactionSecurity security;
     private final CustomerLogin reauth;
     private final String sessionCookie;
+    private final RiskEngine risk;
+    private final RiskReviews reviews;
+    private final Insights insights;
 
     CustomerApi(CustomerDatabase db, @Value("${zubekobo.customers.origin:loopback}") String origin,
                 @Value("${zubekobo.customers.key:}") String configuredKey,
                 org.springframework.beans.factory.ObjectProvider<BillService> bills, SavingsLoans money,
                 @Value("${zubekobo.security.pin-pepper:}") String pepper,
-                @Value("${zubekobo.security.pin-pepper-version:1}") int pepperVersion) {
+                @Value("${zubekobo.security.pin-pepper-version:1}") int pepperVersion,
+                @Value("${zubekobo.intelligence.enabled:false}") boolean intelligenceEnabled,
+                @Value("${zubekobo.intelligence.url:http://127.0.0.1:8095}") String intelligenceUrl,
+                @Value("${zubekobo.intelligence.key:}") String intelligenceKey) {
         this.bills = bills;
         this.money = money;
         byte[] key;
@@ -157,6 +166,12 @@ class CustomerApi {
         csrfKey = new SecretKeySpec(key, "HmacSHA256");
         security = new TransactionSecurity(db.sql, pepper, pepperVersion);
         reauth = new CustomerLogin(db.sql, throttle);
+        var intelligence = IntelligenceClient.create(intelligenceEnabled, intelligenceUrl, intelligenceKey);
+        risk = new RiskEngine(db.sql, intelligence);
+        reviews = new RiskReviews(intelligence);
+        insights = new Insights(records, intelligence);
+        LOG.info(intelligence.isPresent() ? "Shield uses the intelligence service at {} with its rules as fallback."
+                : "Shield uses its rules only (zubekobo.intelligence.enabled is off).", intelligenceUrl);
         if (!security.available()) {
             LOG.warn("No PIN pepper configured (zubekobo.security.pin-pepper): PIN setup and approvals fail closed.");
         }
@@ -180,9 +195,10 @@ class CustomerApi {
                                 RECIPIENTS, RECIPIENTS + "/*/remove", INBOX + "/*/read", INBOX + "/read-all")
                                 .permitAll()
                         .requestMatchers(HttpMethod.POST, SECURITY_WRITES).permitAll()
+                        .requestMatchers(HttpMethod.POST, HOLDS + "/*/cancel").permitAll()
                         .requestMatchers(HttpMethod.GET, ME, LIMITS, VERIFICATION, HISTORY, PAYMENTS, PAYMENTS + "/*",
                                 BILLERS, BILLS, BILLS + "/*", SAVINGS, SAVINGS + "/*/history", LOANS, STATEMENT, PERIOD,
-                                RECIPIENTS, INBOX, SECURITY).permitAll()
+                                RECIPIENTS, INBOX, SECURITY, HOLDS, INSIGHTS).permitAll()
                         .anyRequest().denyAll())
                 .build();
     }
@@ -217,10 +233,10 @@ class CustomerApi {
             var origins = Collections.list(request.getHeaders("Origin"));
             if (origins.size() != 1 || !origin.equals(origins.getFirst())) throw new Forbidden();
         }
-        // Only the payment history and the statements accept query parameters.
+        // Only the payment history, the statements and (M4) the insights month accept query parameters.
         String path = request.getRequestURI();
         if (request.getQueryString() != null && !("GET".equals(request.getMethod())
-                && (PAYMENTS.equals(path) || STATEMENT.equals(path) || PERIOD.equals(path)))) throw new Malformed();
+                && (PAYMENTS.equals(path) || STATEMENT.equals(path) || PERIOD.equals(path) || INSIGHTS.equals(path)))) throw new Malformed();
     }
 
     static UUID uuid(String text) {
@@ -499,13 +515,12 @@ class CustomerApi {
         if (keys.size() != 1) throw new Malformed();
         UUID intent = uuid(id);
         approve(token, request, TransactionSecurity.Operation.TRANSFER, intent.toString(), proof);
+        // M4 Shield: decide ALLOW or REVIEW from earlier activity before any money moves.
+        var assessment = risk.assess(token, intent);
         var decision = transfers.confirm(token, intent, uuid(keys.getFirst()),
-                UUID.fromString(response.getHeader("X-Trace-Id")));
-        if (!decision.replay() && "POSTED".equals(decision.receipt().state())) {
-            security.observe(token, TransactionSecurity.Operation.TRANSFER, decision.receipt().amountKobo(),
-                    decision.receipt().counterparty() + decision.receipt().counterpartyReference());
-        }
-        int status = decision.replay() ? 200 : "POSTED".equals(decision.receipt().state()) ? 201 : 422;
+                UUID.fromString(response.getHeader("X-Trace-Id")), assessment);
+        String state = decision.receipt().state();
+        int status = decision.replay() ? 200 : "POSTED".equals(state) ? 201 : "HELD".equals(state) ? 202 : 422;
         return ResponseEntity.status(status).body(decision.receipt());
     }
 
@@ -696,6 +711,47 @@ class CustomerApi {
         var result = money.repay(token, loan, key(request), amount);
         if (!result.replay()) security.observe(token, TransactionSecurity.Operation.LOAN_REPAY, amount, loan.toString());
         return ResponseEntity.status(result.replay() ? 200 : 201).body(Map.of("movementId", result.id()));
+    }
+
+    // ---- M4: held transfers and insights ---------------------------------------------------------------
+
+    @GetMapping(HOLDS)
+    Map<String, Object> holds(HttpServletRequest request) {
+        noBody(request);
+        String token = signedIn(token(request));
+        return Map.of("items", reviews.customerHolds(db.sql, transfers, token));
+    }
+
+    /** The customer cancels their own held transfer; the reserved money becomes available again. */
+    @PostMapping(HOLDS + "/{id}/cancel")
+    Map<String, Object> cancelHold(@PathVariable String id, HttpServletRequest request, HttpServletResponse response) {
+        noBody(request);
+        String token = authorizedWrite(request);
+        String state = db.sql.queryForObject("SELECT security.cancel_review(?,?,?)", String.class,
+                SessionStore.digest(token), uuid(id), UUID.fromString(response.getHeader("X-Trace-Id")));
+        if (!"CANCELLED".equals(state)) throw new TransactionSecurity.Refused(409, "ALREADY_DECIDED");
+        return Map.of("state", state);
+    }
+
+    @GetMapping(INSIGHTS)
+    Map<String, Object> insights(HttpServletRequest request) {
+        noBody(request);
+        String token = signedIn(token(request));
+        var params = request.getParameterMap();
+        if (params.keySet().stream().anyMatch(k -> !"month".equals(k))) throw new Malformed();
+        var thisMonth = java.time.YearMonth.now(CustomerRecords.LAGOS);
+        java.time.YearMonth month = thisMonth;
+        String raw = request.getParameter("month");
+        if (raw != null) {
+            if (!raw.matches("[0-9]{4}-[0-9]{2}")) throw new Malformed();
+            try {
+                month = java.time.YearMonth.parse(raw);
+            } catch (java.time.format.DateTimeParseException e) {
+                throw new Malformed();
+            }
+            if (month.isAfter(thisMonth) || month.isBefore(thisMonth.minusMonths(12))) throw new Malformed();
+        }
+        return insights.month(db.sql, token, month);
     }
 
     // ---- Security Centre and transaction approval (phase I) ------------------------------------------
@@ -1028,6 +1084,7 @@ class CustomerApi {
                 case "ZKEXP" -> { status = 422; code = "INTENT_EXPIRED"; }
                 case "ZKNUM" -> { status = 503; code = "UNAVAILABLE"; }
                 case "ZKRAU" -> { status = 403; code = "REAUTH_REQUIRED"; }
+                case "ZKDON" -> { status = 409; code = "ALREADY_DECIDED"; }
                 default -> { status = 422; code = "INVALID_INPUT"; }
             }
             body.put("code", code);

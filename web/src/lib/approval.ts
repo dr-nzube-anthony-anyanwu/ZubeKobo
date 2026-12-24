@@ -156,5 +156,9 @@ export const eventWords: Record<string, string> = {
   PASSKEY_REMOVED: "Passkey removed",
   SESSION_REVOKED: "A session was ended",
   SIGNED_OUT_EVERYWHERE: "Signed out everywhere",
+  HELD_FOR_REVIEW: "Transfer held for a quick check",
+  REVIEW_RELEASED: "Held transfer checked and sent",
+  REVIEW_REJECTED: "Held transfer not sent",
+  REVIEW_CANCELLED: "You cancelled a held transfer",
   APPROVED: "Payment approved",
 };

@@ -1,13 +1,15 @@
 // Phase F Chrome check: owner enrollment, password plus authenticator sign-in, the Command overview,
 // a Tier 3 review decided by staff, the audit trail and sign-out, through the real pages only.
 // Phase I: a PIN reset asked for on the main pages, approved by staff (who never see a PIN), then a new PIN.
+// M4: a transfer Shield held is released by the reviewer and arrives exactly once.
 // Needs ENROLL_FILE: the enrollment link file written by the bootstrap, with VERIFY_REVIEW and SECURITY_REVIEW granted.
 // Acts as the authenticator app. Never logs the link, key, codes, cookies, passwords or bodies.
 const { chromium } = require('playwright-core');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
-const { setUpPin } = require('./zk-pin.cjs');
+const { setUpPin, approve } = require('./zk-pin.cjs');
+const PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 const origin = 'http://127.0.0.1:8080';
 
 function totp(base32, offset) {
@@ -177,6 +179,68 @@ async function run() {
     await femi.waitForFunction(() => document.querySelector('[data-testid=pin-status]')?.textContent.includes('approves every payment'));
     await page.screenshot({path: 'build/command-security-1440.png', fullPage: true});
 
+    // ---- M4: Shield holds Femi's unusual transfer; the reviewer releases it in Command (sent once) ----
+    const sendAs = async (p, number, naira) => {
+      await p.goto(origin + '/send');
+      await p.fill('#send-reference', number);
+      await p.fill('#send-amount', naira);
+      await p.click('[data-testid=send-form] button[type=submit]');
+      await p.waitForSelector('[data-testid=review]');
+      await approve(p, '395174');
+    };
+    const meOf = p => p.evaluate(async () => (await fetch('/api/v1/customer/me', {cache: 'no-store'})).json());
+    await femi.goto(origin + '/verify');
+    await femi.click('[data-testid=verify-submit]');
+    await femi.waitForFunction(() => document.querySelector('[data-testid=tier]')?.textContent === 'Tier 1 · Basic');
+    const kemiNumber = (await meOf(shopper)).wallet.accountNumber;
+    for (let i = 0; i < 3; i++) {
+      await sendAs(femi, kemiNumber, '2,000');
+      await femi.waitForSelector('[data-testid=receipt]');
+    }
+    const payeeContext = await browser.newContext({viewport: {width: 1440, height: 900}});
+    watch(payeeContext);
+    const gbenga = await payeeContext.newPage();
+    gbenga.on('pageerror', () => errors++);
+    const gbengaPassword = 'mango ferry lantern ' + crypto.randomBytes(4).toString('hex');
+    await gbenga.goto(origin + '/signup');
+    await gbenga.fill('input[name=displayName]', 'Gbenga Payee');
+    await gbenga.fill('input[name=username]', 'gbenga_' + tag);
+    await gbenga.fill('input[name=password]', gbengaPassword);
+    await gbenga.fill('input[name=confirm]', gbengaPassword);
+    await gbenga.check('#accept');
+    await gbenga.click('button[type=submit]');
+    await gbenga.waitForURL(origin + '/dashboard');
+    const phoneContext = await browser.newContext({viewport: {width: 390, height: 844}, userAgent: PHONE});
+    watch(phoneContext);
+    const femiPhone = await phoneContext.newPage();
+    femiPhone.on('pageerror', () => errors++);
+    await femiPhone.goto(origin + '/login');
+    await femiPhone.fill('input[name=username]', 'femi_' + tag);
+    await femiPhone.fill('input[name=password]', femiPassword);
+    await femiPhone.click('button[type=submit]');
+    await femiPhone.waitForURL(origin + '/dashboard');
+    await sendAs(femiPhone, (await meOf(gbenga)).wallet.accountNumber, '25,000');
+    await femiPhone.waitForSelector('[data-testid=held-step]');
+    assert.equal((await meOf(gbenga)).wallet.postedKobo, 10_000_000, 'held: nothing received yet');
+    await page.click('#refresh');
+    const held = page.locator('#riskList [data-risk]', {hasText: 'fe•••'});
+    await held.waitFor();
+    const heldText = await held.textContent();
+    assert.ok(heldText.includes('₦25,000.00') && heldText.includes('much larger than usual'), 'case shows amount and rule');
+    assert.ok(!heldText.includes('Femi') && !heldText.includes('Gbenga'), 'names masked');
+    await held.locator('button:has-text("Release transfer")').click();
+    // Minutes have passed since the sign-in code, so Command may ask for a fresh one: answer as the authenticator.
+    const asked = await page.waitForSelector('#stepUp[open]', {timeout: 4000}).then(() => true, () => false);
+    if (asked) {
+      await page.fill('#stepUpCode', totp(key, 0));
+      await page.click('#stepUpForm .primary');
+    }
+    await page.waitForFunction(() => document.getElementById('status').textContent.includes('Released'));
+    console.log(`release: ${asked ? 'a fresh code was asked for and given' : 'the sign-in code was still fresh'}`);
+    await page.waitForFunction(() => document.getElementById('audit').textContent.includes('decide risk review'));
+    assert.equal((await meOf(gbenga)).wallet.postedKobo, 12_500_000, 'released: received exactly once');
+    await page.screenshot({path: 'build/command-risk-1440.png', fullPage: true});
+
     // ---- phone width, then sign out ----
     await page.setViewportSize({width: 390, height: 844});
     await page.screenshot({path: 'build/command-overview-390.png', fullPage: true});
@@ -185,7 +249,7 @@ async function run() {
     const after = await page.evaluate(async () => (await fetch('/api/v1/command/overview')).status);
     assert.equal(after, 401, 'signed out on the server');
     assert.equal(errors, 0, 'no page errors or outside requests');
-    console.log('PASS | owner enrollment, single-use link, password then code, masked overview, staff Tier 3 approval, PIN reset approved without seeing a PIN and a new PIN chosen, audit, sign-out');
+    console.log('PASS | owner enrollment, single-use link, password then code, masked overview, staff Tier 3 approval, PIN reset approved without seeing a PIN and a new PIN chosen, a held transfer released once, audit, sign-out');
   } catch (failure) {
     if (page) await page.screenshot({path: 'build/command-failure.png', fullPage: true}).catch(() => {});
     throw failure;

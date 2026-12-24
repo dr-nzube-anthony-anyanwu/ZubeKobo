@@ -35,6 +35,8 @@
   --focus: var(--zk-focus);
   --wallet-from: #146452;
   --wallet-to: #042e27;
+  /* M4 charts: one series, mid emerald (3:1 or more on the card, checked with the dataviz validator). */
+  --chart: #146452;
   color-scheme: light;
 }
 
@@ -50,6 +52,7 @@
   --on-accent: #082f29;
   --soft: #0f3a33;
   --positive: #9bd91f;
+  --chart: #9bd91f;
   --warning: #f0b46b;
   --error: #ff9aa0;
   --focus: #7fb3ff;
@@ -67,6 +70,7 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-brand: var(--brand);
+  --color-chart: var(--chart);
   --color-on-brand: var(--on-brand);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);

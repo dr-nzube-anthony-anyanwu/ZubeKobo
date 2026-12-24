@@ -24,3 +24,8 @@ Thumbs.db
 /web/out/
 *.tsbuildinfo
 /web/next-env.d.ts
+
+# M4 intelligence service: local spending ledger and caches
+/services/intelligence/state/
+__pycache__/
+.pytest_cache/
