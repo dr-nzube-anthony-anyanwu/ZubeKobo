@@ -775,3 +775,7 @@ Verification: the old role has no money functions and the new role has them; 142
 ### 2026-12-24 · Chrome checks on the local database after Phase I
 
 On the local database with the Phase I build, the real payment simulator, and the core restarted before each check for a fresh sign-up limit, all 12 Chrome checks passed: security-web (including passkeys at localhost with Chrome's virtual authenticator), send, account-number, bills-web, savings-loans-web, statement-inbox-web, web, classic-readonly, account, core (demo), and verify-web and verify with Command off. The command check was not run: it enrols a brand-new owner, and the local owner is already enrolled (it passed on a fresh throwaway install the same day). The runs added about 30 fictional customers and one pending test PIN-reset request in the Command queue.
+
+### 2026-12-24 · Chrome checks repeated after the documentation update
+
+After the documentation update (no code change), the same 12 Chrome checks passed again on the local database with the Phase I build, in the same way: security-web, send, account-number, bills-web, savings-loans-web, statement-inbox-web, web, classic-readonly, account, core (demo), and verify-web and verify with Command off. The command check was again not run locally because the owner is already enrolled. About 30 more fictional customers and one more pending test PIN reset were added.
