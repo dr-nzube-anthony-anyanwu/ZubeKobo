@@ -85,8 +85,10 @@ def create(settings: config.Settings | None = None, transport=None) -> FastAPI:
         body = await request.body()
         if not ts.isdigit() or abs(time.time() - int(ts)) > 60:
             raise HTTPException(401, "stale or missing timestamp")
-        expected = hmac.new(settings.service_key, f"{ts}\n{request.url.path}\n".encode() + body,
-                            hashlib.sha256).hexdigest()
+        # Sign over the path the router used (scope["path"]), never request.url, which is rebuilt from the
+        # Host header and could differ from the route (M6: Starlette advisories PYSEC-2026-161 and -248).
+        path = request.scope.get("path", "")
+        expected = hmac.new(settings.service_key, f"{ts}\n{path}\n".encode() + body, hashlib.sha256).hexdigest()
         if not hmac.compare_digest(expected, sig):
             raise HTTPException(401, "bad signature")
 

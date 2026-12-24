@@ -225,3 +225,15 @@ def test_caps_cannot_be_raised_above_one_dollar_and_the_key_never_goes_elsewhere
     s = config.load()
     assert s.total_budget_usd == 1.00 and s.daily_budget_usd == 0.25
     assert s.ai_enabled is False and "sk-or" not in repr(s)
+
+
+def test_a_forged_host_header_cannot_change_the_signed_path(tmp_path):
+    # M6: the signature covers the routed path, so a Host header crafted to rebuild a different URL
+    # neither breaks valid requests nor lets a signature for one route be used on another.
+    client = TestClient(create(settings(tmp_path)))
+    body = json.dumps(SCORE).encode()
+    ts = str(int(time.time()))
+    sig = hmac.new(KEY, f"{ts}\n/v1/score\n".encode() + body, hashlib.sha256).hexdigest()
+    headers = {"content-type": "application/json", "x-zk-timestamp": ts, "x-zk-signature": sig}
+    assert client.post("/v1/score", content=body, headers={**headers, "host": "evil.example/v1/explain?"}).status_code == 200
+    assert client.post("/v1/explain", content=body, headers=headers).status_code == 401
