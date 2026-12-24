@@ -89,7 +89,8 @@ class CustomerApi {
     record SignedIn(String csrfToken, Instant idleUntil, Instant absoluteUntil) {
         @Override public String toString() { return "SignedIn[redacted]"; }
     }
-    record Wallet(String reference, String currency, long postedKobo, long availableKobo) {}
+    // accountNumber: phase H, ten ASCII digits as a string (leading zeros kept). Shown only to its owner.
+    record Wallet(String reference, String accountNumber, String currency, long postedKobo, long availableKobo) {}
     record Me(String displayName, String username, Wallet wallet, String csrfToken) {
         @Override public String toString() { return "Me[redacted]"; }
     }
@@ -294,6 +295,15 @@ class CustomerApi {
         }
     }
 
+    private static final Pattern ACCOUNT_NUMBER = Pattern.compile("[0-9]{10}");
+
+    /** Exactly ten ASCII digits, as a string. No spaces, signs, exponents or other digit forms. */
+    static String accountNumber(JsonNode data, String field) {
+        String value = text(data, field);
+        if (!ACCOUNT_NUMBER.matcher(value).matches()) throw new Malformed();
+        return value;
+    }
+
     static String text(JsonNode data, String field) {
         var node = data.get(field);
         if (node == null || !node.isString()) throw new Malformed();
@@ -373,13 +383,14 @@ class CustomerApi {
         var rows = db.sql.query("SELECT * FROM portal.customer_self(?)", (row, n) -> {
             long posted = row.getLong("posted_kobo");
             return new Me(row.getString("display_name"), row.getString("username"),
-                    new Wallet(row.getString("wallet_reference"), row.getString("currency"), posted, posted), null);
+                    new Wallet(row.getString("wallet_reference"), null, row.getString("currency"), posted, posted), null);
         }, SessionStore.digest(token));
         if (rows.isEmpty()) throw new Unauthenticated();
         var me = rows.getFirst();
         // Available excludes money held for pending bill payments.
         long holds = transfers.limits(token).activeHoldsKobo();
-        var wallet = new Wallet(me.wallet().reference(), me.wallet().currency(), me.wallet().postedKobo(),
+        String number = records.ownNumber(token);
+        var wallet = new Wallet(me.wallet().reference(), number, me.wallet().currency(), me.wallet().postedKobo(),
                 Math.subtractExact(me.wallet().postedKobo(), holds));
         return new Me(me.displayName(), me.username(), wallet, csrf(token));
     }
@@ -440,9 +451,16 @@ class CustomerApi {
     @PostMapping(INTENTS)
     ResponseEntity<RegisteredTransfers.Review> review(HttpServletRequest request) {
         String token = authorizedWrite(request);
-        var data = body(request, Set.of("recipientReference", "amountKobo"));
+        // Exactly one destination: the full wallet reference (current pages) or an account number (phase H).
+        var data = body(request, Set.of("amountKobo"), Set.of("recipientReference", "recipientAccountNumber"));
         var amount = data.get("amountKobo");
         if (!amount.isIntegralNumber() || !amount.canConvertToLong()) throw new Malformed();
+        if (data.has("recipientReference") == data.has("recipientAccountNumber")) throw new Malformed();
+        if (data.has("recipientAccountNumber")) {
+            var review = transfers.reviewByNumber(token, accountNumber(data, "recipientAccountNumber"), amount.asLong());
+            if (review == null) throw new NotFound();
+            return ResponseEntity.status(201).body(review);
+        }
         return ResponseEntity.status(201).body(transfers.review(token, text(data, "recipientReference"), amount.asLong()));
     }
 
@@ -671,9 +689,13 @@ class CustomerApi {
 
     @PostMapping(RECIPIENTS)
     ResponseEntity<Map<String, Object>> saveRecipient(HttpServletRequest request) {
-        var data = body(request, Set.of("reference", "nickname"));
+        var data = body(request, Set.of("nickname"), Set.of("reference", "accountNumber"));
+        if (data.has("reference") == data.has("accountNumber")) throw new Malformed();
         String token = authorizedWrite(request);
-        var saved = records.save(token, key(request), text(data, "reference"), text(data, "nickname"));
+        var saved = data.has("accountNumber")
+                ? records.saveByNumber(token, key(request), accountNumber(data, "accountNumber"), text(data, "nickname"))
+                : records.save(token, key(request), text(data, "reference"), text(data, "nickname"));
+        if (saved == null) throw new NotFound();
         return ResponseEntity.status(saved.replay() ? 200 : 201).body(Map.of("id", saved.id()));
     }
 
@@ -741,6 +763,7 @@ class CustomerApi {
                 case "ZKOUT" -> { status = 409; code = "LOAN_OUTSTANDING"; }
                 case "ZKTIR" -> { status = 422; code = "TIER_REQUIRED"; }
                 case "ZKEXP" -> { status = 422; code = "INTENT_EXPIRED"; }
+                case "ZKNUM" -> { status = 503; code = "UNAVAILABLE"; }
                 default -> { status = 422; code = "INVALID_INPUT"; }
             }
             body.put("code", code);

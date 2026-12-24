@@ -206,13 +206,16 @@ async function run() {
     const api = await page.evaluate(async () => {
       const get = async p => (await fetch('/api/v1/customer/' + p, {cache: 'no-store'})).json();
       const [me, limits, statement] = await Promise.all([get('me'), get('limits'), get('statement?limit=5')]);
-      return {display: me.displayName, reference: me.wallet.reference, available: me.wallet.availableKobo,
+      return {display: me.displayName, number: me.wallet.accountNumber, available: me.wallet.availableKobo,
         tier: limits.tier, titles: statement.items.map(i => i.title), deltas: statement.items.map(i => i.deltaKobo)};
     });
     assert.equal(await page.textContent('[data-testid=greeting]'), `Hi, ${api.display}.`);
     assert.equal(await page.textContent('[data-testid=balance]'), naira.format(api.available / 100));
     assert.ok((await page.textContent('[data-testid=summary]')).includes(naira.format(api.available / 100)));
-    assert.equal(await page.textContent('[data-testid=reference]'), api.reference);
+    assert.match(api.number, /^[0-9]{10}$/);
+    assert.equal(await page.textContent('[data-testid=account-number]'),
+      `${api.number.slice(0, 3)} ${api.number.slice(3, 6)} ${api.number.slice(6)}`, 'account number shown grouped');
+    assert.ok(!(await page.textContent('main')).includes(await page.evaluate(async () => (await (await fetch('/api/v1/customer/me')).json()).wallet.reference)), 'internal reference not shown');
     const activity = await page.textContent('[data-testid=activity]');
     for (const title of api.titles) assert.ok(activity.includes(title), 'activity shows ' + title);
     assert.ok(activity.includes('+' + naira.format(api.deltas[0] / 100)), 'opening credit shown as a posted credit');
@@ -220,7 +223,7 @@ async function run() {
     assert.ok(await page.isVisible('main a[href="/preview/verify"]'), 'unverified customers are sent to finish setup');
     assert.ok((await page.textContent('section[aria-labelledby=goals-title]')).includes('Give your savings a name'), 'savings empty state');
     assert.ok((await page.textContent('section[aria-labelledby=loan-title]')).includes('No active loan'), 'loan empty state');
-    console.log(`dashboard: greeting, ${naira.format(api.available / 100)}, reference and ${api.titles.length} activity line(s) equal the API`);
+    console.log(`dashboard: greeting, ${naira.format(api.available / 100)}, account number and ${api.titles.length} activity line(s) equal the API`);
 
     await page.click('button[aria-pressed]:has-text("Hide balance")');
     assert.equal(await page.textContent('[data-testid=balance]'), '₦ • • • • • •');

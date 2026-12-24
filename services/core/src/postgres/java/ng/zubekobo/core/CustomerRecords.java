@@ -29,7 +29,7 @@ final class CustomerRecords {
     record Page(List<Line> items, String nextCursor) {}
     record Period(LocalDate from, LocalDate to, String timeZone, String displayName, String walletReference,
                   long openingKobo, long closingKobo, boolean truncated, List<Line> lines, Instant generatedAt) {}
-    record Recipient(UUID id, String nickname, String name, String reference) {}
+    record Recipient(UUID id, String nickname, String name, String reference, String accountNumber) {}
     record Saved(UUID id, boolean replay) {}
     record Message(UUID id, String source, String kind, Long amountKobo, String detail, Instant at, boolean read) {}
     record Inbox(int unread, List<Message> items, List<Message> reminders) {}
@@ -130,9 +130,25 @@ final class CustomerRecords {
     // ---- saved recipients --------------------------------------------------------------------------
 
     List<Recipient> recipients(String token) {
-        return db.sql.query("SELECT * FROM payments.beneficiaries(?)", (row, n) -> new Recipient(
+        return db.sql.query("SELECT * FROM payments.recipients(?)", (row, n) -> new Recipient(
                 row.getObject("r_id", UUID.class), row.getString("r_nickname"), row.getString("r_name"),
-                row.getString("r_reference")), SessionStore.digest(token));
+                row.getString("r_reference"), row.getString("r_number")), SessionStore.digest(token));
+    }
+
+    /** The caller's own account number, or null if the wallet has none (never after finance V5). */
+    String ownNumber(String token) {
+        return db.sql.queryForObject("SELECT payments.own_account_number(?)", String.class, SessionStore.digest(token));
+    }
+
+    /** Phase H: save by account number. Null when no such account exists. */
+    Saved saveByNumber(String token, UUID key, String number, String nickname) {
+        String name = nickname.strip();
+        if (name.isEmpty() || name.length() > 30 || name.chars().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException("Invalid nickname");
+        }
+        var rows = db.sql.query("SELECT * FROM payments.add_beneficiary_by_number(?,?,?,?)", (row, n) -> new Saved(
+                row.getObject("r_id", UUID.class), row.getBoolean("r_replay")), SessionStore.digest(token), key, number, name);
+        return rows.isEmpty() ? null : rows.getFirst();
     }
 
     Saved save(String token, UUID key, String reference, String nickname) {

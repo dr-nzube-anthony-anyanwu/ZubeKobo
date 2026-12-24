@@ -110,7 +110,7 @@ class RegistrationTests {
         migrate(db, sql, "identity", 6);
         sql.execute(Files.readString(Path.of("../../infra/credential-roles.sql")));
         sql.execute(Files.readString(Path.of("../../infra/opening-role.sql")));
-        migrate(db, sql, "finance", 4);
+        migrate(db, sql, "finance", 5); // V1–V5 (V5: account numbers, phase H)
         migrate(db, sql, "staff", 3);
         migrate(db, sql, "registration", 1);
     }

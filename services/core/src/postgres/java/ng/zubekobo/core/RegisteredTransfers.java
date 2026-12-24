@@ -50,6 +50,15 @@ final class RegisteredTransfers {
                 SessionStore.digest(token), reference, amountKobo);
     }
 
+    /** Phase H: the same review, to a ten-digit account number. Null when no such account exists. */
+    Review reviewByNumber(String token, String number, long amountKobo) {
+        var rows = db.sql.query("SELECT * FROM payments.create_intent_by_number(?,?,?)", (row, n) -> new Review(
+                row.getObject("r_intent", UUID.class), row.getString("r_name"), row.getString("r_reference"),
+                row.getLong("r_amount"), row.getLong("r_fee"), row.getTimestamp("r_expires").toInstant()),
+                SessionStore.digest(token), number, amountKobo);
+        return rows.isEmpty() ? null : rows.getFirst();
+    }
+
     Decision confirm(String token, UUID intent, UUID key, UUID trace) {
         byte[] digest = SessionStore.digest(token);
         for (int attempt = 0; ; attempt++) {

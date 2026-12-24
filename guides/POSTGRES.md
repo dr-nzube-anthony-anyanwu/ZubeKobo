@@ -117,3 +117,33 @@ Signup allows five attempts per address per hour and login ten per ten minutes. 
 - For a V2 failure, verify V1 is still intact and no partial accounts or journals remain. Restore the pre-upgrade backup into an isolated volume if verification fails. Never downgrade the live schema.
 - For V3, first stop writes and preserve an independent backup. On failure verify V2 checksums and the existing opening journals. After a successful V3 keep payment records and their claims together. Check ledger_issue and audit/outbox counts before reopening. Rehearse any corrective migration on a disposable copy. Never retry a payment with a fresh key to repair an uncertain result.
 - To revert application behaviour, stop the database-enabled process and run the default core without the postgres profile. This leaves the volume intact. For data recovery, restore a backup into a separate volume and verify it before switching. Never run Flyway clean, delete the volume or edit migration history to bypass a failure.
+
+## Phase H · account numbers (local upgrade needs your approval)
+
+**What it changes.** Finance V5 adds a permanent ten-digit number for every registered wallet (a new table, a trigger that numbers new wallets at sign-up, and a one-time backfill). Payments V5 adds the functions that send to a number, save a recipient by number and show masked numbers. One grant-only script, `infra/account-number-grants.sql`. Nothing existing is edited or deleted: balances, journals, references, opening grants, tiers and saved recipients stay exactly as they are. See [document 05](../docs/05-Database.md#phase-h--account-numbers).
+
+**Until you approve,** keep running today's version, which was copied to `build/preH` (ignored by Git). From services/core:
+
+```powershell
+java -jar ../../build/preH/core-preH.jar --spring.profiles.active=local --zubekobo.customers.enabled=true --zubekobo.bills.enabled=true --zubekobo.command.enabled=true --zubekobo.web.root=../../build/preH/web-out
+```
+
+Do not start `target/postgres/core-0.0.1-SNAPSHOT.jar` (the Phase H build) against the local database before the upgrade: its account-number routes need the new migrations.
+
+**Upgrade, once approved.** Rehearsed on 24 December 2026 on a throwaway database built with today's version and real data from the statement and transfer checks: 8 scripts run, 17 already present, 2 migrations applied, the before and after snapshot identical, every wallet numbered once, and a second backfill numbering nothing.
+
+1. Stop the core (close its window or press Ctrl+C). The setup script refuses to run while port 8080 is in use.
+2. From the repository root run `.\scripts\Enable-CustomerAccounts.ps1`. Do not add `2>&1`. It backs up the whole database to `%USERPROFILE%\ZubeKobo-backups\zubekobo-<date>-<time>.dump` first, then applies only what is missing. Expected: the last line ends with `2 migrations applied` (the rehearsal showed `8 scripts run, 17 already present, 2 migrations applied`; script counts can differ slightly on your database).
+3. Verify. Every line should end in 0 except `numbers`, which should equal your number of customers:
+
+```powershell
+docker compose -f infra/compose.yaml exec -T db psql -U postgres -d zubekobo -At -c "SELECT count(*) FILTER (WHERE n.number IS NULL) AS without_number, count(n.number) AS numbers, count(n.number) - count(DISTINCT n.number) AS duplicates FROM finance.wallet w LEFT JOIN finance.account_number n ON (n.ledger_id, n.account_id) = (w.ledger_id, w.account_id)"
+```
+
+4. Start the core as usual with the Phase H build (the README command plus `--zubekobo.bills.enabled=true --zubekobo.command.enabled=true`) and open http://127.0.0.1:8080/preview/dashboard. Your account number is on the wallet card.
+
+**If something goes wrong.**
+
+- *The script stops with an error:* each migration runs in a transaction, so nothing from the failed step remains. Start today's version again (the command above). Your data is unchanged.
+- *After a successful upgrade you want the old application back:* stop the core and start today's version with the command above. The rehearsal showed it starts and works against the upgraded database (its transfer check passed), and new sign-ups still get a number because the trigger lives in the database. The numbers stay assigned and are never reissued.
+- *You want the database exactly as it was:* restore the backup from step 2 into a separate volume with `pg_restore` as described in [Recovery](#customer-accounts), check it there, and switch only after accounting for anything done since the upgrade.

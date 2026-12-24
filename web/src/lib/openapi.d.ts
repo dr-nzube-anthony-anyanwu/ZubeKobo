@@ -347,7 +347,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Server-held review of a transfer to a full registered wallet reference. Returns only the recipient's display name and a masked reference. Expires after five minutes. Moves no money. */
+        /** @description Server-held review of a transfer to a registered wallet, named by exactly one of a full wallet reference or (phase H) a ten-digit account number sent as a string. Returns only the recipient's display name and a masked reference or masked number. Expires after five minutes. Moves no money. Lookups by account number count against a per-customer budget of 30 in ten minutes whether or not the number exists (then 429). An unknown number is a plain 404 that echoes nothing. */
         post: operations["reviewTransfer"];
         delete?: never;
         options?: never;
@@ -689,7 +689,7 @@ export interface paths {
         /** @description The caller's saved recipients with the recipient's current display name and the full reference they saved. */
         get: operations["listBeneficiaries"];
         put?: never;
-        /** @description Save a wallet reference under a nickname (1–30 characters). 404 for an unknown wallet, 422 SELF_TRANSFER for your own, 429 at 50 saved. Saving one already saved returns 200 with the existing id. A reused key with other details is 409. Moves no money; sending still needs review and confirmation. */
+        /** @description Save a wallet reference or (phase H) a ten-digit account number under a nickname (1–30 characters). Exactly one of reference or accountNumber. Saving by number uses the same lookup budget as reviews. 404 for an unknown wallet, 422 SELF_TRANSFER for your own, 429 at 50 saved. Saving one already saved returns 200 with the existing id. A reused key with other details is 409. Moves no money; sending still needs review and confirmation. */
         post: operations["saveBeneficiary"];
         delete?: never;
         options?: never;
@@ -1077,7 +1077,7 @@ export interface components {
         TransferReview: {
             intentId: components["schemas"]["Id"];
             recipientName: string;
-            /** @description Masked, for example ZK-…1A2B */
+            /** @description Masked: ZK-…1A2B when named by reference, •••• 5193 when named by account number */
             recipientReference: string;
             /** Format: int64 */
             amountKobo: number;
@@ -1103,7 +1103,7 @@ export interface components {
             reason?: "INSUFFICIENT_FUNDS" | "LIMIT_UNVERIFIED" | "LIMIT_SINGLE" | "LIMIT_DAILY" | null;
             /** @description The other participant's display name */
             counterparty: string;
-            /** @description Masked wallet reference */
+            /** @description The counterpart's masked account number (•••• 5193). Wallets without a number would show a masked reference */
             counterpartyReference: string;
             reference: string;
             /** Format: date-time */
@@ -1226,6 +1226,8 @@ export interface components {
             at: string;
             read: boolean;
         };
+        /** @description Phase H. Ten ASCII digits as a string, leading zeros kept; never a number. A routing alias inside this simulation only: it proves nothing, grants nothing and is not a real bank account number. Permanent. */
+        AccountNumber: string;
         CustomerPreAuth: {
             csrfToken: string;
             /** @constant */
@@ -1252,7 +1254,9 @@ export interface components {
             username: string;
             csrfToken: string;
             wallet: {
+                /** @description Internal-facing wallet reference kept for older pages */
                 reference: string;
+                accountNumber: components["schemas"]["AccountNumber"];
                 /** @constant */
                 currency: "NGN";
                 /** Format: int64 */
@@ -2038,7 +2042,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    recipientReference: string;
+                    recipientReference?: string;
+                    recipientAccountNumber?: components["schemas"]["AccountNumber"];
                     /** Format: int64 */
                     amountKobo: number;
                 };
@@ -2059,6 +2064,7 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     confirmTransfer: {
@@ -2803,6 +2809,7 @@ export interface operations {
                             nickname: string;
                             name: string;
                             reference: string;
+                            accountNumber: components["schemas"]["AccountNumber"] | null;
                         }[];
                     };
                 };
@@ -2825,7 +2832,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    reference: string;
+                    reference?: string;
+                    accountNumber?: components["schemas"]["AccountNumber"];
                     nickname: string;
                 };
             };

@@ -109,6 +109,10 @@ When both password slots are busy, the planned login and signup handlers return 
 
 OpenAPI 1.9.1 adds no route. It documents the existing inbox reply as `Inbox` and `Message` schemas, exactly as CustomerRecords returns them (reminders have a null id and source REMINDER). The Next.js pages in [web](../web/README.md) generate their TypeScript types from this file with `npm run types`, so a contract change shows up as a type error in the build. The pages are files served by Java at `/preview`, which is not an API: GET and HEAD only, no cookies set, the same Content-Security-Policy as the customer pages.
 
+## Phase H • account numbers
+
+OpenAPI 1.10.0 adds the `AccountNumber` schema: ten ASCII digits as a JSON string, never a number. `GET /customer/me` returns `wallet.accountNumber`. `POST /customer/transfer-intents` takes exactly one of `recipientReference` or `recipientAccountNumber`; `POST /customer/beneficiaries` exactly one of `reference` or `accountNumber`. Both answer 400 for any other shape, a plain 404 for an unknown number and 429 after 30 number lookups per customer in ten minutes. `GET /customer/beneficiaries` items carry `accountNumber`. Reviews, receipts and statements show the counterpart as `•••• 5193`. Confirmation, idempotency keys and replays are unchanged. The personal QR payload is `ZK1:NGN:` plus the ten digits, with no name, amount or URL.
+
 ## Private Command API
 
 Use a separate staff origin and session for `/command` and `/api/v1/command`. Check the page and API independently. Only designated authentication endpoints may issue a restricted sign-in or enrollment challenge. POST /login and POST /mfa/verify establish access in two stages. POST /logout revokes it. No public owner creation. Apply the [permission matrix](04-Security.md#command-permissions) at route, object and field level. Anonymous calls return 401, recognized customer, demo and insufficiently privileged principals return 403, revoked credentials lose access immediately.

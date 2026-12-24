@@ -35,7 +35,7 @@ final class RegisteredProvisioning {
             new Script("session-activity-grants.sql"), new Script("signup-throttle-grants.sql"),
             new Script("verify-roles.sql"), new Migrate("verify"),
             new Script("payments-roles.sql"), new Script("bills-roles.sql"), new Script("savings-grants.sql"),
-            new Script("statement-grants.sql"), new Migrate("payments"),
+            new Script("statement-grants.sql"), new Script("account-number-grants.sql"), new Migrate("payments"),
             new Script("portal-roles.sql"), new Script("portal-payments-grants.sql"), new Migrate("portal"),
             new Script("customer-app-role.sql"), new Script("customer-app-grants.sql"),
             // Phase F: Command reads every other history, so it comes last.
@@ -46,6 +46,15 @@ final class RegisteredProvisioning {
     private RegisteredProvisioning() {}
 
     static Report apply(String url, String user, String password, Path infra) throws IOException, SQLException {
+        return apply(url, user, password, infra, java.util.Map.of());
+    }
+
+    /**
+     * Upgrade fixtures stop chosen histories at an earlier version (for example finance at 4) to build
+     * the previous release first. Every other history, and normal provisioning, goes to the latest.
+     */
+    static Report apply(String url, String user, String password, Path infra, java.util.Map<String, String> targets)
+            throws IOException, SQLException {
         int run = 0, skipped = 0, applied = 0;
         try (Connection admin = DriverManager.getConnection(url, user, password)) {
             admin.setAutoCommit(true);
@@ -69,7 +78,7 @@ final class RegisteredProvisioning {
                         var flyway = Flyway.configure().dataSource(url, user, password)
                                 .initSql("SET ROLE zk_" + m.schema() + "_owner").defaultSchema(m.schema())
                                 .createSchemas(false).locations("classpath:db/" + m.schema())
-                                .cleanDisabled(true).load();
+                                .cleanDisabled(true).target(targets.getOrDefault(m.schema(), "latest")).load();
                         applied += flyway.migrate().migrationsExecuted;
                         flyway.validate();
                     }

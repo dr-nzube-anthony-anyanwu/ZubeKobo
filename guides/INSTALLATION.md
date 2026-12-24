@@ -154,6 +154,8 @@ npm ci
 
 **Fonts** (Inter, Plus Jakarta Sans and JetBrains Mono, all under the SIL Open Font License) come from the pinned Fontsource packages and are served by Java with the pages. Pages never contact a font service, analytics or any other site.
 
+**QR codes** (phase H) use qrcode-generator 2.0.4 (MIT) to draw and jsQR 1.4.0 (Apache-2.0) to read, both pinned, without dependencies, and bundled into the pages. QR codes are made and read on the device; nothing is sent to a QR service. After pulling these changes run `npm ci` in web/ again.
+
 **Known issue on exFAT drives.** Webpack builds fail on exFAT with `EISDIR … readlink`. The project uses the default Turbopack build, which works on this SSD.
 
 ## Other project tools

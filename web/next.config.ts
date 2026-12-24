@@ -11,6 +11,9 @@ const config: NextConfig = {
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   images: { unoptimized: true },
+  // Bundle these instead of linking them from node_modules during prerendering: exFAT drives (this
+  // SSD) cannot hold the folder junctions Turbopack would otherwise create.
+  transpilePackages: ["qrcode-generator", "jsqr"],
 };
 // Turbopack writes one small inline bootstrap script per page. scripts/externalize-inline.mjs moves
 // it into a same-origin file after the build, so script-src 'self' needs no hash or 'unsafe-inline'.

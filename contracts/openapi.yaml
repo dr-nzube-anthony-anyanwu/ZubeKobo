@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZubeKobo local banking simulation
-  version: 1.9.1
+  version: 1.10.0
   description: All operations use no-store and return X-Trace-Id. Only history, the customer statements and the Command overview, activity and audit reads accept query parameters. Only transfer submission, customer registration and customer login accept a body. Customer operations need zubekobo.customers.enabled and a provisioned database. Command operations need zubekobo.command.enabled.
 servers:
   - url: http://127.0.0.1:8080/api/v1
@@ -449,8 +449,11 @@ paths:
       operationId: reviewTransfer
       tags: [customer, transfers]
       description: >-
-        Server-held review of a transfer to a full registered wallet reference. Returns only the recipient's
-        display name and a masked reference. Expires after five minutes. Moves no money.
+        Server-held review of a transfer to a registered wallet, named by exactly one of a full wallet reference or
+        (phase H) a ten-digit account number sent as a string. Returns only the recipient's display name and a masked
+        reference or masked number. Expires after five minutes. Moves no money. Lookups by account number count against
+        a per-customer budget of 30 in ten minutes whether or not the number exists (then 429). An unknown number is a
+        plain 404 that echoes nothing.
       security:
         - customerSession: []
       parameters:
@@ -463,9 +466,11 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [recipientReference, amountKobo]
+              required: [amountKobo]
+              description: Exactly one of recipientReference or recipientAccountNumber.
               properties:
                 recipientReference: {type: string, pattern: '^ZK-[0-9A-F]{32}$'}
+                recipientAccountNumber: {$ref: '#/components/schemas/AccountNumber'}
                 amountKobo: {type: integer, format: int64, minimum: 1, maximum: 100000000000}
       responses:
         '201':
@@ -478,6 +483,7 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
   /customer/transfer-intents/{id}/confirm:
     post:
       operationId: confirmTransfer
@@ -955,12 +961,12 @@ paths:
       security:
         - customerSession: []
       responses:
-        '200': {description: Saved recipients, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {type: object, required: [id, nickname, name, reference], properties: {id: {$ref: '#/components/schemas/Id'}, nickname: {type: string}, name: {type: string}, reference: {type: string}}}}}}}}}
+        '200': {description: Saved recipients, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {type: object, required: [id, nickname, name, reference, accountNumber], properties: {id: {$ref: '#/components/schemas/Id'}, nickname: {type: string}, name: {type: string}, reference: {type: string}, accountNumber: {oneOf: [{$ref: '#/components/schemas/AccountNumber'}, {type: 'null'}]}}}}}}}}}
         '401': {$ref: '#/components/responses/Error'}
     post:
       operationId: saveBeneficiary
       tags: [customer, money]
-      description: Save a wallet reference under a nickname (1–30 characters). 404 for an unknown wallet, 422 SELF_TRANSFER for your own, 429 at 50 saved. Saving one already saved returns 200 with the existing id. A reused key with other details is 409. Moves no money; sending still needs review and confirmation.
+      description: Save a wallet reference or (phase H) a ten-digit account number under a nickname (1–30 characters). Exactly one of reference or accountNumber. Saving by number uses the same lookup budget as reviews. 404 for an unknown wallet, 422 SELF_TRANSFER for your own, 429 at 50 saved. Saving one already saved returns 200 with the existing id. A reused key with other details is 409. Moves no money; sending still needs review and confirmation.
       security:
         - customerSession: []
       parameters:
@@ -971,7 +977,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: false, required: [reference, nickname], properties: {reference: {type: string, maxLength: 40}, nickname: {type: string, maxLength: 30}}}
+            schema: {type: object, additionalProperties: false, required: [nickname], properties: {reference: {type: string, maxLength: 40}, accountNumber: {$ref: '#/components/schemas/AccountNumber'}, nickname: {type: string, maxLength: 30}}}
       responses:
         '200': {description: Already saved or a replay}
         '201': {description: Saved, content: {application/json: {schema: {type: object, required: [id], properties: {id: {$ref: '#/components/schemas/Id'}}}}}}
@@ -1378,7 +1384,7 @@ components:
       properties:
         intentId: {$ref: '#/components/schemas/Id'}
         recipientName: {type: string}
-        recipientReference: {type: string, description: 'Masked, for example ZK-…1A2B'}
+        recipientReference: {type: string, description: 'Masked: ZK-…1A2B when named by reference, •••• 5193 when named by account number'}
         amountKobo: {type: integer, format: int64}
         feeKobo: {type: integer, const: 0}
         expiresAt: {type: string, format: date-time}
@@ -1393,7 +1399,7 @@ components:
         state: {type: string, enum: [POSTED, DECLINED]}
         reason: {type: [string, 'null'], enum: [INSUFFICIENT_FUNDS, LIMIT_UNVERIFIED, LIMIT_SINGLE, LIMIT_DAILY, null], description: Outgoing only}
         counterparty: {type: string, description: The other participant's display name}
-        counterpartyReference: {type: string, description: Masked wallet reference}
+        counterpartyReference: {type: string, description: 'The counterpart''s masked account number (•••• 5193). Wallets without a number would show a masked reference'}
         reference: {type: string, pattern: '^ZKT-[0-9A-F]{32}$'}
         at: {type: string, format: date-time}
     BillReceipt:
@@ -1479,6 +1485,12 @@ components:
         detail: {type: [string, 'null']}
         at: {type: string, format: date-time}
         read: {type: boolean}
+    AccountNumber:
+      type: string
+      pattern: '^[0-9]{10}$'
+      description: >-
+        Phase H. Ten ASCII digits as a string, leading zeros kept; never a number. A routing alias inside this
+        simulation only: it proves nothing, grants nothing and is not a real bank account number. Permanent.
     CustomerPreAuth:
       type: object
       required: [csrfToken, expiresInSeconds]
@@ -1511,9 +1523,10 @@ components:
         csrfToken: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
         wallet:
           type: object
-          required: [reference, currency, postedKobo, availableKobo]
+          required: [reference, accountNumber, currency, postedKobo, availableKobo]
           properties:
-            reference: {type: string, pattern: '^ZK-[0-9A-F]{32}$'}
+            reference: {type: string, pattern: '^ZK-[0-9A-F]{32}$', description: Internal-facing wallet reference kept for older pages}
+            accountNumber: {$ref: '#/components/schemas/AccountNumber'}
             currency: {type: string, const: NGN}
             postedKobo: {type: integer, format: int64}
             availableKobo: {type: integer, format: int64}

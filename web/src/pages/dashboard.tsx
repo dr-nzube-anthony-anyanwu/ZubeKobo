@@ -4,8 +4,10 @@ import { AppShell, DestinationLink, visibleDestinations } from "@/components/App
 import { Weave } from "@/components/Brand";
 import { LinkButton, PlainLinkButton } from "@/components/Button";
 import { Icon } from "@/components/Icon";
+import { CopyFeedback, ReceiveDialog, useCopy } from "@/components/Receive";
 import { Status } from "@/components/Status";
 import { call, type Goals, type Limits, type Loans, type Me, type Statement, type StatementLine } from "@/lib/api";
+import { formatAccountNumber } from "@/lib/accountNumber";
 import { formatDate, formatDateTime, formatDelta, formatKobo } from "@/lib/money";
 import { useSession } from "@/lib/useSession";
 import { useStatus } from "@/lib/useStatus";
@@ -54,15 +56,8 @@ export default function Dashboard() {
   const session = useSession(loadCards);
   const me = session.me;
 
-  async function copyReference() {
-    if (!me) return;
-    try {
-      await navigator.clipboard.writeText(me.wallet.reference);
-      status.say("Wallet reference copied.", "ok");
-    } catch {
-      status.say("Copy is not available here. Select the reference to copy it.");
-    }
-  }
+  const copier = useCopy();
+  const [receiving, setReceiving] = useState(false);
 
   const held = me ? me.wallet.postedKobo - me.wallet.availableKobo : 0;
 
@@ -104,16 +99,40 @@ export default function Dashboard() {
                       <span className="amount">{formatKobo(held)}</span> on hold for pending bills
                     </p>
                   ) : null}
-                  <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-                    <span className="text-mist">Wallet reference</span>
-                    <code className="break-all font-mono text-[13px] text-white" data-testid="reference">
-                      {me.wallet.reference}
-                    </code>
-                    <button type="button" onClick={copyReference} className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 font-semibold text-lime hover:bg-white/10">
+                  <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                    <span className="text-mist">Account number</span>
+                    <span className="amount font-mono text-[17px] font-semibold tracking-[0.04em] text-white" data-testid="account-number">
+                      {formatAccountNumber(me.wallet.accountNumber)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copier.copy(me.wallet.accountNumber)}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 font-semibold text-lime hover:bg-white/10"
+                      aria-label="Copy account number"
+                      data-testid="copy-number"
+                    >
                       <Icon name="copy" className="size-4" /> Copy
                     </button>
                   </div>
+                  <div className="text-mist [&_[data-testid=copy-fallback]]:text-white">
+                    <CopyFeedback state={copier.state} what="Account number" />
+                  </div>
+                  <p className="m-0 mt-1 text-sm text-mist">ZubeKobo · Personal</p>
+                  <div className="mt-5 flex flex-wrap gap-3">
+                    <Link href="/send" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-5 font-semibold text-on-accent hover:brightness-105">
+                      <Icon name="send" /> Send money
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setReceiving(true)}
+                      className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white/10 px-5 font-semibold text-white hover:bg-white/20"
+                      data-testid="receive-open"
+                    >
+                      <Icon name="arrowDown" /> Receive money
+                    </button>
+                  </div>
                 </section>
+                <ReceiveDialog open={receiving} onClose={() => setReceiving(false)} name={me.displayName} number={me.wallet.accountNumber} />
 
                 <section aria-labelledby="actions-title" className="rounded-[var(--radius-panel)] border border-line bg-card p-6">
                   <h2 id="actions-title" className="m-0 text-xl">

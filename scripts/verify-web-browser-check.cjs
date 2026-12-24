@@ -39,7 +39,7 @@ async function account(browser, width, username, display, camera) {
   await page.check('#accept');
   await page.click('button[type=submit]');
   await page.waitForURL(app + '/dashboard');
-  await page.waitForSelector('[data-testid=reference]');
+  await page.waitForSelector('[data-testid=account-number]');
   return page;
 }
 

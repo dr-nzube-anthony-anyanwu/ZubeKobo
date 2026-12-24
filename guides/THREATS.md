@@ -141,3 +141,15 @@ Commit the first submission intent before calling the provider. A crash immediat
 | The camera stays on | Starts only on an explicit click; tracks stop after capture, on hide, on leaving and when the step closes | verify-web-browser-check (srcObject null after capture, step gone after submit) |
 | Wider device access than needed | `/preview` allows only `camera=(self)`, no microphone or location, matching the current pages | WebPreviewTests |
 | Customers approving themselves | Decisions come only from the server's simulated verifier or a staff reviewer; the page sends a fixture code and shows the reply | verify-web-browser-check |
+
+## Phase H · account numbers, Send and Receive (T01, T08, T12)
+
+| Threat | Control | Evidence |
+|---|---|---|
+| A number treated as proof of identity or access | Numbers are routing aliases only: no route signs in, reads or pays with a number alone; review still shows the resolved name and needs Confirm | AccountNumbersHttpTests, account-number-browser-check |
+| Enumerating accounts by trying numbers | Complete numbers only, no partial match or directory; 30 lookups per customer per ten minutes whether found or not (429); an unknown number is a plain 404 that echoes nothing | AccountNumbersHttpTests |
+| Duplicate or reassigned numbers | `UNIQUE` number, one per wallet, conflict-safe allocation, triggers refuse update, delete and truncate | AccountNumberTests (concurrent sign-ups, forced collision, exhaustion, superuser update refused) |
+| Lost leading zeros or look-alike digits | Stored, sent and copied as text; ASCII digits only in SQL, Java and the page; a JSON number or full-width digits are refused | AccountNumbersHttpTests, accountNumber.test.ts |
+| Upgrade changes balances or recipients | Additive migrations; backfill touches only the new table; balances, references, grants, tiers and recipients fingerprinted before and after | AccountNumberTests, throwaway upgrade rehearsal |
+| A QR code that opens links or pays | Only `ZK1:NGN:` + ten digits is accepted; anything else is refused and nothing is opened; a scan only fills the number and review is still required; camera only on request | account-number-browser-check (URL code refused) |
+| Private data on shared artifacts | The Receive card and share text carry the name, number and a simulation line only: no balance, tier, username or internal reference | account-number-browser-check |

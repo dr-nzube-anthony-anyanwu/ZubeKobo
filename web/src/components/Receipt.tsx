@@ -69,7 +69,7 @@ export function Receipt({ receipt, children, why }: { receipt: ReceiptData; chil
         <Row label={out ? "To" : "From"}>
           <span data-testid="receipt-party">{receipt.counterparty}</span>
         </Row>
-        <Row label="Wallet">
+        <Row label="Account">
           <span className="font-mono text-[13px]">{receipt.counterpartyReference}</span>
         </Row>
         <Row label="Date">{formatDateTime(receipt.at)} Lagos time</Row>

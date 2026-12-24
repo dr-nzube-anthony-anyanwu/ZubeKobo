@@ -56,6 +56,10 @@ Use docs 02, 03, 05, 06, 09 and 11. First write Go contract tests for a determin
 
 Follow doc 07. Generate reproducible synthetic data, compare a rule baseline with a small model using chronological splits and report measured limitations. Add typed FastAPI scoring, authenticated requests, REVIEW policy in Java and scoped reviewer rejection. Test deterministic templates first. Add a disabled OpenRouter adapter with allowlisted configurable models, mocked cost accounting, strict evidence validation and a hard budget fallback. No financial tools for the model. Pass T06 and T07 with no paid calls. Label synthetic metrics clearly.
 
+## Phase H • Account numbers (built 24 December 2026)
+
+Follow [the specification](../docs/ZubeKobo-Account-Numbers.md) and [the original prompt](../docs/ZubeKobo-Claude-Prompt.md). Built and verified on throwaway databases; see the implementation history. The local upgrade and the push wait for the owner's approval. Remaining: transaction PIN as a separate protected change, native testing once Expo exists.
+
 ## M5 • Next.js customer experience
 
 **Slices 1–3 complete (24 December 2026):** brand, homepage, sign-up, sign-in, dashboard, send money with receipts and Verify in web/, served by Java at /preview (see web/README.md for how and why there is no proxy). Continue with bills, then the rest of the order below.

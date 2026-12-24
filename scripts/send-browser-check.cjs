@@ -41,7 +41,7 @@ async function signup(browser, width, username, display) {
   await page.check('#accept');
   await page.click('button[type=submit]');
   await page.waitForURL(app + '/dashboard');
-  await page.waitForSelector('[data-testid=reference]');
+  await page.waitForSelector('[data-testid=account-number]');
   return page;
 }
 
@@ -78,8 +78,11 @@ async function run() {
     const bisi = await signup(browser, 390, 'bisi_' + tag, 'Bisi Okafor');
     const ada = await signup(browser, 1440, 'ada_' + tag, 'Ada Bello');
     pages.push(bisi, ada);
-    const bisiRef = (await bisi.textContent('[data-testid=reference]')).trim();
-    const adaRef = (await ada.textContent('[data-testid=reference]')).trim();
+    // Account numbers as shown (grouped) and as Java stores them (ten digits).
+    const bisiShown = (await bisi.textContent('[data-testid=account-number]')).trim();
+    const bisiNumber = bisiShown.replaceAll(' ', '');
+    const adaNumber = (await ada.textContent('[data-testid=account-number]')).trim().replaceAll(' ', '');
+    const bisiRef = (await api(bisi, 'me')).wallet.reference;
 
     // ---- unverified: the screen explains and sends to setup instead of letting a decline happen
     await ada.click('aside a[href="/preview/send"]');
@@ -99,38 +102,41 @@ async function run() {
     console.log(`setup: unverified screen, then Tier 1 with ${naira(limits.remainingKobo)} left today`);
 
     // ---- validation, before and by Java
-    await ada.fill('#send-reference', 'ZK-123');
-    await ada.fill('#send-amount', '100');
-    await ada.click('[data-testid=send-form] button[type=submit]');
-    await status(ada, 'full wallet reference');
+    for (const bad of ['ZK-123', '080-462-5193', '12345', '+804625193', '８０４６２５１９３１']) {
+      await ada.fill('#send-reference', bad);
+      await ada.fill('#send-amount', '100');
+      await ada.click('[data-testid=send-form] button[type=submit]');
+      await status(ada, '10-digit ZubeKobo account number');
+    }
     assert.equal(await ada.evaluate(() => document.activeElement.getAttribute('role')), 'status', 'message takes focus');
-    await ada.fill('#send-reference', bisiRef);
+    await ada.fill('#send-reference', bisiShown);
     await ada.fill('#send-amount', '12.345');
     await ada.click('[data-testid=send-form] button[type=submit]');
     await status(ada, 'up to two decimal places');
-    await ada.fill('#send-reference', adaRef);
+    await ada.fill('#send-reference', adaNumber);
     await ada.fill('#send-amount', '100');
     await ada.click('[data-testid=send-form] button[type=submit]');
-    await status(ada, 'your own wallet');
-    await ada.fill('#send-reference', 'ZK-' + crypto.randomBytes(16).toString('hex').toUpperCase());
+    await status(ada, 'your own account number');
+    await ada.fill('#send-reference', bisiNumber.startsWith('0') ? '9' + bisiNumber.slice(1) : '0' + bisiNumber.slice(1));
     await ada.click('[data-testid=send-form] button[type=submit]');
-    await status(ada, 'No ZubeKobo wallet has that reference');
-    console.log('validation: short reference, three decimals, own wallet, unknown wallet');
+    await status(ada, 'We couldn’t confirm this ZubeKobo account');
+    console.log('validation: five malformed numbers, three decimals, own number, unknown number');
 
     // ---- review, edit, review again, confirm
     await ada.fill('#send-amount', '5,000');
     assert.ok((await ada.textContent('#send-amount-hint')).includes('₦5,000.00'), 'amount preview');
-    await review(ada, bisiRef.toLowerCase(), '5,000');
+    await review(ada, '  ' + bisiShown + ' ', '5,000');
     assert.equal(await ada.evaluate(() => document.activeElement.id), 'review-title', 'focus moves to the review');
     assert.equal(await ada.textContent('#review-title'), 'Send ₦5,000.00 to Bisi Okafor?');
     assert.equal(await ada.textContent('[data-testid=review-name]'), 'Bisi Okafor');
-    assert.ok(!(await ada.textContent('[data-testid=review]')).includes(bisiRef), 'review shows a masked reference');
+    assert.equal(await ada.textContent('[data-testid=review-account]'), '•••• ' + bisiNumber.slice(6), 'review shows a masked number');
+    assert.ok(!(await ada.textContent('[data-testid=review]')).includes(bisiNumber), 'full number not repeated');
     assert.ok((await ada.textContent('[data-testid=review]')).includes('no real money moves'), 'simulation note before confirming');
     await threeWidths(ada, 'send-review');
     await ada.click('button:has-text("Edit details")');
     await ada.waitForSelector('[data-testid=send-form]');
     assert.equal(await ada.inputValue('#send-amount'), '5,000', 'edit keeps the details');
-    assert.equal(await ada.inputValue('#send-reference'), bisiRef.toLowerCase());
+    assert.equal(await ada.inputValue('#send-reference'), '  ' + bisiShown + ' ');
     assert.equal((await api(ada, 'me')).wallet.availableKobo, 10_000_000, 'review and edit moved nothing');
     await ada.click('[data-testid=send-form] button[type=submit]');
     await ada.waitForSelector('[data-testid=review]');
@@ -162,7 +168,7 @@ async function run() {
 
     // ---- a decline moves nothing and says why
     await ada.click('button:has-text("Send another")');
-    await review(ada, bisiRef, '30,000');
+    await review(ada, bisiNumber, '30,000');
     await ada.click('[data-testid=confirm]');
     await ada.waitForSelector('[data-testid=receipt-declined]');
     assert.equal(await ada.textContent('[data-testid=receipt-title]'), 'Transfer declined');
@@ -182,7 +188,7 @@ async function run() {
       if (!dropped) { dropped = true; await route.fetch(); await route.abort('connectionreset'); return; }
       await route.continue();
     });
-    await review(ada, bisiRef, '1,000');
+    await review(ada, bisiNumber, '1,000');
     await ada.click('[data-testid=confirm]');
     await ada.waitForSelector('[data-testid=retry]');
     assert.equal(await ada.textContent('#review-title'), 'We’re checking the payment');
@@ -203,7 +209,7 @@ async function run() {
     await ada.click('button:has-text("Send another")');
     await ada.route('**/api/v1/customer/transfer-intents/*/confirm', route => route.fulfill({status: 422,
       contentType: 'application/json', body: JSON.stringify({code: 'INTENT_EXPIRED', retryable: false, traceId: crypto.randomUUID()})}));
-    await review(ada, bisiRef, '2,000');
+    await review(ada, bisiNumber, '2,000');
     await ada.click('[data-testid=confirm]');
     await status(ada, 'review expired');
     assert.equal(await ada.inputValue('#send-amount'), '2,000');
@@ -219,11 +225,16 @@ async function run() {
     await ada.goto(app + '/send');
     await ada.waitForSelector('#saved');
     await ada.fill('#send-reference', '');
-    await ada.selectOption('#saved', bisiRef);
-    assert.equal(await ada.inputValue('#send-reference'), bisiRef);
-    assert.ok((await ada.textContent('#saved')).includes('Bisi from school · Bisi Okafor'));
+    // Saved the old way (by wallet reference), shown and used by account number.
+    await ada.selectOption('#saved', bisiNumber);
+    assert.equal(await ada.inputValue('#send-reference'), bisiNumber);
+    assert.ok((await ada.textContent('#saved')).includes('Bisi from school · Bisi Okafor · ' + bisiShown));
+    await review(ada, bisiNumber, '100');
+    assert.ok((await ada.textContent('[data-testid=review]')).includes('Bisi from school'), 'nickname beside the resolved name');
+    assert.equal(await ada.textContent('[data-testid=review-name]'), 'Bisi Okafor');
+    await ada.click('button:has-text("Edit details")');
     await threeWidths(ada, 'send-form');
-    console.log('saved recipient: choosing one fills the reference');
+    console.log('saved recipient: an entry saved by reference is chosen by number; review shows nickname and resolved name');
 
     // ---- recent transfers and receipts for the sender, the recipient and nobody else
     await ada.waitForSelector('[data-testid=recent]');

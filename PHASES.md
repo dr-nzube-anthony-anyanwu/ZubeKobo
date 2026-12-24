@@ -1,6 +1,6 @@
 # ZubeKobo build sequence
 
-**24 December 2026 · Simulation only · Phases A–G complete and on your machine · M5 Next.js slices 1–3 verified locally · Next: phase H account numbers, then M5 slice 4, bills**
+**24 December 2026 · Simulation only · Phases A–G complete and on your machine · M5 Next.js slices 1–3 verified locally · Phase H account numbers built, local upgrade awaiting approval · Next: M5 slice 4, bills**
 
 | Where we are | What that means for you |
 |---|---|
@@ -15,7 +15,8 @@
 | **New look, slice 1** | M5: the ZubeKobo brand in Next.js at [/preview](README.md#open-the-new-pages-m5-preview). Homepage with the payday story, create account, sign in and a dashboard built from your real wallet data. 127 PostgreSQL-profile tests and 14 default tests pass; the new Chrome check passed at 360, 768 and 1440 px. |
 | **New look, slice 2** | Send money in the new design: saved recipients, review, confirm, receipt, print and reopen, declines explained, and Retry safely after a lost reply, proven to pay once. |
 | **New look, slice 3** | Verification in the new design: tier progress and limits, sample identity, the on-device camera step, Tier 3 review, notices and history. |
-| **Building next** | Phase H: ten-digit account numbers with Send and Receive (see [the specification](docs/ZubeKobo-Account-Numbers.md)), then M5 slice 4 onwards: bills, savings and loans, statement and inbox. Later: AI insights (M4), passkeys with release checks (M6) and the mobile app (M8). |
+| **Account numbers** | Phase H: a permanent ten-digit number per wallet, Send by number, Receive with share card and QR, scanning. Verified on throwaway databases, including an upgrade with real data. Your database upgrade waits for your approval ([steps](guides/POSTGRES.md#phase-h--account-numbers-local-upgrade-needs-your-approval)). |
+| **Building next** | M5 slice 4 onwards: bills, savings and loans, statement and inbox. Later: AI insights (M4), passkeys with release checks (M6) and the mobile app (M8). |
 
 **How to follow the plan.** Work now moves in [delivery phases](#delivery-phases). Each phase ends with something you can open and use. P stages describe what customers can do, Command stages describe private staff tools and M milestones cover the supporting technology. A phase groups several of them.
 
@@ -30,6 +31,7 @@
 | E · Savings and loans | **Complete** 23 Dec 2026 | Savings goals, then loan application, disbursement and repayment. P3 and P5. |
 | F · Staff and Command | **Complete** 23 Dec 2026 | Separate staff login with MFA and the private owner dashboard, including verification reviews and tier analytics. P1.4 and Command 1–5. Authenticator codes stand in for passkeys until a later security milestone. |
 | G · Everyday banking | **Complete** 23 Dec 2026 | Unified statement with filters and search, period statements to print or download, saved recipients and a notifications inbox. Rest of P2 and most of P6. |
+| H · Account numbers | **Built** 24 Dec 2026, local upgrade awaiting approval | Ten-digit account numbers ([specification](docs/ZubeKobo-Account-Numbers.md)): Send by number, Receive with a share card and QR code, scanning, masked numbers on receipts and statements. |
 | M5 · New customer pages | **Slices 1–3 complete** 24 Dec 2026 | Brand, homepage, sign-up, sign-in, dashboard, send money and Verify in Next.js at /preview. Each remaining screen moves in its own slice. |
 | Later | Planned | AI insights (M4), release checks (M6), optional depth (M7) and the [mobile app](docs/Mobile.md) (M8). |
 

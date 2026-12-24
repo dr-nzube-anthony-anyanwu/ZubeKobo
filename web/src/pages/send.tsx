@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { AppShell } from "@/components/AppShell";
 import { Button, LinkButton } from "@/components/Button";
 import { Field } from "@/components/Field";
+import { QrScanner } from "@/components/Qr";
 import { Icon } from "@/components/Icon";
 import { Receipt, declineText } from "@/components/Receipt";
 import { Status } from "@/components/Status";
@@ -18,18 +19,20 @@ import {
   type Recipients,
   type TransferReview,
 } from "@/lib/api";
+import { formatAccountNumber, normalizeAccountNumber } from "@/lib/accountNumber";
 import { formatDateTime, formatKobo, formatTime, toKobo } from "@/lib/money";
 import { useSession } from "@/lib/useSession";
 import { useStatus } from "@/lib/useStatus";
 
 type Step = { kind: "form" } | { kind: "review"; review: TransferReview } | { kind: "uncertain"; review: TransferReview } | { kind: "result"; receipt: ReceiptData };
 
-const REFERENCE = /^ZK-[0-9A-F]{32}$/;
 
 export default function Send() {
   const status = useStatus();
   const [step, setStep] = useState<Step>({ kind: "form" });
+  // The ten-digit account number of the recipient, as typed (normalized only when reviewed).
   const [reference, setReference] = useState("");
+  const [scanning, setScanning] = useState(false);
   const [amount, setAmount] = useState("");
   const [limits, setLimits] = useState<Limits | null>(null);
   const [recipients, setRecipients] = useState<Recipient[]>([]);
@@ -55,14 +58,24 @@ export default function Send() {
   }, [step]);
 
   const kobo = toKobo(amount);
+  // A scanned code only fills the number. Nothing is paid until review and confirmation.
+  const onScanned = useCallback((number: string) => {
+    setScanning(false);
+    setReference(number);
+    status.say(`Scanned ${formatAccountNumber(number)}. Add the amount and review.`, "ok");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const closeScanner = useCallback(() => setScanning(false), []);
+  const chosen = normalizeAccountNumber(reference);
+  const nickname = recipients.find((r) => chosen && r.accountNumber === chosen)?.nickname;
   const unverified = limits?.tier === "UNVERIFIED";
 
   async function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    const recipientReference = reference.trim().toUpperCase();
-    if (!REFERENCE.test(recipientReference)) {
-      status.say("Enter the full wallet reference, for example ZK- followed by 32 letters and numbers.");
+    const recipientAccountNumber = normalizeAccountNumber(reference);
+    if (!recipientAccountNumber) {
+      status.say("Enter the 10-digit ZubeKobo account number, for example 080 462 5193.");
       return;
     }
     if (!kobo) {
@@ -76,7 +89,7 @@ export default function Send() {
         result = await call<TransferReview>("transfer-intents", {
           method: "POST",
           csrf: session.csrf.current,
-          body: { recipientReference, amountKobo: kobo },
+          body: { recipientAccountNumber, amountKobo: kobo },
         });
       } catch {
         result = null;
@@ -84,8 +97,8 @@ export default function Send() {
       if (result?.status === 401) return session.ended();
       if (!result || result.status !== 201 || !result.data) {
         const code = (result?.data as Partial<Problem> | null)?.code;
-        if (result?.status === 404) status.say("No ZubeKobo wallet has that reference. Check it and try again.");
-        else if (code === "SELF_TRANSFER") status.say("That is your own wallet. Enter someone else’s reference.");
+        if (result?.status === 404) status.say("We couldn’t confirm this ZubeKobo account. Check the number and try again.");
+        else if (code === "SELF_TRANSFER") status.say("That is your own account number. Enter someone else’s.");
         else status.say(explain(result, "We could not prepare that transfer. Please try again."));
         return;
       }
@@ -182,32 +195,47 @@ export default function Send() {
                     </label>
                     <select
                       id="saved"
-                      value={recipients.some((r) => r.reference === reference.trim().toUpperCase()) ? reference.trim().toUpperCase() : ""}
+                      value={recipients.some((r) => r.accountNumber && r.accountNumber === chosen) ? (chosen ?? "") : ""}
                       onChange={(e) => e.target.value && setReference(e.target.value)}
                       className="min-h-12 w-full rounded-[var(--radius-control)] border border-line bg-card px-4 text-base text-ink"
                     >
                       <option value="">Choose a saved recipient…</option>
-                      {recipients.map((r) => (
-                        <option key={r.id} value={r.reference}>
-                          {r.nickname} · {r.name}
-                        </option>
-                      ))}
+                      {recipients.map((r) =>
+                        r.accountNumber ? (
+                          <option key={r.id} value={r.accountNumber}>
+                            {r.nickname} · {r.name} · {formatAccountNumber(r.accountNumber)}
+                          </option>
+                        ) : (
+                          <option key={r.id} value="" disabled>
+                            {r.nickname} · unavailable
+                          </option>
+                        ),
+                      )}
                     </select>
                   </div>
                 ) : null}
-                <Field
-                  id="send-reference"
-                  label="Recipient wallet reference"
-                  value={reference}
-                  onChange={(e) => setReference(e.target.value)}
-                  maxLength={40}
-                  autoComplete="off"
-                  spellCheck={false}
-                  autoCapitalize="characters"
-                  placeholder="ZK-…"
-                  className="font-mono text-[15px]"
-                  hint="Ask the person for the reference shown on their wallet."
-                />
+                <div>
+                  <Field
+                    id="send-reference"
+                    label="ZubeKobo account number"
+                    value={reference}
+                    onChange={(e) => setReference(e.target.value)}
+                    inputMode="numeric"
+                    maxLength={16}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="080 462 5193"
+                    className="amount font-mono text-lg tracking-[0.04em]"
+                    hint="Ask them for their 10-digit account number, or scan their QR code. ZubeKobo accounts only."
+                  />
+                  {scanning ? (
+                    <QrScanner onNumber={onScanned} onClose={closeScanner} />
+                  ) : (
+                    <Button size="sm" variant="ghost" className="mt-2" onClick={() => setScanning(true)} data-testid="scan">
+                      <Icon name="search" /> Scan a QR code
+                    </Button>
+                  )}
+                </div>
                 <Field
                   id="send-amount"
                   label="Amount in naira"
@@ -247,10 +275,14 @@ export default function Send() {
                 <ReviewRow label="To">
                   <span data-testid="review-name">{step.review.recipientName}</span>
                 </ReviewRow>
-                <ReviewRow label="Wallet">
-                  <span className="font-mono text-[13px]">{step.review.recipientReference}</span>
+                {nickname ? <ReviewRow label="Saved as">{nickname}</ReviewRow> : null}
+                <ReviewRow label="Account">
+                  <span className="font-mono text-[13px]" data-testid="review-account">{step.review.recipientReference}</span>
                 </ReviewRow>
                 <ReviewRow label="Fee">{formatKobo(step.review.feeKobo)}</ReviewRow>
+                <ReviewRow label="Total">
+                  <span className="amount">{formatKobo(step.review.amountKobo + step.review.feeKobo)}</span>
+                </ReviewRow>
                 <ReviewRow label="From">Your wallet</ReviewRow>
               </dl>
               <p className="m-0 mt-4 text-sm text-muted">
