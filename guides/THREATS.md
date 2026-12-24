@@ -215,3 +215,11 @@ Open: passkeys tested only with Chrome's virtual authenticator, not physical dev
 | Reviewer sees customer identities | The queue shows masked names; decisions need SECURITY_REVIEW plus a fresh code and are audited (`RISK_REVIEW`) | CommandHttpTests, command check |
 
 Open: the model is trained on synthetic data only, and real fraud differs. Holds cover transfers, not bills, savings or loans. Held transfers do not expire on their own. Explanations are checked for facts, not for tone.
+
+## M6 · release checks (T10, T12)
+
+| Threat | Control | Evidence |
+|---|---|---|
+| Locking customers out by keeping the server busy | A PIN approval takes a hashing slot before its attempt is recorded (waiting up to 3 s). A busy server answers 503 "retry" and records nothing, so only real wrong PINs count toward the lock. Found while preparing the load test | aBusyPinCheckerNeverCountsAsAWrongPinAndShortBurstsWait; 5,033 transfers under load with 0 failed attempts |
+| A forged Host header moving a signed request to another route | The intelligence service signs over the routed path, not the URL rebuilt from headers. Starlette was upgraded past its advisories | test_a_forged_host_header_cannot_change_the_signed_path; pip-audit clean |
+| Known-vulnerable dependencies | npm audit, pip-audit, OSV over all Maven artifacts, govulncheck, Semgrep and Gitleaks, with findings fixed or recorded as false positives | [M6 register](../docs/M6-Release-Checks.md) |

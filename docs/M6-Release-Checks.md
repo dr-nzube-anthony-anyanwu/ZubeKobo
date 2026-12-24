@@ -41,7 +41,7 @@ The scanners run from an ignored tools folder (`build/m6-tools`: pip-audit 2.10.
 | T07 AI fallback and quotas | Pass | 34 Python tests with a fake OpenRouter, RiskShieldHttpTests | None |
 | T08 lab scenarios | Partial | Lab tests (`java scripts/Build.java test`), core-browser-check | Re-run the lab checks for this release |
 | T09 race two transactions | Pass | TransferTests (`racesTwoBeneficiariesOnIndependentConnectionsOneHundredTimes`, `racesTransferAgainstReservationOneHundredTimes`), RegisteredTransfersHttpTests | None locally |
-| **T10 load: 20 users, 5 minutes, p95 < 750 ms, < 1% errors (N03)** | **Open** | None | **No measurement exists. First M6 gap to close** |
+| T10 load: 20 users, 5 minutes, p95 < 750 ms, < 1% errors (N03) | **Partial** | [T10 results](#t10--load-measurement--24-december-2026) | Demo transfers (N03 as written) pass. Registered transfers with PIN approval and Shield do not meet 750 ms at 20 users on this laptop; a target for them is your decision |
 | T11 keyboard and screen reader (N05) | Partial | Keyboard order and 360/768/1440 px in every web check | No screen-reader run |
 | T12 service-call security | Partial | Go handler and Java-to-Go signing tests, HMAC tests for the intelligence service, CSRF and origin tests | ZAP baseline not run |
 | T13 durable identity boundaries | Partial | IdentityBoundaryTests, StaffBoundaryTests, upgrade rehearsals | Restart with holds, savings and loans in one run |
@@ -67,12 +67,34 @@ The scanners run from an ignored tools folder (`build/m6-tools`: pip-audit 2.10.
 | Upgrade rehearsal on a copy, twice | Pass | Done for phases H, I and M4 |
 | Rollback to the previous build | Pass | Proven for phases H, I and M4 |
 | Restore a backup into a separate volume and verify it | Open | Backups are taken before every upgrade, but no restore has been rehearsed |
-| Resource measurements (memory, cold start) | Open | Measured with T10 |
+| Resource measurements (memory, cold start) | Pass (local) | See T10: cold start 22.8 s, core 380–670 MB under load |
 | Candidate hosting topology and costs | Open | Write-up only; no accounts or deployment |
+
+## T10 · load measurement · 24 December 2026
+
+**Setup.** k6 v2.4.0 (portable, checksum-verified, in `build/m6-tools`) on the same laptop: 4 logical cores and 15.8 GB, Windows 10. The test ran against a throwaway PostgreSQL 17 in Docker, with the M6 core build and the intelligence service live (scores only). Each test: a 30-second warm-up, then 20 virtual users for 5 minutes, separate customers for warm-up and measurement, unique Idempotency-Keys, and a 1-second pause after each transfer. Scripts: [scripts/perf](../scripts/perf). Everything ran on one machine (database, core, AI service and load generator), so these are local figures, not a benchmark.
+
+| Run | Transfers | p50 | p95 | p99 | Unexpected errors | Throughput | N03 (p95 < 750 ms, < 1%) |
+|---|---|---|---|---|---|---|---|
+| Demo internal transfer (N03's subject), 20 users | 5,976 | 53 ms | **333 ms** | 672 ms | **0%** | 18 per second | **Pass** |
+| Registered transfer (review + PIN approval + Shield + posting), 20 users | 2,526 | 1.14 s | **3.06 s** | 6.28 s | **1.93%** (49 "busy, retry") | 8.4 per second | Fail |
+| Registered transfer, 10 users | 2,269 | 393 ms | 955 ms | 1.26 s | 0% | 6.8 per second | Fail on p95 |
+| Registered transfer, 1 user, unloaded | 25 | review 16 ms + confirm 182 ms | confirm 240 ms (p90) | — | 0% | — | — |
+
+**Correctness under load: perfect.** Across all runs, 5,033 registered transfers posted, with no duplicates and nothing held. `ledger_issue` stayed empty, total customer money was unchanged at ₦4,000,000, and no PIN attempt was recorded as failed. The 49 errors were all "busy, retry" refusals after the PIN check's 3-second wait.
+
+**Why registered transfers are slower.** Each confirmation runs a memory-hard Argon2id PIN check (65 ms on its own, by design: OWASP's minimum of 19 MiB and 2 iterations, at most two at a time), then Shield's risk facts and model score, then the posting. On 4 cores shared by the database (95% average, 156% peak), the core (1.1 cores), the AI service and k6, capacity is about 7–8 approved transfers a second. The core's memory stayed at 380–670 MB; cold start was 22.8 s.
+
+**Bug found and fixed while preparing this.** A busy PIN checker used to record a failed attempt. Under load, a customer who typed the right PIN could be warned, then locked out, and anyone who kept the checker busy could lock other customers out. Now the PIN approval takes a checking slot before the attempt is recorded, waiting up to 3 seconds. A busy server answers "unavailable, retry" (503) and counts nothing. Test: `aBusyPinCheckerNeverCountsAsAWrongPinAndShortBurstsWait`.
+
+**Decision needed.** N03 was written for the demo's internal transfer, which passes. For registered transfers, with security that cannot be weakened (the PIN hash), the options are:
+1. Set a separate target, for example p95 under 1.5 s at 10 users.
+2. Profile and reduce the confirmation's database round trips.
+3. Measure again on hosting with more cores.
 
 ## Next steps, in order
 
-1. T10 load measurement on a throwaway database (Docker `grafana/k6`, no install, no public endpoint).
+1. Decide the registered-transfer target (see T10), then optimise or accept.
 2. Restore drill: the latest backup into a separate throwaway volume, with reconciliation.
 3. ZAP baseline against the local throwaway app.
 4. Screen-reader pass (Windows Narrator) on the main journeys.

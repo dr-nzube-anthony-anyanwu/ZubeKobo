@@ -220,6 +220,19 @@ final class TransactionSecurity {
         if (usePin && !status.pinSet()) throw new Refused(428, "PIN_SETUP_REQUIRED", Map.of("resetAllowed", status.resetAllowed()));
         if (usePasskey && status.passkeys() == 0) throw new Refused(403, "APPROVAL_REQUIRED", Map.of("methods", methods(status)));
         if (usePin && !available()) throw new Refused(503, "SECURITY_UNAVAILABLE");
+        if (usePin) {
+            // M6: take a hashing slot first (waiting a few seconds at most) and hold it for the whole
+            // approval. A busy server is refused before an attempt is recorded, so it never counts as a
+            // wrong PIN and can never lock out a customer who typed the right one.
+            return PasswordWork.hold(PIN_WAIT, () -> attempt(token, origin, operation, subject, proof, true));
+        }
+        return attempt(token, origin, operation, subject, proof, false);
+    }
+
+    private static final java.time.Duration PIN_WAIT = java.time.Duration.ofSeconds(3);
+
+    private String attempt(String token, String origin, Operation operation, String subject, Map<String, Object> proof,
+                           boolean usePin) {
         byte[] digest = SessionStore.digest(token);
         var attempt = sql.queryForMap("SELECT * FROM security.begin_attempt(?,?)", digest, usePin ? "PIN" : "PASSKEY");
         if (attempt.get("r_attempt") == null) throw locked((java.sql.Timestamp) attempt.get("r_locked_until"));
@@ -228,9 +241,9 @@ final class TransactionSecurity {
             ok = usePin ? verifyPin(token, (String) proof.get("pin"))
                     : verifyPasskey(token, digest, binding(operation, subject), (JsonNode) proof.get("passkey"), origin);
         } catch (RuntimeException failure) {
-            // Count it, then report: an unverifiable proof is a failed attempt, never a pass.
+            // Count it, then report: an unverifiable proof is a failed attempt, never a pass. (A busy server
+            // cannot reach here for a PIN: the slot is already held.)
             finish(digest, (UUID) attempt.get("r_attempt"), false);
-            if (failure instanceof PasswordWork.Busy) throw failure;
             throw new Refused(403, usePin ? "INVALID_PIN" : "INVALID_PASSKEY");
         }
         var result = finish(digest, (UUID) attempt.get("r_attempt"), ok);

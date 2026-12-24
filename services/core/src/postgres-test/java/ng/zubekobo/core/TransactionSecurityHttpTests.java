@@ -350,6 +350,45 @@ class TransactionSecurityHttpTests extends CustomerHttpTest {
                 + "AND NOT pg_has_role('zk_runtime', 'zk_customer_approved', 'USAGE')")).isEqualTo("t");
     }
 
+    // M6 (found while preparing the load measurement): a busy PIN checker used to record a FAILED attempt,
+    // so under load a customer typing the right PIN could be warned, then locked out. Now a busy server is
+    // refused (503, retryable) before any attempt is recorded, and a slot freed within three seconds is used.
+    @Test
+    void aBusyPinCheckerNeverCountsAsAWrongPinAndShortBurstsWait() throws Exception {
+        var ada = tier1(customer("sec_busy", "Busy Ada"));
+        var bisi = customer("sec_busy2", "Busy Bisi");
+        var release = new CountDownLatch(1);
+        var holding = new CountDownLatch(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            for (int i = 0; i < 2; i++) {
+                pool.submit(() -> PasswordWork.run(() -> {
+                    holding.countDown();
+                    try { release.await(30, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                    return null;
+                }));
+            }
+            assertThat(holding.await(10, TimeUnit.SECONDS)).isTrue();
+            for (int i = 0; i < 6; i++) {
+                var busy = confirm(ada, review(ada, number(bisi), 100_000), "{\"pin\":\"" + PIN + "\"}", UUID.randomUUID().toString());
+                assertThat(busy.statusCode()).as(busy.body()).isEqualTo(503);
+                assertThat(read(busy).get("retryable").asBoolean()).isTrue();
+            }
+            assertThat(adminLong("SELECT count(*) FROM security.attempt a JOIN identity.customer_profile c ON c.customer_id = a.customer_id "
+                    + "WHERE c.username = 'sec_busy'")).as("busy refusals record no attempt at all").isZero();
+            assertThat(security(ada).get("lockedUntil").isNull()).as("six busy refusals never lock").isTrue();
+            // A slot freed within the wait is used: the approval succeeds instead of failing.
+            var intent = review(ada, number(bisi), 100_000);
+            var later = Executors.newSingleThreadScheduledExecutor();
+            later.schedule(release::countDown, 1, TimeUnit.SECONDS);
+            var waited = confirm(ada, intent, "{\"pin\":\"" + PIN + "\"}", UUID.randomUUID().toString());
+            later.shutdown();
+            assertThat(waited.statusCode()).as(waited.body()).isEqualTo(201);
+        } finally {
+            release.countDown();
+        }
+        assertThat(balance(bisi)).isEqualTo(10_100_000);
+    }
+
     static String text(String query) throws Exception {
         try (var c = db.createConnection(""); var rows = c.createStatement().executeQuery(query)) {
             rows.next();
