@@ -48,7 +48,15 @@ docker cp "${container}:/tmp/zk-backup.dump" $backup
 if ($LASTEXITCODE) { throw 'Copying the backup failed. Nothing was changed.' }
 docker compose -f $compose exec -T db rm -f /tmp/zk-backup.dump | Out-Null
 if ((Get-Item -LiteralPath $backup).Length -le 0) { throw 'The backup is empty. Nothing was changed.' }
-Write-Output "Backup saved: $backup"
+# M6: a backup holds tables, not roles, and owners and grants need the roles to exist. Save the role
+# definitions beside it (never passwords: --no-role-passwords), so the backup can be restored on its own.
+$roles = [IO.Path]::ChangeExtension($backup, '.roles.sql')
+docker compose -f $compose exec -T db pg_dumpall -U postgres --roles-only --no-role-passwords -f /tmp/zk-roles.sql
+if ($LASTEXITCODE) { throw 'Saving the role definitions failed. Nothing was changed.' }
+docker cp "${container}:/tmp/zk-roles.sql" $roles
+if ($LASTEXITCODE) { throw 'Copying the role definitions failed. Nothing was changed.' }
+docker compose -f $compose exec -T db rm -f /tmp/zk-roles.sql | Out-Null
+Write-Output "Backup saved: $backup (roles: $(Split-Path -Leaf $roles))"
 
 Push-Location (Join-Path $root 'services/core')
 try {

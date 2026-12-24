@@ -107,6 +107,29 @@ Open [127.0.0.1:8080](http://127.0.0.1:8080). Stop the core before rebuilding: o
 
 Signup allows five attempts per address per hour and login ten per ten minutes. On localhost every attempt comes from 127.0.0.1, so repeated experiments can reach the limit. Wait for the time shown. Restarting the local core also starts fresh counters, because without `zubekobo.customers.key` each process uses its own key.
 
+## Restore a backup (rehearsed 24 December 2026)
+
+Each run of `Enable-CustomerAccounts.ps1` saves `zubekobo-<date>-<time>.dump` and, since M6, `zubekobo-<date>-<time>.roles.sql` beside it in `%USERPROFILE%\ZubeKobo-backups`. A dump holds tables, functions, owners and grants, but not the roles themselves. The roles file holds their definitions, **never passwords**. For backups made before M6, use `zubekobo-20261224-roles.sql` in the same folder: no roles were added between Phase I and M4, and extra roles do no harm to older backups.
+
+**Check a backup any time (safe, never touches your database):** `.\scripts\Test-Restore.ps1` restores the newest backup into a throwaway container on 127.0.0.1:15433. It applies the roles, restores with `pg_restore --exit-on-error` and reports customers, transfers, ledger issues, the journal sum, superuser-owned functions and every schema version. Then it removes the container (`-Keep` leaves it for inspection). It fails loudly on a damaged backup or any failed check. Give `-Backup <file>` for another backup.
+
+**Rehearsed results.**
+- A fresh backup restored into a new cluster in 7.7 seconds and matched the live database in all 94 tables, row for row.
+- No function was owned by a superuser, and the Phase I role fence was intact.
+- The core started on the restored copy with the real pepper, and the send and demo Chrome checks passed.
+- The real pre-M4 backup (12:07) restored and then upgraded with the M4 build exactly like the live upgrade (9 scripts, 18 present, 2 migrations).
+- The 02:25 backup (before Phase H) and the 12:07 backup both pass `Test-Restore.ps1`, and a deliberately damaged copy is refused.
+
+**To actually replace your database** (only after a failure, and only with your decision):
+1. Stop the core and the intelligence service. Keep the current volume; never delete it before the restored copy is proven.
+2. Start a **new** PostgreSQL volume and container with new admin credentials.
+3. Apply the roles file with `psql -f <roles.sql>`. The only expected message is `role "postgres" already exists`.
+4. Restore the dump with `pg_restore -d zubekobo --exit-on-error`.
+5. Set the login passwords of `zk_migrator` and `zk_runtime` to the values in `infra/.secrets/core/`, since roles files carry none.
+6. Run the checks `Test-Restore.ps1` reports, then point `spring.datasource.url` at the new volume.
+7. Keep the same `infra/.secrets/core/zubekobo.security.pin-pepper`. Without it, every PIN needs a staff reset. Its copy is in the backup folder.
+8. Reconcile anything done after the backup was taken before reopening.
+
 ## Recovery
 
 - If port 5432 is busy, identify its owner before starting. Never point the app at another project.

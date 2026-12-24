@@ -66,7 +66,7 @@ The scanners run from an ignored tools folder (`build/m6-tools`: pip-audit 2.10.
 |---|---|---|
 | Upgrade rehearsal on a copy, twice | Pass | Done for phases H, I and M4 |
 | Rollback to the previous build | Pass | Proven for phases H, I and M4 |
-| Restore a backup into a separate volume and verify it | Open | Backups are taken before every upgrade, but no restore has been rehearsed |
+| Restore a backup into a separate volume and verify it | **Pass** | Rehearsed 24 Dec 2026: a fresh backup restored identical to live in all 94 tables, the app ran on it with Chrome checks passing, and the pre-M4 backup restored and upgraded. Found and fixed: backups lacked role definitions. `scripts/Test-Restore.ps1` repeats the drill |
 | Resource measurements (memory, cold start) | Pass (local) | See T10: cold start 22.8 s, core 380–670 MB under load |
 | Candidate hosting topology and costs | Open | Write-up only; no accounts or deployment |
 
@@ -91,8 +91,7 @@ The scanners run from an ignored tools folder (`build/m6-tools`: pip-audit 2.10.
 
 ## Next steps, in order
 
-1. Restore drill: the latest backup into a separate throwaway volume, with reconciliation.
-2. ZAP baseline against the local throwaway app.
-3. Screen-reader pass (Windows Narrator) on the main journeys.
-4. Lab re-run (T08) and the connected scenario (T23).
-5. Hosting write-up (document 08), with no provisioning.
+1. ZAP baseline against the local throwaway app.
+2. Screen-reader pass (Windows Narrator) on the main journeys.
+3. Lab re-run (T08) and the connected scenario (T23).
+4. Hosting write-up (document 08), with no provisioning.
