@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { Screen } from "@/components/ui/Screen";
 import { usePreview } from "@/fixtures/PreviewProvider";
+import { useAuth } from "@/lib/auth/AuthProvider";
 import { allocationInsight, previewTransfer, sampleActivity, sampleWallet } from "@/fixtures/story";
 import { colors, space, TOUCH } from "@/theme";
 
@@ -17,13 +18,16 @@ const activityIcon = { credit: "arrowDown", bill: "bolt", saving: "laptop" } as 
 
 export function HomeScreen() {
   const { state, totals } = usePreview();
+  const { session } = useAuth();
   return (
     <Screen edges={["top", "left", "right"]}>
       <View>
         <AppText variant="title" accessibilityRole="header">
-          Hi, {sampleWallet.name}
+          Hi, {session ? session.displayName : sampleWallet.name}
         </AppText>
-        <AppText variant="small">Sample funds. No real money moves.</AppText>
+        <AppText variant="small">
+          {session ? "Practice sign-in · sample wallet. No real money moves." : "Sample funds. No real money moves."}
+        </AppText>
       </View>
 
       <FixtureGate>

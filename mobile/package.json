@@ -8,7 +8,7 @@
     "android": "expo start --go --android",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/lib/money.test.ts src/fixtures/preview.test.ts",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/lib/money.test.ts src/fixtures/preview.test.ts src/lib/auth/auth.test.ts",
     "lint": "expo lint",
     "deps:check": "expo install --check",
     "check": "npm run typecheck && npm test && npm run lint && npm run deps:check"

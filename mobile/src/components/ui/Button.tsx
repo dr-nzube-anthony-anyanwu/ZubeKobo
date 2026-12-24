@@ -4,7 +4,7 @@ import { AppText } from "@/components/ui/AppText";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { colors, radius, space, TOUCH } from "@/theme";
 
-type Tone = "primary" | "secondary" | "quiet" | "danger";
+type Tone = "primary" | "secondary" | "quiet" | "danger" | "onDark" | "onDarkQuiet";
 
 type Props = Omit<PressableProps, "children" | "style"> & {
   label: string;
@@ -49,6 +49,9 @@ const tones: Record<Tone, { bg: string; fg: string; border: string; ripple: stri
   secondary: { bg: colors.white, fg: colors.emerald, border: colors.emerald, ripple: colors.line },
   quiet: { bg: "transparent", fg: colors.emerald, border: colors.line, ripple: colors.line },
   danger: { bg: colors.white, fg: colors.error, border: colors.error, ripple: colors.errorBg },
+  // For emerald surfaces such as Welcome.
+  onDark: { bg: "transparent", fg: colors.ivory, border: colors.ivory, ripple: "#0B5A4D" },
+  onDarkQuiet: { bg: "transparent", fg: colors.lime, border: "transparent", ripple: "#0B5A4D" },
 };
 
 const styles = StyleSheet.create({

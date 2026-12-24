@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Screen } from "@/components/ui/Screen";
 import { usePreview } from "@/fixtures/PreviewProvider";
+import { useAuth } from "@/lib/auth/AuthProvider";
+import { returnToStart } from "@/lib/auth/navigation";
 import type { FixtureStatus } from "@/fixtures/preview";
 import { sampleWallet } from "@/fixtures/story";
 import { colors, space } from "@/theme";
@@ -20,19 +22,38 @@ const fixtureChoices: { status: FixtureStatus; label: string }[] = [
 
 export function ProfileScreen() {
   const { state, dispatch } = usePreview();
+  const { client, session, setSession } = useAuth();
+  const [leaving, setLeaving] = useState(false);
 
   const exit = () => {
     dispatch({ type: "reset" });
-    if (router.canDismiss()) router.dismissAll();
-    else router.replace("/");
+    returnToStart();
+  };
+  const signOut = async () => {
+    if (!session || leaving) return;
+    setLeaving(true);
+    try {
+      await client.signOut(session);
+    } finally {
+      setSession(null);
+      dispatch({ type: "reset" });
+      returnToStart();
+    }
+  };
+  // Development only: what happens when a session expires or is revoked (M8.3).
+  const endSession = () => {
+    setSession(null);
+    dispatch({ type: "reset" });
+    returnToStart("/session-ended");
   };
 
   return (
     <Screen>
       <Card>
         <AppText variant="heading" accessibilityRole="header">
-          {sampleWallet.name} · sample profile
+          {session ? `${session.displayName} · practice account` : `${sampleWallet.name} · sample profile`}
         </AppText>
+        {session ? <AppText variant="small">Username: {session.username}</AppText> : null}
         <AppText variant="small" style={{ color: colors.ink }}>
           {sampleWallet.tier}. {sampleWallet.tierNote}
         </AppText>
@@ -44,7 +65,8 @@ export function ProfileScreen() {
         </AppText>
         <AppText variant="small" style={{ color: colors.ink }}>
           Everything here is fictional sample data stored only on this phone while the app is open. Nothing is sent to
-          ZubeKobo or any bank. There is no sign-in, no PIN and no real money. Signing in arrives in a later version.
+          ZubeKobo or any bank. Sign-in is practice only: no account is created and no password is kept. There is no PIN
+          and no real money. Real sign-in arrives in a later version.
         </AppText>
       </Card>
 
@@ -64,6 +86,7 @@ export function ProfileScreen() {
                 onPress={() => dispatch({ type: "setStatus", status: c.status })}
               />
             ))}
+            {session ? <Button label="Simulate the session ending" tone="quiet" onPress={endSession} /> : null}
             <Button
               label="Restore sample data"
               tone="secondary"
@@ -74,7 +97,11 @@ export function ProfileScreen() {
         </Card>
       ) : null}
 
-      <Button label="Exit preview" icon="logout" tone="danger" onPress={exit} hint="Clears the preview and returns to Welcome" />
+      {session ? (
+        <Button label={leaving ? "Signing out…" : "Sign out"} icon="logout" tone="danger" disabled={leaving} onPress={signOut} />
+      ) : (
+        <Button label="Exit preview" icon="logout" tone="danger" onPress={exit} hint="Clears the preview and returns to Welcome" />
+      )}
     </Screen>
   );
 }

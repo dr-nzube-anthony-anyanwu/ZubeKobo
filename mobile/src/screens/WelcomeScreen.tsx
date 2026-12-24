@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { usePreview } from "@/fixtures/PreviewProvider";
 import { colors, space } from "@/theme";
 
-// The first screen. One action only: sign-in and account creation arrive in M8.2, so they are not shown.
+// The first screen: create an account, sign in (practice only until M8.3) or explore the sample payday.
 export function WelcomeScreen() {
   const { dispatch } = usePreview();
   // Light status bar icons on emerald while Welcome is showing; dark again everywhere else.
@@ -45,9 +45,11 @@ export function WelcomeScreen() {
         </View>
       </View>
       <View style={styles.actions}>
-        <Button label="Explore a payday" icon="arrowRight" onPress={explore} hint="Opens a sample wallet" />
+        <Button label="Create account" icon="arrowRight" onPress={() => router.push("/create-account")} />
+        <Button label="Sign in" tone="onDark" onPress={() => router.push("/sign-in")} />
+        <Button label="Explore a payday" tone="onDarkQuiet" onPress={explore} hint="Opens a sample wallet without signing in" />
         <AppText variant="small" style={styles.note}>
-          Sample funds. No real money moves.
+          Sample funds. No real money moves. Sign-in is practice only in this version.
         </AppText>
       </View>
       </ScrollView>

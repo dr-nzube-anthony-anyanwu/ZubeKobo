@@ -13,6 +13,7 @@ import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { PreviewProvider } from "@/fixtures/PreviewProvider";
+import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { useReducedMotion } from "@/lib/useReducedMotion";
 import { colors, fonts } from "@/theme";
 
@@ -40,6 +41,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      <AuthProvider>
       <PreviewProvider>
         <StatusBar style="dark" />
         <Stack
@@ -56,8 +58,12 @@ export default function RootLayout() {
           <Stack.Screen name="(preview)" options={{ headerShown: false }} />
           <Stack.Screen name="receipt" options={{ title: "Receipt" }} />
           <Stack.Screen name="shield" options={{ title: "Shield" }} />
+          <Stack.Screen name="sign-in" options={{ title: "Sign in" }} />
+          <Stack.Screen name="create-account" options={{ title: "Create account" }} />
+          <Stack.Screen name="session-ended" options={{ headerShown: false, gestureEnabled: false }} />
         </Stack>
       </PreviewProvider>
+      </AuthProvider>
     </SafeAreaProvider>
   );
 }

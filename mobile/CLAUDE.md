@@ -2,9 +2,9 @@
 
 Read the root [AGENTS.md](../AGENTS.md) and [CLAUDE.md](../CLAUDE.md) first; they apply here too. Then [docs/Mobile.md](../docs/Mobile.md) (requirements and the M8 progress), [the M8 kit](../docs/m8-claude/) and [PHASES.md](../PHASES.md) (the milestone checklist). This folder is the Expo app only. It is part of the main repository: never run `git init` here.
 
-## Current scope: M8.0–M8.1 preview
+## Current scope: M8.0–M8.2 preview
 
-A native Expo Go preview of "One payday in Abuja", from Welcome to a fictional five-tab wallet. **Everything is fixture data.** `src/fixtures/` is the only state: a pure reducer (`preview.ts`) behind one provider. There is no sign-in, no network call, no storage, no PIN, no payment engine, no AI and no staff screen. M8.2 (authentication screens) has not started. Do not add login inputs, API calls or anything that moves money until the M8.3 integration is designed against the real Java routes in [contracts/openapi.yaml](../contracts/openapi.yaml).
+A native Expo Go preview of "One payday in Abuja", from Welcome to a fictional five-tab wallet, with practice Create account and Sign in screens (M8.2). **Everything is fixture data.** `src/fixtures/` holds the wallet state (a pure reducer behind one provider) and `src/lib/auth/` the sign-in boundary: screens use the `AuthClient` interface, and the only client is the practice one, with no network and no storage. Passwords stay in the form until sent, then are cleared; never log or store them. There is no network call, no PIN, no payment engine, no AI and no staff screen. Do not add API calls or anything that moves money until the M8.3 native routes exist in Java and in [contracts/openapi.yaml](../contracts/openapi.yaml); the real client then replaces the practice one in `AuthProvider` only.
 
 ## Commands (in this folder, PowerShell)
 
@@ -12,7 +12,7 @@ A native Expo Go preview of "One payday in Abuja", from Welcome to a fictional f
 |---|---|
 | `npm ci` | Install the exact versions in package-lock.json |
 | `npm run check` | Type-check (no output files), unit tests, lint and Expo's dependency check |
-| `npm test` | Unit tests for money formatting and the preview state (Node's built-in runner) |
+| `npm test` | Unit tests for money formatting, the preview state and the sign-in rules and practice client (Node's built-in runner) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | `expo lint` |
 | `npx.cmd expo install --check` | Native package versions match the Expo SDK |
@@ -28,7 +28,7 @@ A native Expo Go preview of "One payday in Abuja", from Welcome to a fictional f
 | `src/screens` | One component per screen |
 | `src/components` | Reusable pieces; `ui/` holds the brand primitives (text, button, card, icon, mark, screen) |
 | `src/fixtures` | Story figures in integer kobo, the preview reducer and its provider (with tests) |
-| `src/lib` | Money formatting (with tests) and the reduced-motion hook |
+| `src/lib` | Money formatting (with tests), the reduced-motion and large-text hooks, and `auth/` (types, field rules and wording, practice client, provider, navigation; with tests) |
 | `src/theme` | Brand tokens from ZubeKobo-Brand/tokens.css |
 | `assets/images` | Icon, adaptive icon layers, splash and favicon rendered from the approved ZK mark |
 

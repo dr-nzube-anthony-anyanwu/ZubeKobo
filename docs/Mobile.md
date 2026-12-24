@@ -106,7 +106,7 @@ That only solves transport. The app must not reuse the browser's way of signing 
 - **Limits.** Over `adb reverse` the phone's requests arrive from `127.0.0.1`, so they share the laptop's per-IP sign-up and login budgets (5 sign-ups an hour, 10 logins in ten minutes). That is fine for one tester. Per-device budgets come with the native routes.
 - **Money.** Java and PostgreSQL keep deciding every balance, limit, hold and approval. The app only shows what Java returns.
 
-## Plan for M8.2 and M8.3 (proposed 25 December 2026, not started)
+## Plan for M8.2 and M8.3 (proposed 25 December 2026)
 
 Written after the phone run, from the backend as it is today. Live sign-in and money actions stay off in the app until the matching Java work is built and verified.
 
@@ -122,7 +122,7 @@ Written after the phone run, from the backend as it is today. Live sign-in and m
 
 Sessions are opaque random tokens stored only as a digest (`CustomerSessions` resolves them by token), with a 30-minute idle and 12-hour absolute life. That design can serve a bearer token later without changing how sessions are stored.
 
-### M8.2 · sign-in and account screens (mobile only, no backend change)
+### M8.2 · sign-in and account screens (mobile only, no backend change) · built, see [the record](#m82--practice-sign-in-built-25-december-2026)
 
 - **Screens.** Welcome gains **Create account** and **Sign in** next to **Explore a payday**. Create account asks for display name, username, password (with its length guidance) and the simulation agreement, exactly as `Registration` does. Sign in asks for username and password. There are also a signed-in home, Sign out, "session ended" and the real error states: one message for a wrong username or password, 429 with its wait time, 503 "sign-in is switched off" and no connection.
 - **One interface, practice adapter only.** Screens talk to an `AuthClient` interface. M8.2 ships only a **practice adapter**: no network, clearly labelled "Practice sign-in: nothing is sent and no account is created", accepting any well-formed entry and opening the sample wallet. M8.3 adds the real adapter behind the same interface.
@@ -146,3 +146,25 @@ This changes the backend and its security setup, so each step needs your approva
 
 - The native prefix and token lifetimes (proposed: `/api/v1/app`, 15-minute access tokens, 30-day rotating refresh tokens, sign-in again after 30 days unused).
 - Installing Android platform tools for `adb reverse` (free, from Google, about 15 MB, no admin rights needed for the portable zip).
+
+## M8.2 · practice sign-in (built 25 December 2026)
+
+**What changed in the app.** Welcome now offers **Create account** (primary), **Sign in** and **Explore a payday**, with the line "Sign-in is practice only in this version". Create account asks for display name, username, password and the simulation agreement with the server's own limits; Sign in asks for username and password. Success opens the sample wallet greeting the practice account by its display name ("Hi, Tolu") and makes the wallet the only screen, so Back leaves the app rather than reopening a form. Profile shows the practice account and **Sign out**; after signing out, Back does not reopen the wallet. A **You have been signed out** screen covers a session that ends on its own (expiry or revocation once M8.3 exists).
+
+**Boundary.** Screens talk to an `AuthClient` interface (`mobile/src/lib/auth`). The only client is the practice one: no network, no storage, and every screen says "Practice sign-in: nothing is sent and no account is created. Use made-up details and never a real password." It keeps display names chosen during the run in memory, never a password. Passwords are typed into hidden fields with a Show switch and the right autofill hints, are cleared from the screen as soon as they are sent (so a refused attempt needs retyping), and never reach logs or storage. No Java, web, database or contract change.
+
+**Errors.** One message beside the button, in the web app's words: "That username and password did not match", the five password reasons, "Too many attempts. Please wait 9 minutes", "ZubeKobo is busy right now", "We could not reach ZubeKobo", and "Please check the highlighted fields" with each field naming its own problem. In development builds a **Practice outcome** picker on both forms and **Simulate the session ending** on Profile let every one of these be tried on the phone; release builds leave them out.
+
+**Results (25 December 2026, no phone yet).** `npm run check` passed with 20 unit tests (7 new: the field rules against the server schema, the error wording, the practice client never calling the network, never returning the password and reproducing every API error). The Android export built. The browser layout review at 412 × 915 and 360 × 740 passed the M8.1 journey plus sign-up errors, a hidden password field, sign-up to "Hi, Tolu", sign-out, sign-in with a case-insensitive username, Back after sign-out and no outside requests; against live Metro it also passed all six practice outcomes (with the password emptied after each), the session-ended screen and the development controls. Found and fixed while testing: after a refused attempt the message sat at the top of the form, off screen, so it now appears beside the button.
+
+### M8.2 acceptance log
+
+| Check | Device | Result |
+|---|---|---|
+| Welcome shows three actions, all reachable at normal and largest text | | Untested on a phone |
+| Create account: empty form names each problem; a good entry opens "Hi, {name}" | | Untested on a phone |
+| Sign in: wrong details, too many attempts, switched off and no connection each show their message, and the password field is empty afterwards | | Untested on a phone |
+| Show switch reveals and hides the password; the keyboard moves from field to field | | Untested on a phone |
+| Sign out returns to Welcome and Back does not reopen the wallet; session-ended screen offers Sign in | | Untested on a phone |
+| TalkBack reads each field's label and error, and the alert when it appears | | Untested (with the M8.1 TalkBack check) |
+| Large-text retest of the M8.1 screens | | Untested on a phone |
