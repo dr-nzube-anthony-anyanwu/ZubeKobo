@@ -50,7 +50,7 @@ Keep the existing 8068 teaching lab and 8080 demo as fixtures. Spring Security w
 
 ## M5 • Next.js pages served by Java
 
-The new customer pages live in [web](../web/README.md). Node.js is only a build tool: `npm run check` in web/ writes plain HTML, CSS, JavaScript and font files to web/out. The core serves that folder at the root, http://127.0.0.1:8080, when `zubekobo.web.root` is set, as the local profile does; the previous pages move to `/classic` ([WebPreview.java](../services/core/src/main/java/ng/zubekobo/core/WebPreview.java)). The pages and the API share one origin, so the HttpOnly session cookie, exact Origin check, CSRF proof and Content-Security-Policy work unchanged. No proxy or Node server runs. The handler serves GET and HEAD only, allowlists file names, stays inside the folder and answers 404 with the export's own page. The current pages at `/` keep working until each screen moves.
+The new customer pages live in [web](../web/README.md). Node.js is only a build tool: `npm run check` in web/ writes plain HTML, CSS, JavaScript and font files to web/out. The core serves that folder at the root, http://127.0.0.1:8080, when `zubekobo.web.root` is set, as the local profile does; the previous pages move to `/classic` ([WebPages.java](../services/core/src/main/java/ng/zubekobo/core/WebPages.java)). The pages and the API share one origin, so the HttpOnly session cookie, exact Origin check, CSRF proof and Content-Security-Policy work unchanged. No proxy or Node server runs. The handler serves GET and HEAD only, allowlists file names, stays inside the folder and answers 404 with the export's own page. The current pages at `/` keep working until each screen moves.
 
 ## Phase I • transaction approval
 

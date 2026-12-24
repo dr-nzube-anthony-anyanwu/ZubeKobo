@@ -118,7 +118,7 @@ Signup allows five attempts per address per hour and login ten per ten minutes. 
 - For V3, first stop writes and preserve an independent backup. On failure verify V2 checksums and the existing opening journals. After a successful V3 keep payment records and their claims together. Check ledger_issue and audit/outbox counts before reopening. Rehearse any corrective migration on a disposable copy. Never retry a payment with a fresh key to repair an uncertain result.
 - To revert application behaviour, stop the database-enabled process and run the default core without the postgres profile. This leaves the volume intact. For data recovery, restore a backup into a separate volume and verify it before switching. Never run Flyway clean, delete the volume or edit migration history to bypass a failure.
 
-## Phase H · account numbers (local upgrade needs your approval)
+## Phase H · account numbers (done 24 December 2026)
 
 **Done on 24 December 2026** with your approval: backup `zubekobo-20261224-022559.dump`, 8 scripts run, 17 already present, 2 migrations applied, all 94 wallets numbered. The steps below remain as the record and for other machines. `build/preH` keeps the previous build for rollback.
 
@@ -150,7 +150,7 @@ docker compose -f infra/compose.yaml exec -T db psql -U postgres -d zubekobo -At
 - *After a successful upgrade you want the old application back:* stop the core and start today's version with the command above. The rehearsal showed it starts and works against the upgraded database (its transfer check passed), and new sign-ups still get a number because the trigger lives in the database. The numbers stay assigned and are never reissued.
 - *You want the database exactly as it was:* restore the backup from step 2 into a separate volume with `pg_restore` as described in [Recovery](#customer-accounts), check it there, and switch only after accounting for anything done since the upgrade.
 
-## Phase I · transaction approval (local upgrade needs your approval)
+## Phase I · transaction approval (done 24 December 2026)
 
 **Done on 24 December 2026** with your approval: pepper created (copy in `%USERPROFILE%\ZubeKobo-backups`), backup `zubekobo-20261224-075624.dump`, 10 scripts run, 17 already present, 2 migrations applied, then `SECURITY_REVIEW` granted (backup `zubekobo-20261224-075712.dump`). The steps below remain as the record and for other machines. `build/preI` keeps the previous build for rollback.
 
@@ -196,7 +196,7 @@ java -jar ../../build/preI/core-preI.jar --spring.profiles.active=local
 - *You want the database exactly as it was:* restore the backup from step 3 into a separate volume with `pg_restore`, as described in [Recovery](#customer-accounts). Check it there, and switch only after accounting for anything done since the upgrade. Backups hold tables, not roles: in the new volume, today's setup recreates today's roles, so today's version works there normally.
 - **Never** run the previous version's `Enable-CustomerAccounts.ps1` (or its provisioning) against the upgraded database. Its grant script gives the money functions back to `zk_customer_app` and would reopen payments without a PIN. Running the Phase I setup again moves them back.
 
-## M4 · Shield holds and insights (local upgrade needs your approval)
+## M4 · Shield holds and insights (done 24 December 2026)
 
 **Done on 24 December 2026** with your approval: intelligence key created, backup `zubekobo-20261224-120753.dump`, 9 scripts run, 18 already present, 2 migrations applied, `AI_ENABLED=true` set in the root `.env`. `build/preM4` keeps the previous build for rollback.
 

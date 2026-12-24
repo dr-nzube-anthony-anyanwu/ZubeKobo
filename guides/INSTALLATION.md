@@ -6,7 +6,7 @@ Start here whenever a project task needs a tool, extension, account or configura
 
 ## What you need today
 
-**For M3.1 on this SSD, no new installation is required.** This checkout already contains a verified portable Go toolchain in the ignored build folder. The current simulator uses only the Go standard library. It runs through tests, with no server, Docker, cloud account or API key.
+**On this machine everything needed is installed** (checked 24 December 2026): JDK 21 with the Maven Wrapper, Docker Desktop with PostgreSQL 17, Go 1.27.5, Node 24 for the web pages, and Python 3.13 with the intelligence service's environment. The only paid service is OpenRouter (live AI wording, capped at $0.50 by the service). A fresh machine needs the rows below plus [M5 customer pages](#m5-customer-pages), [Phase I](#phase-i-transaction-approval) and [M4 intelligence service](#m4-intelligence-service). The M6 scanners and k6 run from the ignored `build/m6-tools` folder and are never required to use ZubeKobo.
 
 | Goal | What to use | Status on the checked machine |
 |---|---|---|
@@ -15,6 +15,7 @@ Start here whenever a project task needs a tool, extension, account or configura
 | Type go directly in PowerShell | [Windows Go installer](#install-go-on-windows) | Go 1.27.5 verified on PATH |
 | Check for data races | [MinGW-w64 compiler](#optional-race-detector) | Verified with MSYS2 UCRT64 GCC 16.2.0 and the [Windows PowerShell profile](#keep-gcc-available-in-new-terminals). |
 | Work on the wallets | [Java and database setup](#other-project-tools) | JDK 21, Git, Docker CLI, Node and Java extension pack detected |
+| Run the intelligence service | [M4 intelligence service](#m4-intelligence-service) | Python 3.13.6, environment in services/intelligence/.venv, key created |
 
 This inventory describes one checkout. The portable SDK and generated caches are ignored by Git. A fresh clone or removal of build/ means you need Go again unless it is already installed on Windows.
 
@@ -139,7 +140,7 @@ Command (phase F) needs no new dependency. Staff sign-in uses an authenticator a
 
 **Nothing new to install.** The PostgreSQL profile adds [webauthn4j](https://github.com/webauthn4j/webauthn4j) 0.32.1.RELEASE (Apache-2.0) to verify passkeys on the server. Maven downloads it on first use. PINs reuse Spring Security's Argon2 encoder and Bouncy Castle from P1. No paid service, SMS provider, email provider or AI service is used.
 
-**One local secret.** From the repository root, with the core stopped, run `.\scripts\New-PinPepper.ps1` once. It writes 32 random bytes to `infra\.secrets\core\zubekobo.security.pin-pepper`, which Git ignores. It never prints the value and never replaces an existing file. Copy that file next to your database backups, off the external drive: database backups do not contain it, and a lost or changed pepper makes every PIN unusable. Expected output: `Created the ignored local PIN pepper.` (or `Keeping the existing PIN pepper.` on later runs). If it stops with "dubious ownership", git does not yet trust this exFAT folder: see the note in [Phase I](POSTGRES.md#phase-i--transaction-approval-local-upgrade-needs-your-approval), which also has the full upgrade.
+**One local secret.** From the repository root, with the core stopped, run `.\scripts\New-PinPepper.ps1` once. It writes 32 random bytes to `infra\.secrets\core\zubekobo.security.pin-pepper`, which Git ignores. It never prints the value and never replaces an existing file. Copy that file next to your database backups, off the external drive: database backups do not contain it, and a lost or changed pepper makes every PIN unusable. Expected output: `Created the ignored local PIN pepper.` (or `Keeping the existing PIN pepper.` on later runs). If it stops with "dubious ownership", git does not yet trust this exFAT folder: see the note in [Phase I](POSTGRES.md#phase-i--transaction-approval-done-24-december-2026), which also has the full upgrade.
 
 **Passkeys.** Use Chrome or Edge on Windows with Windows Hello (PIN, fingerprint or face), or a phone through the browser's own prompt. Open ZubeKobo at http://localhost:8080 for passkeys, because WebAuthn does not accept an IP address such as 127.0.0.1. Nothing biometric ever reaches ZubeKobo. Passkeys have been tested only with Chrome's built-in virtual authenticator, not yet with a physical device.
 
@@ -160,12 +161,13 @@ Set-Location ..\..
 .\scripts\Start-Intelligence.ps1 -Test
 ```
 
-The install downloads about 400 MB from PyPI into services/intelligence/.venv, which Git ignores; on the exFAT drive it takes several minutes. `New-IntelligenceKey.ps1` writes the key Java uses to sign its requests to `infra\.secrets\core\zubekobo.intelligence.key` (ignored by Git, never printed). Expected test result: `33 passed`. On this exFAT drive, if a script stops with "dubious ownership", see [the git note](POSTGRES.md#phase-i--transaction-approval-local-upgrade-needs-your-approval).
+The install downloads about 400 MB from PyPI into services/intelligence/.venv, which Git ignores; on the exFAT drive it takes several minutes. `New-IntelligenceKey.ps1` writes the key Java uses to sign its requests to `infra\.secrets\core\zubekobo.intelligence.key` (ignored by Git, never printed). Expected test result: `33 passed`. On this exFAT drive, if a script stops with "dubious ownership", see [the git note](POSTGRES.md#phase-i--transaction-approval-done-24-december-2026).
 
 **Run it.** `.\scripts\Start-Intelligence.ps1` in its own terminal; stop with Ctrl+C. Expected: `Uvicorn running on http://127.0.0.1:8095`.
 
 **Live AI (optional, paid, capped).** The explanations use OpenRouter only when the root `.env` (ignored by Git) has `AI_ENABLED=true` and `OPENROUTER_API_KEY=sk-or-…`. Leave `AI_BASE_URL` empty: the key is only ever sent to https://openrouter.ai. The service refuses to spend more than $0.50 in total or $0.10 a day (lower them with `AI_TOTAL_BUDGET_USD` and `AI_DAILY_BUDGET_USD`; they cannot go above $1.00 and $0.25). One explanation costs about $0.0001. Keep your OpenRouter key's own limit (yours is $2) as a second guard. With `AI_ENABLED=false` everything still works with written templates and no calls.
 
+## M5 customer pages
 
 **Why.** The new customer pages (homepage, sign-up, sign-in and dashboard, more screens later) are built with Next.js, React, TypeScript and Tailwind CSS. The build produces plain files that Java serves at http://127.0.0.1:8080. Nothing runs in Node while you use ZubeKobo, and the pages call the same Java API as today.
 
@@ -198,7 +200,7 @@ npm ci
 | Browser tests | Node.js, Chrome and playwright-core for automated UI checks. Manual wallet use only requires a browser | [Lab tests](CHECKS.md), [persistent wallet tests](POSTGRES.md) |
 | M3 | Go Modules under services/pay. Use the instructions above | [Provider contract](../contracts/provider-v1.md), [first Go lesson](LEARN.md) |
 | M4 | Python 3.13 (checked: 3.13.6) with a private environment in services/intelligence/.venv and the locked libraries. See [M4 intelligence service](#m4-intelligence-service) | [Runtime boundaries](STACK.md) |
-| Phase I | Nothing new. The PIN pepper file from `scripts/New-PinPepper.ps1`. Passkeys need http://localhost:8080 | [Phase I](#phase-i-transaction-approval), [upgrade and rollback](POSTGRES.md#phase-i--transaction-approval-local-upgrade-needs-your-approval) |
+| Phase I | Nothing new. The PIN pepper file from `scripts/New-PinPepper.ps1`. Passkeys need http://localhost:8080 | [Phase I](#phase-i-transaction-approval), [upgrade and rollback](POSTGRES.md#phase-i--transaction-approval-done-24-december-2026) |
 | M5 | Node.js 20.9 or newer (checked: 24.18.0) and the packages pinned in web/package-lock.json. Nothing global. See [M5 customer pages](#m5-customer-pages) | [web/README.md](../web/README.md) |
 | Hosting and AI services | Deferred. No paid accounts, hosted resources or live keys needed for current work | [Account planning](ACCOUNTS.md) |
 

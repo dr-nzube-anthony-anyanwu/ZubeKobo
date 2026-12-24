@@ -198,7 +198,7 @@ Commit the first submission intent before calling the provider. A crash immediat
 | The previous pages bypass approval | `/classic` sends no proof, so Java refuses every money action there and the page says it is read-only | classic-readonly-browser-check |
 | Risk scoring blocks or leaks | Shield only observes: append-only records with decision `OBSERVED`, reasons from simple rules, no AI and no outbound calls | TransactionSecurityHttpTests (Shield) |
 
-Open: passkeys tested only with Chrome's virtual authenticator, not physical devices. No hosted origin, so passkeys work only at http://localhost:8080. Running the previous version's setup script would grant the money functions back to the old role (documented in [Phase I rollback](POSTGRES.md#phase-i--transaction-approval-local-upgrade-needs-your-approval)). Shield never blocks yet.
+Open: passkeys tested only with Chrome's virtual authenticator, not physical devices. No hosted origin, so passkeys work only at http://localhost:8080. Running the previous version's setup script would grant the money functions back to the old role (documented in [Phase I rollback](POSTGRES.md#phase-i--transaction-approval-done-24-december-2026)). Shield never blocks yet.
 
 ## M4 · Shield risk holds, AI explanations and insights (T06, T07, T19, T23)
 

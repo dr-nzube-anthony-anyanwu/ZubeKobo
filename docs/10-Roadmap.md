@@ -18,7 +18,9 @@
 | H · Account numbers | [Specification](ZubeKobo-Account-Numbers.md) | **Complete 24 Dec 2026.** Ten-digit account numbers, Send by number, Receive with share card and QR. |
 | M5 · New customer pages | M5 | **Complete 24 Dec 2026.** Every customer screen in Next.js at `/`; previous pages at `/classic`. |
 | I · Transaction approval | [Specification](ZubeKobo-Transaction-Security.md) | **Complete 24 Dec 2026.** PIN or passkey for every money action, lockout, freeze, sessions, staff PIN reset review, Security Centre, Shield observing only. |
-| Later | M4, M6, M7, M8 | AI insights, release checks, optional depth and the [mobile app](Mobile.md). |
+| M4 · Shield and insights | M4, P6 | **Complete 24 Dec 2026.** Risk model on synthetic data, Java review policy with real holds released or rejected in Command, checked AI explanations and monthly insights (OpenRouter, capped spend). |
+| M6 · Release checks | M6 | **In progress since 24 Dec 2026.** Scans clean after fixes, T01–T27 register, performance targets N03 and N03a met locally. See the [release register](M6-Release-Checks.md). |
+| Later | M7, M8 | Optional depth and the [mobile app](Mobile.md). |
 
 ## Product workstreams
 

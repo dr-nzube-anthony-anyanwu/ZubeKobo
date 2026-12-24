@@ -1,6 +1,7 @@
 # ZubeKobo build sequence
 
-**24 December 2026 · Simulation only · Phases A–G complete and on your machine · M5 Next.js slices 1–3 verified locally · Phase H account numbers complete and on your machine · M5 complete: the new pages are the main site at `/` (previous pages at `/classic`) · Phase I transaction approval complete and on your machine · M4 Shield holds and AI insights complete and on your machine · M6 release checks in progress ([register](docs/M6-Release-Checks.md))**
+**24 December 2026 · Simulation only · Phases A–I, M4 and M5 complete and on your machine: accounts, Verify, transfers with PIN or passkey approval, account numbers, bills, savings, loans, statement and inbox, Command, Shield risk holds with AI explanations, and Insights, all in the new pages at `/` · Now: M6 release checks ([register](docs/M6-Release-Checks.md))**
+
 
 | Where we are | What that means for you |
 |---|---|
@@ -22,7 +23,7 @@
 | **New pages are the main site** | Since 24 December 2026 http://127.0.0.1:8080 shows the new design; the previous pages stay at `/classic` and old `/preview` links redirect. |
 | **Transaction approval** | Phase I: a six-digit PIN or a passkey approves every payment, bill, savings move, loan, repayment and saved recipient, one action at a time. Lock after five wrong tries, freeze, sign out everywhere, a staff-reviewed PIN reset in Command, a Security Centre and Shield observations. Verified on throwaway databases on 24 December 2026, including an upgrade from today's build run twice and a rollback, then applied to your database with a backup the same day. All 12 Chrome checks then passed on your database. |
 | **Shield and insights** | M4: unusual transfers are held for a person to check (released once or rejected in Command, or cancelled by the customer), explained in plain words; a monthly Insights page. A decision-tree model trained on synthetic data plus written rules; AI wording through OpenRouter, checked against the facts and capped at $0.50. Verified on throwaway databases on 24 December 2026, including an upgrade from today's build run twice and a rollback, then applied to your database with a backup the same day, live AI on. |
-| **Building next** | bills, savings and loans, statement and inbox. Later: AI insights (M4), passkeys with release checks (M6) and the mobile app (M8). |
+| **Building next** | M6 release checks: a backup restore drill, a ZAP security scan, a screen-reader pass, the lab and connected-scenario re-runs, and a hosting write-up (no deployment). Then optional depth (M7) and the mobile app (M8). |
 
 **How to follow the plan.** Work now moves in [delivery phases](#delivery-phases). Each phase ends with something you can open and use. P stages describe what customers can do, Command stages describe private staff tools and M milestones cover the supporting technology. A phase groups several of them.
 

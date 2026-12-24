@@ -10,7 +10,7 @@ Explore a transfer from review to receipt, see how account balances change and i
 
 ## Product direction
 
-The personal banking platform offers **Create account**, **Log in** and optional **Try demo**. **Phase A** makes the first two work locally: a fictional account gets its own NGN wallet with a simulated ₦100,000 opening credit that survives logout and return visits. See [Create an account](#create-an-account). **ZubeKobo Command** (phase F) is the private staff side with its own login and authenticator codes. Work now follows [delivery phases](PHASES.md#delivery-phases). **Phase B** adds [ZubeKobo Verify](docs/KYC.md) Tier 1 and transfers between registered accounts within per-payment and daily limits, using sample identities only. **Phase E** adds savings goals and simulated loans with a repayment schedule. **Phase D** adds simulated electricity bills paid through the real Go simulator, with holds, exactly-once settlement and crash recovery. **Phase C** adds the Tier 2 upgrade, with an on-device camera step that sends no image or a sample selfie, and the Tier 3 upgrade, with a sample address and bill and a labelled simulated review. **Phase H** gives every wallet a ten-digit account number with Receive and QR codes, and the **M5** pages put every screen in the new design. **Phase I** adds transaction approval: a PIN or passkey for every money action, freeze, sign out everywhere and a staff-reviewed PIN reset. A [mobile app](docs/Mobile.md) is planned for later.
+The personal banking platform offers **Create account**, **Log in** and optional **Try demo**. **Phase A** makes the first two work locally: a fictional account gets its own NGN wallet with a simulated ₦100,000 opening credit that survives logout and return visits. See [Create an account](#create-an-account). **ZubeKobo Command** (phase F) is the private staff side with its own login and authenticator codes. Work now follows [delivery phases](PHASES.md#delivery-phases). **Phase B** adds [ZubeKobo Verify](docs/KYC.md) Tier 1 and transfers between registered accounts within per-payment and daily limits, using sample identities only. **Phase E** adds savings goals and simulated loans with a repayment schedule. **Phase D** adds simulated electricity bills paid through the real Go simulator, with holds, exactly-once settlement and crash recovery. **Phase C** adds the Tier 2 upgrade, with an on-device camera step that sends no image or a sample selfie, and the Tier 3 upgrade, with a sample address and bill and a labelled simulated review. **Phase H** gives every wallet a ten-digit account number with Receive and QR codes, and the **M5** pages put every screen in the new design. **Phase I** adds transaction approval: a PIN or passkey for every money action, freeze, sign out everywhere and a staff-reviewed PIN reset. **M4** adds Shield, which holds unusual transfers for a person to check and explains why, and a monthly Insights page, with AI wording through OpenRouter capped at $0.50. **M6**, the release checks, is in progress. A [mobile app](docs/Mobile.md) is planned for later.
 
 Read the [personal banking brief](docs/Personal-Banking.md), [Command brief](docs/Command.md), [ownership decision](docs/P1-Ownership.md) and [phased plan](docs/10-Roadmap.md#product-workstreams). P1.1 now includes an [opt-in database test](services/core/src/postgres-test/java/ng/zubekobo/core/IdentityBoundaryTests.java) for independent customer and login lifetimes, plus [staff isolation tests](services/core/src/postgres-test/java/ng/zubekobo/core/StaffBoundaryTests.java). [Staff session checks](docs/05-Database.md#staff-session-checks) use synthetic MFA evidence in disposable PostgreSQL. Normal demo startup stays on V5. M3.9 remains the separate settlement task.
 
@@ -22,7 +22,7 @@ P1.3 connects [shared login limits](docs/05-Database.md#p13-customer-login-limit
 
 | Component | State | Entry point |
 |---|---|---|
-| Registered accounts | Phases A–I complete and running on the local database. Create account, [Verify](docs/KYC.md) Tiers 1–3, a ten-digit account number, send money within tier limits (each payment approved with your PIN or a passkey), pay simulated electricity bills, savings goals and simulated loans, one statement with print and CSV download, saved recipients and an inbox. Verified over HTTP on disposable PostgreSQL and in Chrome. Needs the [local setup](guides/POSTGRES.md#customer-accounts), rerun after each phase. | [Open ZubeKobo](http://127.0.0.1:8080) |
+| Registered accounts | Phases A–I complete and running on the local database. Create account, [Verify](docs/KYC.md) Tiers 1–3, a ten-digit account number, send money within tier limits (each payment approved with your PIN or a passkey), pay simulated electricity bills, savings goals and simulated loans, one statement with print and CSV download, saved recipients, an inbox, Shield risk holds and monthly Insights. Verified over HTTP on disposable PostgreSQL and in Chrome. Needs the [local setup](guides/POSTGRES.md#customer-accounts), rerun after each phase. | [Open ZubeKobo](http://127.0.0.1:8080) |
 | PostgreSQL demo wallet | M2 verified locally. The 30-minute Ada and Emeka simulation behind **Try demo**. | [Open wallet](http://127.0.0.1:8080/wallet.html) |
 | Standalone teaching wallet | M1 verified locally with JDK 21 | [Open lab](http://127.0.0.1:8068) |
 | Command (staff) | Phase F, filters added in phase G. Private owner dashboard at `/command.html` with its own login, authenticator codes, permissions, Tier 3 review and audit. On the local machine the owner is enrolled with review access. | [Open Command](#open-command) |
@@ -75,7 +75,7 @@ Set-Location services/core
 java -jar target/postgres/core-0.0.1-SNAPSHOT.jar --spring.profiles.active=local --zubekobo.customers.enabled=true
 ```
 
-Since phase I the core also needs the PIN pepper file: run `.\scripts\New-PinPepper.ps1` once (see [Phase I](guides/POSTGRES.md#phase-i--transaction-approval-local-upgrade-needs-your-approval)).
+Since phase I the core also needs the PIN pepper file: run `.\scripts\New-PinPepper.ps1` once (see [Phase I](guides/POSTGRES.md#phase-i--transaction-approval-done-24-december-2026)).
 
 Open [127.0.0.1:8080](http://127.0.0.1:8080). Choose **Create account** and use a made-up display name, a username of 3–32 letters, numbers or underscores, and a password of at least 15 characters that is not common and does not contain your names. You are signed in to your own wallet with ₦100,000.00. Sign out, then log in again: the same account number and balance return. **Try demo** still opens the Ada and Emeka wallet. See [setup details and recovery](guides/POSTGRES.md#customer-accounts).
 
@@ -125,13 +125,13 @@ Three identifiers, in plain words:
 | Wallet ID and reference | ZK-47ED… and an internal UUID | How the database keeps track of your wallet. Never needed by customers; the older pages still accept the reference | Internal |
 | Transaction reference | ZKT-10A3… | Identifies one payment, on its receipt and both statements. Quote it if you ask about a payment | The sender and the recipient |
 
-Your local database was upgraded on 24 December 2026 with a backup first; all 94 wallets got a number. Start the core as usual. The [Phase H upgrade guide](guides/POSTGRES.md#phase-h--account-numbers-local-upgrade-needs-your-approval) keeps the verification and rollback steps.
+Your local database was upgraded on 24 December 2026 with a backup first; all 94 wallets got a number. Start the core as usual. The [Phase H upgrade guide](guides/POSTGRES.md#phase-h--account-numbers-done-24-december-2026) keeps the verification and rollback steps.
 
 **Try it in two browsers.** In Chrome, create account A and finish setup (Verification, sample identity A). In a private window (Ctrl+Shift+N), create account B. In B, press **Receive money** and **Copy number**. In A, open **Send money**, paste the number, enter 20,000 and **Review transfer**: you see B's name and •••• plus the last four digits. **Confirm and send.** A now has ₦80,000.00 and B ₦120,000.00, and both see the same transaction reference in Recent activity.
 
 ## Approve payments with a PIN (phase I)
 
-**Status: on your database since 24 December 2026.** The [Phase I upgrade guide](guides/POSTGRES.md#phase-i--transaction-approval-local-upgrade-needs-your-approval) keeps the verification and rollback steps.
+**Status: on your database since 24 December 2026.** The [Phase I upgrade guide](guides/POSTGRES.md#phase-i--transaction-approval-done-24-december-2026) keeps the verification and rollback steps.
 
 Every action that moves money or adds a trusted recipient needs your approval in the same step: a **six-digit transaction PIN**, or a **passkey** (Windows Hello, your phone's screen lock or a security key). Nobody gets a default PIN. The first time you try to pay, ZubeKobo asks you to create one after re-entering your password. Approval covers one action only. The next payment asks again, and changing the amount or recipient needs a new review. Receiving money never needs a PIN.
 
@@ -153,7 +153,7 @@ Every action that moves money or adds a trusted recipient needs your approval in
 
 ## Shield and insights (M4)
 
-**Status: on your database since 24 December 2026, with live AI on.** Start `.\scripts\Start-Intelligence.ps1` in its own terminal alongside the core. The [M4 upgrade guide](guides/POSTGRES.md#m4--shield-holds-and-insights-local-upgrade-needs-your-approval) keeps the checks and rollback.
+**Status: on your database since 24 December 2026, with live AI on.** Start `.\scripts\Start-Intelligence.ps1` in its own terminal alongside the core. The [M4 upgrade guide](guides/POSTGRES.md#m4--shield-holds-and-insights-done-24-december-2026) keeps the checks and rollback.
 
 **Shield** checks every transfer before any money moves. It looks at:
 - how the amount compares with your usual payments
