@@ -153,3 +153,12 @@ Commit the first submission intent before calling the provider. A crash immediat
 | Upgrade changes balances or recipients | Additive migrations; backfill touches only the new table; balances, references, grants, tiers and recipients fingerprinted before and after | AccountNumberTests, throwaway upgrade rehearsal |
 | A QR code that opens links or pays | Only `ZK1:NGN:` + ten digits is accepted; anything else is refused and nothing is opened; a scan only fills the number and review is still required; camera only on request | account-number-browser-check (URL code refused) |
 | Private data on shared artifacts | The Receive card and share text carry the name, number and a simulation line only: no balance, tier, username or internal reference | account-number-browser-check |
+
+## M5 slice 4 · Bills in the new pages (T05, T08)
+
+| Threat | Control | Evidence |
+|---|---|---|
+| A lost reply pays a bill twice | One Idempotency-Key per confirmation, reused by Retry safely; Java and the simulator settle once | bills-web-browser-check drops the reply after Java paid: same key twice, one bill |
+| A pending bill shown as paid or failed | The page shows Java's state; pending keeps saying the money is on hold and updates from the server | bills-web-browser-check |
+| The simulated token mistaken for a real one | The token reads `…-NOT-VALID` and the receipt says it won't work on a real meter | bills-web-browser-check |
+| Reading someone else's bill | `/bills/{id}` answers only its owner | bills-web-browser-check |

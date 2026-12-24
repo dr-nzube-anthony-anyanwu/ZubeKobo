@@ -13,6 +13,11 @@ export type Loan = Schemas["Loan"];
 export type Inbox = Schemas["Inbox"];
 export type Problem = Schemas["Problem"];
 export type TransferReview = Schemas["TransferReview"];
+export type Bill = Schemas["BillReceipt"];
+export type BillReview =
+  paths["/customer/bill-intents"]["post"]["responses"]["201"]["content"]["application/json"];
+export type Meters =
+  paths["/customer/billers"]["get"]["responses"]["200"]["content"]["application/json"];
 export type Verification = Schemas["Verification"];
 export type Fixture = Verification["fixtures"][number];
 export type VerifyHistory =

@@ -171,7 +171,7 @@ export default function Send() {
         </p>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[1.35fr_1fr]">
+      <div className="grid items-start gap-6 lg:grid-cols-[1.35fr_1fr] [&>*]:min-w-0">
         <div className="grid gap-4">
           {step.kind === "form" ? (
             <section aria-labelledby="form-title" className="rounded-[var(--radius-panel)] border border-line bg-card p-6 sm:p-8">
@@ -339,7 +339,7 @@ export default function Send() {
           ) : null}
         </div>
 
-        <aside className="no-print grid gap-4" aria-label="Your allowance and recent transfers">
+        <aside className="no-print grid gap-4 [&>*]:min-w-0" aria-label="Your allowance and recent transfers">
           <section aria-labelledby="allowance-title" className="rounded-[var(--radius-panel)] border border-line bg-card p-6">
             <h2 id="allowance-title" className="m-0 text-xl">
               Today’s allowance

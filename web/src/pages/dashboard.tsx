@@ -304,8 +304,12 @@ function ActivityCard({ lines, hidden }: { lines: StatementLine[] | null; hidden
             <li key={l.id} className="flex items-center justify-between gap-3 border-t border-line py-3 first:border-t-0 first:pt-0">
               <div className="min-w-0">
                 <p className="m-0 truncate font-semibold">
-                  {l.kind === "TRANSFER_OUT" || l.kind === "TRANSFER_IN" ? (
-                    <Link href={`/receipt?id=${l.id}`} className="underline-offset-4 hover:underline" aria-label={`${l.title}, view receipt`}>
+                  {l.kind === "TRANSFER_OUT" || l.kind === "TRANSFER_IN" || l.kind === "BILL" ? (
+                    <Link
+                      href={l.kind === "BILL" ? `/bills?id=${l.id}` : `/receipt?id=${l.id}`}
+                      className="underline-offset-4 hover:underline"
+                      aria-label={`${l.title}, view ${l.kind === "BILL" ? "bill" : "receipt"}`}
+                    >
                       {l.title}
                     </Link>
                   ) : (

@@ -13,7 +13,7 @@ export type Destination = { key: string; href: string; label: string; short: str
 export const destinations: Destination[] = [
   { key: "home", href: "/dashboard", label: "Home", short: "Home", icon: "home", inApp: true },
   { key: "send", href: "/send", label: "Send money", short: "Send", icon: "send", inApp: true },
-  { key: "bills", href: "/#bills", label: "Pay bills", short: "Bills", icon: "bill", inApp: false },
+  { key: "bills", href: "/bills", label: "Pay bills", short: "Bills", icon: "bill", inApp: true },
   { key: "savings", href: "/#savings", label: "Savings", short: "Save", icon: "save", inApp: false },
   { key: "loans", href: "/#loans", label: "Loans", short: "Loans", icon: "loan", inApp: false },
   { key: "statement", href: "/#statement", label: "Statement", short: "Activity", icon: "list", inApp: false },
@@ -94,7 +94,7 @@ export function AppShell({ session, current, title, children }: { session: Sessi
               </div>
             ) : null}
           </header>
-          <main id="main" className="mx-auto grid w-full max-w-[1080px] gap-6 px-[5%] py-8 lg:px-10">
+          <main id="main" className="mx-auto grid w-full max-w-[1080px] gap-6 px-[5%] py-8 lg:px-10 [&>*]:min-w-0">
             {session.phase === "loading" ? <Loading /> : null}
             {session.phase === "offline" ? (
               <section className="rounded-[var(--radius-panel)] border border-line bg-card p-8 text-center">
