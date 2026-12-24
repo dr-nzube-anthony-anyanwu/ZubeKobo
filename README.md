@@ -29,7 +29,7 @@ P1.3 connects [shared login limits](docs/05-Database.md#p13-customer-login-limit
 | Payment simulator | Phase D. Go serves signed requests over pinned TLS on 127.0.0.1:8090 with a durable journal. Java settles or releases registered bill holds exactly once and recovers after a lost reply or provider crash. | [Local service](contracts/provider-v1.md#local-service--phase-d) |
 | New customer pages (M5) | All six slices verified locally on 24 December 2026: every customer screen is now in the new design. The ZubeKobo brand in Next.js: homepage with the payday story, create account, sign in, a dashboard built from your real wallet data, send money with review, receipt, safe retry and printable receipts, Verify with the on-device camera step, electricity bills, savings goals, loans, the statement and the inbox. Java serves them from the same address as the API. Other screens open the current pages. | [Open ZubeKobo](http://127.0.0.1:8080) |
 | Account numbers (phase H) | Complete and on your database since 24 December 2026: a permanent ten-digit number per wallet, Send by number, Receive with a share card and QR code, scanning. | [Account numbers](#account-numbers-phase-h) |
-| Transaction approval (phase I) | Built and verified on throwaway databases on 24 December 2026. **Your local database is not upgraded yet:** that needs your approval. Every payment, bill, savings move, loan, repayment and saved recipient needs your six-digit PIN or a passkey. Freeze, sign out everywhere, PIN reset reviewed in Command, Security Centre. | [Approve payments](#approve-payments-with-a-pin-phase-i) |
+| Transaction approval (phase I) | Complete and on your database since 24 December 2026 (backup first). Every payment, bill, savings move, loan, repayment and saved recipient needs your six-digit PIN or a passkey. Freeze, sign out everywhere, PIN reset reviewed in Command, Security Centre. | [Approve payments](#approve-payments-with-a-pin-phase-i) |
 | Financial intelligence and hosting | Planned | [Roadmap](docs/10-Roadmap.md) |
 
 Start the selected application before opening its link. The current wallet supports internal transfers from Ada to Emeka, simulated receipts, transaction history and reset. The separate Go simulator supports in-memory tests and [single-writer restart recovery](contracts/provider-v1.md#local-restart-contract) for immediate and delayed outcomes. It has no connection to the wallet. No cloud account, live provider or AI key is required.
@@ -127,7 +127,7 @@ Your local database was upgraded on 24 December 2026 with a backup first; all 94
 
 ## Approve payments with a PIN (phase I)
 
-**Status: built and rehearsed, not yet on your database.** The steps below work after the [Phase I upgrade](guides/POSTGRES.md#phase-i--transaction-approval-local-upgrade-needs-your-approval), which needs your approval.
+**Status: on your database since 24 December 2026.** The [Phase I upgrade guide](guides/POSTGRES.md#phase-i--transaction-approval-local-upgrade-needs-your-approval) keeps the verification and rollback steps.
 
 Every action that moves money or adds a trusted recipient needs your approval in the same step: a **six-digit transaction PIN**, or a **passkey** (Windows Hello, your phone's screen lock or a security key). Nobody gets a default PIN. The first time you try to pay, ZubeKobo asks you to create one after re-entering your password. Approval covers one action only. The next payment asks again, and changing the amount or recipient needs a new review. Receiving money never needs a PIN.
 

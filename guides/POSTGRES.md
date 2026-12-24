@@ -152,6 +152,10 @@ docker compose -f infra/compose.yaml exec -T db psql -U postgres -d zubekobo -At
 
 ## Phase I · transaction approval (local upgrade needs your approval)
 
+**Done on 24 December 2026** with your approval: pepper created (copy in `%USERPROFILE%\ZubeKobo-backups`), backup `zubekobo-20261224-075624.dump`, 10 scripts run, 17 already present, 2 migrations applied, then `SECURITY_REVIEW` granted (backup `zubekobo-20261224-075712.dump`). The steps below remain as the record and for other machines. `build/preI` keeps the previous build for rollback.
+
+**On this exFAT drive** git cannot record file ownership, so `New-PinPepper.ps1` stops with "dubious ownership" and "The pepper path must be ignored by Git" unless git trusts the folder. Either run `git config --global --add safe.directory D:/technologies/ZubeKobo` once, or for one session: `$env:GIT_CONFIG_COUNT='1'; $env:GIT_CONFIG_KEY_0='safe.directory'; $env:GIT_CONFIG_VALUE_0='D:/technologies/ZubeKobo'`.
+
 **What it changes.** A new `security` schema with its own Flyway history (security V1): transaction PINs (only a peppered Argon2id verifier is stored), passkeys, attempts and locks, freeze, password re-checks, recovery requests, session labels, security events and Shield observations. Staff V4 adds the `SECURITY_REVIEW` permission. Three infra scripts: `security-roles.sql` (run once), `security-grants.sql` and a changed `customer-app-grants.sql` (both grant-only and repeatable). Nothing existing is edited or deleted: balances, journals, account numbers, saved recipients, tiers, sessions and staff records stay exactly as they are.
 
 **The role change.** Money functions move from `zk_customer_app` to a new role, `zk_customer_approved`. Only Phase I builds switch into the new role, and they check an approval before every money action. A build from before Phase I switches into `zk_customer_app`, so on an upgraded database it can no longer move money. Started with customer accounts on, it refuses to start ("permission denied for schema payments"). This is deliberate: an old build would otherwise send money without a PIN.
