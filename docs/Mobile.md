@@ -51,7 +51,7 @@ The M8.1 preview has no sign-in and no money actions, so phase 9 of the transact
 
 **Design.** Brand colours and the approved ZK mark (drawn from its SVG paths; icon, adaptive icon and splash rendered from the same paths). Inter, Plus Jakarta Sans and JetBrains Mono ship inside the app from `@expo-google-fonts`; nothing is downloaded at run time. Money is integer kobo, formatted by hand. Account numbers stay ten-digit strings. Touch targets are at least 48 dp, TalkBack labels read naira in words, Hide also hides amounts from TalkBack, font scaling stays on (the tab bar grows with it), safe areas are respected and transitions stop when the phone asks for reduced motion. A hold is always shown as reserved and not sent, never as a debit. Every text and background pair meets WCAG AA (the lowest is muted text on ivory at 5.99:1).
 
-### Results on 24 December 2026 (no phone yet)
+### Results on 24 December 2026 (before the phone run)
 
 | Check | Result |
 |---|---|
@@ -72,13 +72,15 @@ Every check starts untested. Record the phone model and Android version, Expo Go
 | Check | Device | Revision | Date | Observed | Result |
 |---|---|---|---|---|---|
 | Android bundle succeeds; no nested Git repository; no changes to web or backend | Windows build machine | M8.1 commit | 24 Dec 2026 | Export, Metro manifest and bundle as above | Pass (bundling only) |
-| Welcome opens without banking services; all tabs work; Back returns predictably | | | | | Untested on a phone |
-| ₦65,000 available and ₦25,000 saved; Hide also masks from TalkBack | | | | | Untested on a phone |
-| Hold and cancel keep totals through rapid taps and tab switches | | | | | Untested on a phone |
-| Profile shows loading, empty and error in development; Retry restores; Exit resets | | | | | Untested on a phone |
-| No clipped totals or blocked buttons at normal and increased text size | | | | | Untested on a phone |
-| Screenshots of Welcome, Home, a held transfer and Insights, fictional data only | | | | | Untested on a phone (layout-review images are in `build/screens/mobile`, not phone evidence) |
-| Physical-device results recorded separately from bundling and automated tests | | | | | Untested |
+| Welcome opens without banking services; all tabs work; Back returns predictably | Owner's Android phone (model to confirm), Expo Go | 51ef2d8 | Phone run | All five tabs open with their content (screenshots of Home, Payments, Savings, Insights and Profile). Welcome and Back not reported yet | Partly passed |
+| ₦65,000 available and ₦25,000 saved; Hide also masks from TalkBack | Owner's Android phone (model to confirm), Expo Go | 51ef2d8 | Phone run | Home shows ₦65,000.00 available, ₦25,000.00 saved, Tier 1 · Basic and 041 827 5193; Savings shows ₦25,000.00 of ₦100,000.00, 25%. Hide and TalkBack not reported yet | Amounts pass; Hide untested |
+| Hold and cancel keep totals through rapid taps and tab switches | Owner's Android phone (model to confirm), Expo Go | 51ef2d8 | Phone run | Payments shows ₦65,000.00 / ₦0.00 / ₦25,000.00 before the hold. The hold itself not reported yet | Untested |
+| Profile shows loading, empty and error in development; Retry restores; Exit resets | Owner's Android phone (model to confirm), Expo Go | 51ef2d8 | Phone run | The development controls appear in Expo Go (Show loading, Show empty, Show error). Not yet tapped | Untested |
+| No clipped totals or blocked buttons at normal and increased text size | Owner's Android phone (model to confirm), Expo Go | 51ef2d8 | Phone run | At normal text size nothing is clipped on the five screens; the three Payments totals fit on one row and the tab labels are whole. Expo Go's own floating tools button covers a little content (for example "65%" on Insights); it is not part of the app. Large text not reported yet | Normal size passes; large text untested |
+| Screenshots of Welcome, Home, a held transfer and Insights, fictional data only | Owner's Android phone (model to confirm), Expo Go | 51ef2d8 | Phone run | Home and Insights captured (also Payments, Savings, Profile). Welcome and a held transfer still needed | Partly done |
+| Physical-device results recorded separately from bundling and automated tests | Owner's Android phone (model to confirm), Expo Go | 51ef2d8 | Phone run | This table records the phone run apart from the build-machine row | Pass |
+
+**First phone run.** The preview opened in Expo Go on the owner's Android phone over Wi-Fi and showed the expected figures on all five tabs. No app defect was seen in the screenshots. The remaining phone checks are marked in the log.
 
 ### Expo Go limits
 
