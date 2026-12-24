@@ -162,3 +162,12 @@ Commit the first submission intent before calling the provider. A crash immediat
 | A pending bill shown as paid or failed | The page shows Java's state; pending keeps saying the money is on hold and updates from the server | bills-web-browser-check |
 | The simulated token mistaken for a real one | The token reads `…-NOT-VALID` and the receipt says it won't work on a real meter | bills-web-browser-check |
 | Reading someone else's bill | `/bills/{id}` answers only its owner | bills-web-browser-check |
+
+## M5 slice 6 · Statement, inbox and saved recipients (P2, P6)
+
+| Threat | Control | Evidence |
+|---|---|---|
+| Spreadsheet formula injection from names in the CSV | Cells starting with = + - @ or a control character get a quote prefix; every cell is quoted | csv.test.ts, statement-inbox-web-browser-check (a display name starting with =) |
+| Exported files mistaken for official statements | The printout and CSV say they are simulated and not official, and show the account number rather than internal references | statement-inbox-web-browser-check |
+| A saved recipient used to skip review | Choosing one only fills the number; review and Confirm are unchanged | statement-inbox-web-browser-check, send-browser-check |
+| A retried save creating duplicates | One Idempotency-Key until a definite answer; the server returns the existing entry for a saved person | statement-inbox-web-browser-check |

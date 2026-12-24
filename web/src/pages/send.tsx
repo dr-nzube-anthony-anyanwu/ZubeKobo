@@ -21,6 +21,7 @@ import {
 } from "@/lib/api";
 import { formatAccountNumber, normalizeAccountNumber } from "@/lib/accountNumber";
 import { formatDateTime, formatKobo, formatTime, toKobo } from "@/lib/money";
+import { useKeyedCall } from "@/lib/useKeyedCall";
 import { useSession } from "@/lib/useSession";
 import { useStatus } from "@/lib/useStatus";
 
@@ -365,6 +366,10 @@ export default function Send() {
               </>
             )}
           </section>
+          <SavedRecipients recipients={recipients} csrf={session.csrf.current} onChange={() => session.refresh()} onEnded={session.ended} onUse={(n) => {
+            setReference(n);
+            backToForm();
+          }} />
           <section aria-labelledby="recent-title" className="rounded-[var(--radius-panel)] border border-line bg-card p-6">
             <h2 id="recent-title" className="m-0 text-xl">
               Recent transfers
@@ -412,3 +417,110 @@ function ReviewRow({ label, children }: { label: string; children: React.ReactNo
     </div>
   );
 }
+
+/** Saved recipients: add one by account number with a name you choose, use one, or remove one. */
+function SavedRecipients({
+  recipients,
+  csrf,
+  onChange,
+  onEnded,
+  onUse,
+}: {
+  recipients: Recipient[];
+  csrf: string | null;
+  onChange: () => void;
+  onEnded: () => void;
+  onUse: (number: string) => void;
+}) {
+  const status = useStatus();
+  const keyed = useKeyedCall();
+  const [busy, setBusy] = useState(false);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    const d = new FormData(form);
+    const accountNumber = normalizeAccountNumber(String(d.get("number") ?? ""));
+    const nickname = String(d.get("nickname") ?? "").trim();
+    if (!accountNumber || !nickname) {
+      status.say("Enter a 10-digit account number and a name to remember them by.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await keyed<{ id: string }>("beneficiaries", csrf, { accountNumber, nickname });
+      const code = (result?.data as Partial<Problem> | null)?.code;
+      if (result?.status === 401) return onEnded();
+      if (result && (result.status === 201 || result.status === 200)) {
+        form.reset();
+        status.say(result.status === 201 ? `Saved ${nickname}.` : "That person is already saved.", "ok");
+        onChange();
+      } else if (result?.status === 404) status.say("We couldn’t confirm this ZubeKobo account. Check the number and try again.");
+      else if (code === "SELF_TRANSFER") status.say("That is your own account number.");
+      else if (code === "RATE_LIMITED") status.say("You can keep up to 50 saved recipients, and look up 30 numbers every ten minutes.");
+      else status.say(explain(result, "Check the number and the name (up to 30 characters), then try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(r: Recipient) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await call(`beneficiaries/${r.id}/remove`, { method: "POST", csrf }).catch(() => null);
+      if (result?.status === 401) return onEnded();
+      if (result?.status === 204) status.say(`Removed ${r.nickname} from your saved recipients.`, "ok");
+      else status.say("We couldn’t remove that right now. Please try again.");
+      onChange();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="saved-title" className="rounded-[var(--radius-panel)] border border-line bg-card p-6" data-testid="saved-recipients">
+      <h2 id="saved-title" className="m-0 text-xl">
+        Saved recipients
+      </h2>
+      <div className="mt-3">
+        <Status ref={status.ref} message={status.message} tone={status.tone} />
+      </div>
+      {recipients.length ? (
+        <ul className="m-0 mt-3 list-none p-0">
+          {recipients.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-3 first:border-t-0" data-testid="saved-item">
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{r.nickname}</span>
+                <span className="block text-sm text-muted">
+                  {r.name} · {r.accountNumber ? formatAccountNumber(r.accountNumber) : "unavailable"}
+                </span>
+              </span>
+              <span className="flex gap-1">
+                {r.accountNumber ? (
+                  <Button size="sm" variant="outline" onClick={() => onUse(r.accountNumber as string)}>
+                    Send
+                  </Button>
+                ) : null}
+                <Button size="sm" variant="ghost" onClick={() => remove(r)} disabled={busy} aria-label={`Remove ${r.nickname}`}>
+                  Remove
+                </Button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="m-0 mt-2 text-muted">Save the people you pay often. Choosing one still needs review and confirmation.</p>
+      )}
+      <form onSubmit={save} noValidate className="mt-4 grid gap-3" data-testid="save-recipient">
+        <Field label="Account number" name="number" inputMode="numeric" maxLength={16} autoComplete="off" placeholder="080 462 5193" className="amount font-mono" />
+        <Field label="Name to remember them by" name="nickname" maxLength={30} autoComplete="off" placeholder="For example, Mum" />
+        <Button type="submit" size="sm" variant="outline" disabled={busy} className="justify-self-start">
+          Save recipient
+        </Button>
+      </form>
+    </section>
+  );
+}
+

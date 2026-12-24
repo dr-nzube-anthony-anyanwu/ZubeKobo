@@ -139,7 +139,11 @@ progress.goal::-moz-progress-bar { background: #78ac11; border-radius: 99px; }
   }
 }
 
-/* Printing a receipt shows only the receipt card, always with its simulation line. */
+/* Printing a receipt shows only the receipt card, always with its simulation line. The printable
+   statement exists only on paper. */
+@media screen {
+  .print-only { display: none !important; }
+}
 @media print {
   body { background: #fff; }
   .no-print { display: none !important; }

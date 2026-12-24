@@ -16,7 +16,7 @@ export const destinations: Destination[] = [
   { key: "bills", href: "/bills", label: "Pay bills", short: "Bills", icon: "bill", inApp: true },
   { key: "savings", href: "/savings", label: "Savings", short: "Save", icon: "save", inApp: true },
   { key: "loans", href: "/loans", label: "Loans", short: "Loans", icon: "loan", inApp: true },
-  { key: "statement", href: "/#statement", label: "Statement", short: "Activity", icon: "list", inApp: false },
+  { key: "statement", href: "/statement", label: "Statement", short: "Activity", icon: "list", inApp: true },
   // Desktop sidebar only; on phones it is reached from Home and Send money (six items fit the bar).
   { key: "verify", href: "/verify", label: "Verification", short: "Verify", icon: "shield", inApp: true, phone: false },
 ];
@@ -76,10 +76,12 @@ export function AppShell({ session, current, title, children }: { session: Sessi
             <span className="hidden lg:block" />
             {me ? (
               <div className="flex items-center gap-2">
-                <a
-                  href="/#inbox"
+                <Link
+                  href="/inbox"
                   className="relative inline-flex size-11 items-center justify-center rounded-full border border-line bg-card"
                   aria-label={unread ? `Inbox, ${unread} new` : "Inbox"}
+                  aria-current={current === "inbox" ? "page" : undefined}
+                  data-testid="inbox-link"
                 >
                   <Icon name="bell" />
                   {unread ? (
@@ -87,7 +89,7 @@ export function AppShell({ session, current, title, children }: { session: Sessi
                       {unread}
                     </span>
                   ) : null}
-                </a>
+                </Link>
                 <Button variant="outline" size="sm" onClick={session.signOut} disabled={session.leaving} data-signout>
                   <Icon name="logout" /> Sign out
                 </Button>

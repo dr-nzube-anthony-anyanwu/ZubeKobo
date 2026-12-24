@@ -1226,6 +1226,41 @@ export interface components {
             at: string;
             read: boolean;
         };
+        StatementLine: {
+            id: components["schemas"]["Id"];
+            /** @enum {unknown} */
+            kind: "OPENING" | "TRANSFER_OUT" | "TRANSFER_IN" | "BILL" | "SAVINGS_DEPOSIT" | "SAVINGS_WITHDRAWAL" | "LOAN_DISBURSEMENT" | "LOAN_REPAYMENT";
+            /** @enum {unknown} */
+            status: "POSTED" | "DECLINED" | "PENDING" | "FAILED";
+            /** Format: int64 */
+            amountKobo: number;
+            /** Format: int64 */
+            deltaKobo: number;
+            title: string;
+            detail?: string | null;
+            reference?: string | null;
+            /** Format: date-time */
+            at: string;
+        };
+        StatementPeriod: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @constant */
+            timeZone: "Africa/Lagos";
+            displayName: string;
+            walletReference: string;
+            /** Format: int64 */
+            openingKobo: number;
+            /** Format: int64 */
+            closingKobo: number;
+            /** @description More than 1 */
+            truncated: boolean;
+            lines: components["schemas"]["StatementLine"][];
+            /** Format: date-time */
+            generatedAt: string;
+        };
         /** @description Phase H. Ten ASCII digits as a string, leading zeros kept; never a number. A routing alias inside this simulation only: it proves nothing, grants nothing and is not a real bank account number. Permanent. */
         AccountNumber: string;
         CustomerPreAuth: {
@@ -2777,12 +2812,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Period statement with from */
+            /** @description Period statement */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["StatementPeriod"];
+                };
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];

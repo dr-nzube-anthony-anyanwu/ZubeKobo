@@ -1,6 +1,6 @@
 # ZubeKobo web (M5)
 
-The new customer pages, built with Next.js 16 (Pages Router), React 19, TypeScript and Tailwind CSS 4, in the ZubeKobo brand (see [ZubeKobo-Brand](../ZubeKobo-Brand/ZubeKobo-Brand.md)). Slices 1–5 have the homepage, sign-up, sign-in, the dashboard, send money, receipts, Verify, bills, savings and loans. The other screens still live in the current pages at `/` until each replacement passes its checks.
+The new customer pages, built with Next.js 16 (Pages Router), React 19, TypeScript and Tailwind CSS 4, in the ZubeKobo brand (see [ZubeKobo-Brand](../ZubeKobo-Brand/ZubeKobo-Brand.md)). All six slices are done: the homepage, sign-up, sign-in, the dashboard, send money with saved recipients, receipts, Verify, bills, savings, loans, the statement and the inbox. The current pages at `/` stay until the switch.
 
 ## How it runs
 
@@ -29,9 +29,9 @@ Then, from the repository root with the core running: `node scripts/web-browser-
 
 | Path | Contents |
 |---|---|
-| `src/pages` | `index` (homepage), `signup`, `login`, `dashboard`, `send`, `receipt`, `verify`, `bills`, `savings`, `loans`, `404` |
+| `src/pages` | `index` (homepage), `signup`, `login`, `dashboard`, `send`, `receipt`, `verify`, `bills`, `savings`, `loans`, `statement`, `inbox`, `404` |
 | `src/components` | Brand mark and weave, buttons, fields, status message, header, footer, app shell, receipt, bill outcome, Receive dialog and copy feedback, QR code and scanner, on-device camera, sample wallet, payday story |
-| `src/lib` | API client and error wording, the session hook, keyed money calls (one Idempotency-Key until a definite answer), account-number parsing, formatting and QR payload (with tests), money parsing and Lagos formatting (with tests), sign-in helpers, the homepage example |
+| `src/lib` | API client and error wording, the session hook, keyed money calls (one Idempotency-Key until a definite answer), account-number parsing, formatting and QR payload, the statement CSV (all with tests), money parsing and Lagos formatting (with tests), sign-in helpers, the homepage example |
 | `src/styles/globals.css` | Brand and semantic tokens (light, with dark prepared), Tailwind theme, reduced motion |
 | `public/brand` | SVG assets from ZubeKobo-Brand |
 

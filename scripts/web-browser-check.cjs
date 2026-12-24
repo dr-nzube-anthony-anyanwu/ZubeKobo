@@ -240,13 +240,16 @@ async function run() {
 
     // A quick action opens the current full wallet at the right section, still signed in.
     assert.ok(await page.isVisible('main a[href="/preview/send"]'), 'Send money stays in the new pages');
-    for (const inApp of ['/preview/savings', '/preview/loans']) {
-      assert.ok(await page.isVisible(`main a[href="${inApp}"]`), inApp + ' linked from the dashboard');
+    // Every screen now lives in the new pages: nothing on the dashboard leads back to the current wallet.
+    for (const inApp of ['/preview/send', '/preview/savings', '/preview/loans', '/preview/statement', '/preview/inbox']) {
+      assert.ok(await page.$(`a[href="${inApp}"]`), inApp + ' linked from the dashboard');
     }
-    await page.click('main a[href="/#statement"]');
-    await page.waitForURL(origin + '/#statement');
-    await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'activityTitle');
-    console.log('handoff: send, savings and loans stay in the new pages; Full statement opens the current wallet focused on Statement');
+    const legacy = await page.$$eval('a[href]', as => as.map(a => a.getAttribute('href')).filter(h => h === '/' || h.startsWith('/#') || h.startsWith('/index')));
+    assert.deepEqual(legacy, [], 'no links to the current wallet');
+    await page.click('main a[href="/preview/statement"]');
+    await page.waitForURL(app + '/statement');
+    await page.waitForSelector('[data-testid=statement]');
+    console.log('complete: every destination is a new page; no link leads back to the current wallet');
 
     // Loading and offline states (the API reply is held back, then refused).
     await page.route('**/api/v1/customer/me', route => setTimeout(() => route.continue(), 1200));

@@ -293,7 +293,7 @@ function GoalsCard({ goals }: { goals: Goals["goals"] | null }) {
 
 function ActivityCard({ lines, hidden }: { lines: StatementLine[] | null; hidden: boolean }) {
   return (
-    <Card id="activity-title" title="Recent activity" action={<a href="/#statement" className="text-sm font-semibold underline underline-offset-4">Full statement</a>}>
+    <Card id="activity-title" title="Recent activity" action={<Link href="/statement" className="text-sm font-semibold underline underline-offset-4">Full statement</Link>}>
       {!lines ? (
         <Pending />
       ) : lines.length === 0 ? (
