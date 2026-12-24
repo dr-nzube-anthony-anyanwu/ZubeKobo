@@ -105,3 +105,44 @@ That only solves transport. The app must not reuse the browser's way of signing 
 - **Passkeys wait.** Android passkeys need a real RP ID domain with `assetlinks.json`, so they cannot work over loopback or USB. Until a hosted origin exists (M6), the app offers the PIN only.
 - **Limits.** Over `adb reverse` the phone's requests arrive from `127.0.0.1`, so they share the laptop's per-IP sign-up and login budgets (5 sign-ups an hour, 10 logins in ten minutes). That is fine for one tester. Per-device budgets come with the native routes.
 - **Money.** Java and PostgreSQL keep deciding every balance, limit, hold and approval. The app only shows what Java returns.
+
+## Plan for M8.2 and M8.3 (proposed 25 December 2026, not started)
+
+Written after the phone run, from the backend as it is today. Live sign-in and money actions stay off in the app until the matching Java work is built and verified.
+
+### What the backend offers today
+
+| Route (OpenAPI 1.12.0) | What it needs | Usable from the app? |
+|---|---|---|
+| `POST /customer/preauth` | An exact browser `Origin`; sets the HttpOnly binding cookie `zk-preauth` and returns a one-use `csrfToken` (five minutes) | No: it is a browser proof |
+| `POST /customer/registrations` | `Origin`, the binding cookie and `X-CSRF-Token`; body `requestId`, `username` (3–32 of `A-Z a-z 0-9 _`), `displayName` (1–60), `password` (15–128, screened offline), `simulationAccepted: true`; always answers 202 and never signs in | No |
+| `POST /customer/login` | `Origin`, binding cookie, proof; `username`, `password`; same 401 for a wrong password and an unknown username; sets the HttpOnly `zk_customer` cookie and returns `csrfToken`, `idleUntil`, `absoluteUntil` | No |
+| `GET /customer/me`, `/customer/limits`, statement, holds, insights and the other reads | The customer session cookie | No: cookie only |
+| Money actions | Cookie, `Origin`, `X-CSRF-Token`, an `Idempotency-Key` and an `ApprovalProof` (exactly one of `pin` or `passkey`) | No |
+
+Sessions are opaque random tokens stored only as a digest (`CustomerSessions` resolves them by token), with a 30-minute idle and 12-hour absolute life. That design can serve a bearer token later without changing how sessions are stored.
+
+### M8.2 · sign-in and account screens (mobile only, no backend change)
+
+- **Screens.** Welcome gains **Create account** and **Sign in** next to **Explore a payday**. Create account asks for display name, username, password (with its length guidance) and the simulation agreement, exactly as `Registration` does. Sign in asks for username and password. There are also a signed-in home, Sign out, "session ended" and the real error states: one message for a wrong username or password, 429 with its wait time, 503 "sign-in is switched off" and no connection.
+- **One interface, practice adapter only.** Screens talk to an `AuthClient` interface. M8.2 ships only a **practice adapter**: no network, clearly labelled "Practice sign-in: nothing is sent and no account is created", accepting any well-formed entry and opening the sample wallet. M8.3 adds the real adapter behind the same interface.
+- **Password handling from day one.** `secureTextEntry`, the right autofill hints, no logging, the value cleared as soon as it is submitted or the screen closes, never stored.
+- **Checks.** Unit tests that mirror the server's patterns and error codes and prove the practice adapter never calls the network; the layout review; a phone run at normal and largest text (with TalkBack when you are ready).
+
+### M8.3 · native authentication in Java, then the app reads real data
+
+This changes the backend and its security setup, so each step needs your approval, and the database step needs its own approval and a backup.
+
+1. **Contract first (OpenAPI 1.13.0).** A separate native prefix, for example `/api/v1/app/...`, on its own Spring Security chain. It accepts only `Authorization: Bearer`, refuses cookies, `Origin` proofs and CSRF tokens, and the browser chain refuses bearer tokens (T24). The native routes call the same Java services as the web routes, so no business rule is duplicated.
+2. **Native sign-in.** `POST /app/sessions` with username, password and a device name returns a short-lived access token, a rotating refresh token and a device ID. Refresh rotates the token, and reusing an old refresh token revokes the whole device. Sign out ends only that device. The existing password checks and lockouts apply unchanged.
+3. **Devices.** An additive identity migration for `identity.customer_device` (label, created, last used, revoked) and device sessions kept as digests. A device list and Revoke in the Security Centre on web and phone, and a revoked device is refused on its next call. Proof-of-possession keys and Play Integrity attestation come later, because they need a real app identity.
+4. **Limits.** Per-device and per-username budgets next to the per-IP ones, because Nigerian carriers share IPs.
+5. **Tests on a throwaway database.** Native routes refuse cookies and browser proofs; browser routes refuse bearer tokens; refresh rotation and reuse detection; revocation; the same balances on web and phone; the existing 155 PostgreSQL tests unchanged.
+6. **Your database.** Apply the migration only with your approval and a backup, as with every phase.
+7. **App, read-only first.** A TypeScript client generated from the OpenAPI file (as the web app does), tokens in `expo-secure-store`, the server reached over USB with `adb reverse` (Android platform tools to be added to the installation guide first). Real Home, activity, receipts, savings and limits, read-only.
+8. **Money later (M8.4).** Transfers and bills with the PIN held in memory only, pending idempotency keys in secure storage until the outcome is known, then a check of Activity, exactly as on the web. Passkeys wait for a hosted domain.
+
+### Decisions for you before M8.3
+
+- The native prefix and token lifetimes (proposed: `/api/v1/app`, 15-minute access tokens, 30-day rotating refresh tokens, sign-in again after 30 days unused).
+- Installing Android platform tools for `adb reverse` (free, from Google, about 15 MB, no admin rights needed for the portable zip).
