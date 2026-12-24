@@ -1,6 +1,6 @@
 # ZubeKobo build sequence
 
-**24 December 2026 · Simulation only · Phases A–G complete and on your machine · M5 Next.js slices 1–2 verified locally · Next: M5 slice 3, Verify**
+**24 December 2026 · Simulation only · Phases A–G complete and on your machine · M5 Next.js slices 1–3 verified locally · Next: phase H account numbers, then M5 slice 4, bills**
 
 | Where we are | What that means for you |
 |---|---|
@@ -14,7 +14,8 @@
 | **Also available** | Phase G: one statement for transfers, bills, savings and loans, with filters, search, print and CSV download for any period; saved recipients; and an inbox for money received, bill results, verification decisions and loan reminders. Command activity can be filtered by type. |
 | **New look, slice 1** | M5: the ZubeKobo brand in Next.js at [/preview](README.md#open-the-new-pages-m5-preview). Homepage with the payday story, create account, sign in and a dashboard built from your real wallet data. 127 PostgreSQL-profile tests and 14 default tests pass; the new Chrome check passed at 360, 768 and 1440 px. |
 | **New look, slice 2** | Send money in the new design: saved recipients, review, confirm, receipt, print and reopen, declines explained, and Retry safely after a lost reply, proven to pay once. |
-| **Building next** | M5 slice 3: Verify in the new design, then bills, savings and loans, statement and inbox. Later: AI insights (M4), passkeys with release checks (M6) and the mobile app (M8). |
+| **New look, slice 3** | Verification in the new design: tier progress and limits, sample identity, the on-device camera step, Tier 3 review, notices and history. |
+| **Building next** | Phase H: ten-digit account numbers with Send and Receive (see [the specification](docs/ZubeKobo-Account-Numbers.md)), then M5 slice 4 onwards: bills, savings and loans, statement and inbox. Later: AI insights (M4), passkeys with release checks (M6) and the mobile app (M8). |
 
 **How to follow the plan.** Work now moves in [delivery phases](#delivery-phases). Each phase ends with something you can open and use. P stages describe what customers can do, Command stages describe private staff tools and M milestones cover the supporting technology. A phase groups several of them.
 
@@ -29,7 +30,7 @@
 | E · Savings and loans | **Complete** 23 Dec 2026 | Savings goals, then loan application, disbursement and repayment. P3 and P5. |
 | F · Staff and Command | **Complete** 23 Dec 2026 | Separate staff login with MFA and the private owner dashboard, including verification reviews and tier analytics. P1.4 and Command 1–5. Authenticator codes stand in for passkeys until a later security milestone. |
 | G · Everyday banking | **Complete** 23 Dec 2026 | Unified statement with filters and search, period statements to print or download, saved recipients and a notifications inbox. Rest of P2 and most of P6. |
-| M5 · New customer pages | **Slices 1–2 complete** 24 Dec 2026 | Brand, homepage, sign-up, sign-in, dashboard and send money in Next.js at /preview. Each remaining screen moves in its own slice. |
+| M5 · New customer pages | **Slices 1–3 complete** 24 Dec 2026 | Brand, homepage, sign-up, sign-in, dashboard, send money and Verify in Next.js at /preview. Each remaining screen moves in its own slice. |
 | Later | Planned | AI insights (M4), release checks (M6), optional depth (M7) and the [mobile app](docs/Mobile.md) (M8). |
 
 [Delivery phases](#delivery-phases) · [Customer stages](#customer-stages) · [Command stages](#command-stages) · [Engineering milestones](#engineering-milestones) · [Test evidence](#test-evidence) · [Latest handoff](docs/implementation.md#resume-here)
@@ -71,7 +72,7 @@ Read [the current handoff and implementation history](docs/implementation.md) be
 | M2 • Spring Boot and SQL | M2B.6 local exit checks passed | Run PostgreSQL locally, add Flyway, sessions, transfers, read-only history and reconciliation. Pass T01–T04 and internal T09 on PostgreSQL |
 | M3 • Go | Complete locally for registered bills (phase D): real TLS service, settlement and release exactly once, worker recovery across provider crash | Add settlement, release, Java transport and outbox delivery. Complete T05 and restart checks |
 | M4 • Python and AI | Planned | Introduce FastAPI, synthetic scoring, review decisions, offline templates and gated OpenRouter. T06–T07 must pass without model credits |
-| M5 • Next.js | **Slices 1–2 complete** 24 Dec 2026: brand, homepage, sign-up, sign-in, dashboard and send money with receipts at `/preview`, served by Java. Next slice: Verify | Build customer views and isolated Lab scenarios against verified APIs. Keep private Command separately gated. Pass T08 and T11 |
+| M5 • Next.js | **Slices 1–3 complete** 24 Dec 2026: brand, homepage, sign-up, sign-in, dashboard, send money with receipts and Verify at `/preview`, served by Java. Next slice: bills | Build customer views and isolated Lab scenarios against verified APIs. Keep private Command separately gated. Pass T08 and T11 |
 | M6 • Release | Planned | Verify all tests, resource limits, security and rollback. Only then consider Vercel, Render and Neon. Measure T10 and T12. No automatic deployment |
 | M7 • Optional depth | Planned | Add Kafka for a second consumer, tracing and local Kind independently. Demonstrate one recovery test per addition |
 | M8 • Mobile | Planned | Expo, React Native and TypeScript app with native authentication, device management, biometric unlock and push. See [the mobile plan](docs/Mobile.md). T24 |

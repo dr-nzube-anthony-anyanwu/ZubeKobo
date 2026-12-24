@@ -2,7 +2,7 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 import { AppShell, DestinationLink, visibleDestinations } from "@/components/AppShell";
 import { Weave } from "@/components/Brand";
-import { PlainLinkButton } from "@/components/Button";
+import { LinkButton, PlainLinkButton } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { Status } from "@/components/Status";
 import { call, type Goals, type Limits, type Loans, type Me, type Statement, type StatementLine } from "@/lib/api";
@@ -177,9 +177,9 @@ function LimitsCard({ limits }: { limits: Limits | null }) {
       ) : limits.tier === "UNVERIFIED" ? (
         <>
           <p className="m-0 text-ink">Finish setup to start sending money. It takes a minute with sample details.</p>
-          <PlainLinkButton href="/#setup" size="sm" className="mt-4 self-start">
+          <LinkButton href="/verify" size="sm" className="mt-4 self-start">
             <Icon name="shield" /> Finish setup
-          </PlainLinkButton>
+          </LinkButton>
         </>
       ) : (
         <>
@@ -196,9 +196,9 @@ function LimitsCard({ limits }: { limits: Limits | null }) {
               <dd className="amount m-0 font-semibold">{formatKobo(limits.dailyKobo)}</dd>
             </div>
           </dl>
-          <a href="/#limits" className="mt-4 self-start font-semibold underline underline-offset-4">
+          <Link href="/verify" className="mt-4 self-start font-semibold underline underline-offset-4">
             View limits
-          </a>
+          </Link>
         </>
       )}
     </Card>

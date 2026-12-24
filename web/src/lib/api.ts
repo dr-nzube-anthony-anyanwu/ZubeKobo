@@ -13,6 +13,12 @@ export type Loan = Schemas["Loan"];
 export type Inbox = Schemas["Inbox"];
 export type Problem = Schemas["Problem"];
 export type TransferReview = Schemas["TransferReview"];
+export type Verification = Schemas["Verification"];
+export type Fixture = Verification["fixtures"][number];
+export type VerifyHistory =
+  paths["/customer/verification/history"]["get"]["responses"]["200"]["content"]["application/json"];
+export type VerifyDecision =
+  paths["/customer/verification-applications"]["post"]["responses"]["200"]["content"]["application/json"];
 export type Receipt = Schemas["RegisteredReceipt"];
 export type Recipients =
   paths["/customer/beneficiaries"]["get"]["responses"]["200"]["content"]["application/json"];

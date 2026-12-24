@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { AppShell } from "@/components/AppShell";
-import { Button, LinkButton, PlainLinkButton } from "@/components/Button";
+import { Button, LinkButton } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { Icon } from "@/components/Icon";
 import { Receipt, declineText } from "@/components/Receipt";
@@ -169,9 +169,9 @@ export default function Send() {
                 <div className="mt-4 rounded-2xl bg-soft p-4" data-testid="unverified">
                   <p className="m-0 font-semibold">Finish setup to start sending money.</p>
                   <p className="m-0 mt-1 text-[15px] text-muted">It takes a minute with sample details. We don’t need a real ID.</p>
-                  <PlainLinkButton href="/#setup" size="sm" className="mt-3">
+                  <LinkButton href="/verify" size="sm" className="mt-3">
                     <Icon name="shield" /> Finish setup
-                  </PlainLinkButton>
+                  </LinkButton>
                 </div>
               ) : null}
               <form onSubmit={review} noValidate className="mt-5 grid gap-5" data-testid="send-form">

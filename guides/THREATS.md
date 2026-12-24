@@ -132,3 +132,12 @@ Commit the first submission intent before calling the provider. A crash immediat
 | The page decides or invents an outcome | The receipt is Java's reply; no answer shows "We're checking the payment", never success or failure | send-browser-check |
 | Paying the wrong person | Review shows the recipient's name from Java and a masked reference before Confirm; saved recipients only fill the reference | send-browser-check |
 | Reading someone else's receipt | `/payments/{id}` answers only the sender or recipient; the page shows not found otherwise | send-browser-check |
+
+## M5 slice 3 · Verify in the new pages (FR17, T17)
+
+| Threat | Control | Evidence |
+|---|---|---|
+| Face images leave the device | The picture stays in a canvas that is never read; only the fixture code is posted; the canvas is erased on submit | verify-web-browser-check inspects every request body and browser storage |
+| The camera stays on | Starts only on an explicit click; tracks stop after capture, on hide, on leaving and when the step closes | verify-web-browser-check (srcObject null after capture, step gone after submit) |
+| Wider device access than needed | `/preview` allows only `camera=(self)`, no microphone or location, matching the current pages | WebPreviewTests |
+| Customers approving themselves | Decisions come only from the server's simulated verifier or a staff reviewer; the page sends a fixture code and shows the reply | verify-web-browser-check |

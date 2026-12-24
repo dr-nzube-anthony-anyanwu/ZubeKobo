@@ -65,8 +65,10 @@ class WebPreview {
                 .logout(l -> l.disable())
                 .csrf(c -> c.disable()) // read-only: every other method is denied below
                 .headers(h -> h.contentSecurityPolicy(c -> c.policyDirectives(CSP))
+                        // Same as the current customer pages: only this origin may ask for the camera,
+                        // for the optional on-device selfie step. The picture never leaves the page.
                         .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy",
-                                "camera=(), microphone=(), geolocation=()"))
+                                "camera=(self), microphone=(), geolocation=()"))
                         .addHeaderWriter(new StaticHeadersWriter("Referrer-Policy", "no-referrer")))
                 .authorizeHttpRequests(r -> r
                         .requestMatchers(HttpMethod.GET, BASE, BASE + "/**").permitAll()

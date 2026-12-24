@@ -217,7 +217,7 @@ async function run() {
     for (const title of api.titles) assert.ok(activity.includes(title), 'activity shows ' + title);
     assert.ok(activity.includes('+' + naira.format(api.deltas[0] / 100)), 'opening credit shown as a posted credit');
     assert.equal(api.tier, 'UNVERIFIED');
-    assert.ok(await page.isVisible('a[href="/#setup"]'), 'unverified customers are sent to finish setup');
+    assert.ok(await page.isVisible('main a[href="/preview/verify"]'), 'unverified customers are sent to finish setup');
     assert.ok((await page.textContent('section[aria-labelledby=goals-title]')).includes('Give your savings a name'), 'savings empty state');
     assert.ok((await page.textContent('section[aria-labelledby=loan-title]')).includes('No active loan'), 'loan empty state');
     console.log(`dashboard: greeting, ${naira.format(api.available / 100)}, reference and ${api.titles.length} activity line(s) equal the API`);

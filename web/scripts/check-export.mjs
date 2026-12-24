@@ -38,7 +38,7 @@ for (const file of files) {
 }
 
 const pages = files.filter((f) => f.endsWith(".html")).map((f) => relative(root, f).replaceAll("\\", "/"));
-for (const expected of ["index.html", "login.html", "signup.html", "dashboard.html", "send.html", "receipt.html", "404.html"]) {
+for (const expected of ["index.html", "login.html", "signup.html", "dashboard.html", "send.html", "receipt.html", "verify.html", "404.html"]) {
   if (!pages.includes(expected)) problems.push(`missing page ${expected}`);
 }
 

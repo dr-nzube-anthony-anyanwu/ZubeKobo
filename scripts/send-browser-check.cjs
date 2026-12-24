@@ -1,6 +1,6 @@
 // M5 slice 2 Chrome check: send money in the new pages (/preview/send and /preview/receipt), served
 // by Java. Creates two fictional accounts through the new sign-up page and finishes Tier 1 for one
-// of them through the current page. Covers validation, review, edit, confirm, receipt, a decline,
+// of them through the new Verify page. Covers validation, review, edit, confirm, receipt, a decline,
 // a reply lost after Java posted (retry with the same key pays once), an expired review, saved
 // recipients, recent transfers, receipts for both sides and for nobody else, print, keyboard focus
 // and 360/768/1440 px. Never logs cookies, tokens, passwords or response bodies.
@@ -87,11 +87,11 @@ async function run() {
     await ada.waitForSelector('[data-testid=unverified]');
     assert.ok(await ada.isDisabled('[data-testid=send-form] button[type=submit]'), 'review disabled until setup');
     await ada.screenshot({path: path.join(shots, 'send-unverified-1440.png'), fullPage: true});
-    await ada.click('[data-testid=unverified] a[href="/#setup"]');
-    await ada.waitForURL(origin + '/#setup');
+    await ada.click('[data-testid=unverified] a[href="/preview/verify"]');
+    await ada.waitForURL(app + '/verify');
     await ada.check('input[value="DEMO-ID-01"]');
-    await ada.click('#setupSubmit');
-    await ada.waitForFunction(() => document.getElementById('tierBadge').textContent === 'Tier 1 · Basic');
+    await ada.click('[data-testid=verify-submit]');
+    await ada.waitForFunction(() => document.querySelector('[data-testid=tier]')?.textContent === 'Tier 1 · Basic');
     await ada.goto(app + '/send');
     await ada.waitForFunction(() => document.querySelector('[data-testid=allowance]')?.textContent.includes('left to send today'));
     const limits = await api(ada, 'limits');

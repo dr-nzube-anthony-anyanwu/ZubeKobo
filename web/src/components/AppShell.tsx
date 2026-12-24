@@ -8,7 +8,7 @@ import type { Session } from "@/lib/useSession";
 
 // Screens already in this app use client links. The others are the current, tested full wallet at
 // "/", opened at the matching section, until each moves here in a later slice.
-export type Destination = { key: string; href: string; label: string; short: string; icon: IconName; inApp: boolean };
+export type Destination = { key: string; href: string; label: string; short: string; icon: IconName; inApp: boolean; phone?: false };
 
 export const destinations: Destination[] = [
   { key: "home", href: "/dashboard", label: "Home", short: "Home", icon: "home", inApp: true },
@@ -17,6 +17,8 @@ export const destinations: Destination[] = [
   { key: "savings", href: "/#savings", label: "Savings", short: "Save", icon: "save", inApp: false },
   { key: "loans", href: "/#loans", label: "Loans", short: "Loans", icon: "loan", inApp: false },
   { key: "statement", href: "/#statement", label: "Statement", short: "Activity", icon: "list", inApp: false },
+  // Desktop sidebar only; on phones it is reached from Home and Send money (six items fit the bar).
+  { key: "verify", href: "/verify", label: "Verification", short: "Verify", icon: "shield", inApp: true, phone: false },
 ];
 
 export function visibleDestinations(bills: boolean): Destination[] {
@@ -109,7 +111,7 @@ export function AppShell({ session, current, title, children }: { session: Sessi
         </div>
         <nav aria-label="Wallet" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card lg:hidden">
           <ul className="m-0 grid list-none grid-flow-col p-0">
-            {items.map((d) => (
+            {items.filter((d) => d.phone !== false).map((d) => (
               <li key={d.key}>
                 {d.key === current ? (
                   <span aria-current="page" className="flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold text-emerald">

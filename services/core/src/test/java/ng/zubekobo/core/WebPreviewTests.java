@@ -65,7 +65,7 @@ class WebPreviewTests {
             assertThat(home.headers().firstValue("Content-Type").orElse("")).startsWith("text/html");
             assertThat(home.headers().firstValue("Content-Security-Policy").orElse("")).isEqualTo(WebPreview.CSP);
             assertThat(home.headers().firstValue("X-Content-Type-Options").orElse("")).isEqualTo("nosniff");
-            assertThat(home.headers().firstValue("Permissions-Policy").orElse("")).contains("camera=()");
+            assertThat(home.headers().firstValue("Permissions-Policy").orElse("")).isEqualTo("camera=(self), microphone=(), geolocation=()");
             assertThat(home.headers().firstValue("Set-Cookie")).isEmpty();
         }
         assertThat(request("GET", "/preview/login").body()).contains("<title>login</title>");
