@@ -149,3 +149,45 @@ docker compose -f infra/compose.yaml exec -T db psql -U postgres -d zubekobo -At
 - *The script stops with an error:* each migration runs in a transaction, so nothing from the failed step remains. Start today's version again (the command above). Your data is unchanged.
 - *After a successful upgrade you want the old application back:* stop the core and start today's version with the command above. The rehearsal showed it starts and works against the upgraded database (its transfer check passed), and new sign-ups still get a number because the trigger lives in the database. The numbers stay assigned and are never reissued.
 - *You want the database exactly as it was:* restore the backup from step 2 into a separate volume with `pg_restore` as described in [Recovery](#customer-accounts), check it there, and switch only after accounting for anything done since the upgrade.
+
+## Phase I · transaction approval (local upgrade needs your approval)
+
+**What it changes.** A new `security` schema with its own Flyway history (security V1): transaction PINs (only a peppered Argon2id verifier is stored), passkeys, attempts and locks, freeze, password re-checks, recovery requests, session labels, security events and Shield observations. Staff V4 adds the `SECURITY_REVIEW` permission. Three infra scripts: `security-roles.sql` (run once), `security-grants.sql` and a changed `customer-app-grants.sql` (both grant-only and repeatable). Nothing existing is edited or deleted: balances, journals, account numbers, saved recipients, tiers, sessions and staff records stay exactly as they are.
+
+**The role change.** Money functions move from `zk_customer_app` to a new role, `zk_customer_approved`. Only Phase I builds switch into the new role, and they check an approval before every money action. A build from before Phase I switches into `zk_customer_app`, so on an upgraded database it can no longer move money. Started with customer accounts on, it refuses to start ("permission denied for schema payments"). This is deliberate: an old build would otherwise send money without a PIN.
+
+**The PIN pepper.** Phase I needs one more local secret, `infra/.secrets/core/zubekobo.security.pin-pepper` (ignored by Git). `.\scripts\New-PinPepper.ps1` creates it once, never prints it and never replaces it. It is **not** inside database backups. Keep a copy with your backups: if it is lost or changed, every PIN stops working and each customer needs a staff PIN reset. Without the file the core still starts, but setting or using a PIN fails closed (503 `SECURITY_UNAVAILABLE`).
+
+**Until you approve,** keep running today's version, copied to `build/preI` (ignored by Git). From services/core:
+
+```powershell
+java -jar ../../build/preI/core-preI.jar --spring.profiles.active=local --zubekobo.customers.enabled=true --zubekobo.bills.enabled=true --zubekobo.command.enabled=true --zubekobo.web.root=../../build/preI/web-out
+```
+
+Do not start the Phase I build (`target/postgres/core-0.0.1-SNAPSHOT.jar`) against the local database before the upgrade. Its customer pool needs the new role.
+
+**Upgrade, once approved.** Rehearsed on 24 December 2026 on a throwaway database provisioned by today's version, with real data from today's send, savings and loans, bills and account-number checks. Results: 10 scripts run, 17 already present, 2 migrations applied; all 58 existing tables identical row for row; a second run applied nothing (9 scripts, 18 present, 0 migrations).
+
+1. Stop the core. The setup script refuses to run while port 8080 is in use.
+2. From the repository root run `.\scripts\New-PinPepper.ps1`, then copy `infra\.secrets\core\zubekobo.security.pin-pepper` somewhere safe off the external drive, next to your backups.
+3. Run `.\scripts\Enable-CustomerAccounts.ps1`. Do not add `2>&1` or `*>`. It backs up the whole database to `%USERPROFILE%\ZubeKobo-backups` first. Expected last line: `... 2 migrations applied` (script counts may differ slightly).
+4. Optional, to review PIN resets in Command: `.\scripts\Enable-CustomerAccounts.ps1 -Staff Grant -Permission SECURITY_REVIEW`.
+5. Verify. The first line must be `f`, the second `t`, the third your number of customers:
+
+```powershell
+docker compose -f infra/compose.yaml exec -T db psql -U postgres -d zubekobo -At -c "SELECT pg_has_role('zk_customer_app','zk_payments_writer','MEMBER')" -c "SELECT pg_has_role('zk_customer_approved','zk_payments_writer','USAGE')" -c "SELECT count(*) FROM identity.customer_profile"
+```
+
+6. Start the core as usual with the Phase I build (the README command). Open http://127.0.0.1:8080/security: it should offer **Create your transaction PIN**. For passkeys, open http://localhost:8080 instead. Passkeys need a name, not an IP address.
+
+**If something goes wrong.**
+
+- *The script stops with an error:* each migration runs in a transaction, so nothing from the failed step remains. If it stopped before `security-grants.sql`, today's version still works: start it with the command above. If it got further, use the next point.
+- *After a successful upgrade you want the old application back:* the old version cannot move money on the upgraded database (see the role change above). Start it **with customer accounts off**, so only Try demo runs and every customer page and route is closed (403). The rehearsal checked this, and the old demo check passed:
+
+```powershell
+java -jar ../../build/preI/core-preI.jar --spring.profiles.active=local
+```
+
+- *You want the database exactly as it was:* restore the backup from step 3 into a separate volume with `pg_restore`, as described in [Recovery](#customer-accounts). Check it there, and switch only after accounting for anything done since the upgrade. Backups hold tables, not roles: in the new volume, today's setup recreates today's roles, so today's version works there normally.
+- **Never** run the previous version's `Enable-CustomerAccounts.ps1` (or its provisioning) against the upgraded database. Its grant script gives the money functions back to `zk_customer_app` and would reopen payments without a PIN. Running the Phase I setup again moves them back.

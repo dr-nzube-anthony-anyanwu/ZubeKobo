@@ -8,16 +8,20 @@ import { call, type Result } from "./api";
  */
 export function useKeyedCall() {
   const held = useRef<{ signature: string; key: string } | null>(null);
-  return async function keyed<T>(path: string, csrf: string | null, body?: unknown): Promise<Result<T> | null> {
+  // The proof (PIN or passkey) is sent with the request but never part of the remembered signature.
+  return async function keyed<T>(path: string, csrf: string | null, body?: Record<string, unknown> | null, proof?: object): Promise<Result<T> | null> {
     const signature = path + "\n" + JSON.stringify(body ?? null);
     if (!held.current || held.current.signature !== signature) held.current = { signature, key: crypto.randomUUID() };
     let result: Result<T> | null;
     try {
-      result = await call<T>(path, { method: "POST", csrf, key: held.current.key, body });
+      result = await call<T>(path, { method: "POST", csrf, key: held.current.key, body: proof || body ? { ...(body ?? {}), ...(proof ?? {}) } : undefined });
     } catch {
       result = null;
     }
-    if (result && result.status < 500) held.current = null; // a definite answer: the next press is a new request
+    // A definite answer ends the request; an approval refusal (nothing ran) keeps it for the next proof.
+    const code = (result?.data as { code?: string } | null)?.code;
+    const refused = code === "INVALID_PIN" || code === "INVALID_PASSKEY" || code === "APPROVAL_REQUIRED" || code === "TEMPORARILY_LOCKED";
+    if (result && result.status < 500 && !refused) held.current = null;
     return result;
   };
 }

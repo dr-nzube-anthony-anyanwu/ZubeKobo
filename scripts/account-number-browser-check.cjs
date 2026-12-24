@@ -10,6 +10,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { setUpPin, approve } = require('./zk-pin.cjs');
 const qrcode = require(path.join(__dirname, '..', 'web', 'node_modules', 'qrcode-generator'));
 
 const origin = 'http://127.0.0.1:8080';
@@ -40,6 +41,9 @@ async function signup(context, username, display) {
   await page.check('#accept');
   await page.click('button[type=submit]');
   await page.waitForURL(app + '/dashboard');
+  await page.waitForSelector('[data-testid=account-number]');
+  await setUpPin(page, password, app);
+  await page.goto(app + '/dashboard');
   await page.waitForSelector('[data-testid=account-number]');
   return {page, password};
 }
@@ -215,7 +219,7 @@ async function run() {
     await b.waitForSelector('[data-testid=review]');
     assert.equal(await b.textContent('#review-title'), 'Send ₦20,000.00 to Ada Nwosu?');
     assert.equal(await b.textContent('[data-testid=review-account]'), '•••• ' + adaMe.wallet.accountNumber.slice(6));
-    await b.click('[data-testid=confirm]');
+    await approve(b);
     await b.waitForSelector('[data-testid=receipt]');
     const reference = await b.textContent('[data-testid=receipt-reference]');
     assert.equal((await api(b, 'me')).wallet.availableKobo, 8_000_000);

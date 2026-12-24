@@ -1,6 +1,6 @@
 # ZubeKobo build sequence
 
-**24 December 2026 · Simulation only · Phases A–G complete and on your machine · M5 Next.js slices 1–3 verified locally · Phase H account numbers complete and on your machine · M5 complete: the new pages are the main site at `/` (previous pages at `/classic`) · Next: AI insights (M4) or release checks (M6)**
+**24 December 2026 · Simulation only · Phases A–G complete and on your machine · M5 Next.js slices 1–3 verified locally · Phase H account numbers complete and on your machine · M5 complete: the new pages are the main site at `/` (previous pages at `/classic`) · Phase I transaction approval built and rehearsed on throwaway databases; local upgrade and push await your approval · Next: AI insights (M4) or release checks (M6)**
 
 | Where we are | What that means for you |
 |---|---|
@@ -20,6 +20,7 @@
 | **New look, slice 5** | Savings and loans in the new design: named goals with progress, Add, Withdraw and Close; loan quotes with the full schedule, acceptance, next repayment and Repay. |
 | **New look, slice 6** | Statement, inbox and saved recipients in the new design. Every customer screen is now in the new pages. |
 | **New pages are the main site** | Since 24 December 2026 http://127.0.0.1:8080 shows the new design; the previous pages stay at `/classic` and old `/preview` links redirect. |
+| **Transaction approval** | Phase I: a six-digit PIN or a passkey approves every payment, bill, savings move, loan, repayment and saved recipient, one action at a time. Lock after five wrong tries, freeze, sign out everywhere, a staff-reviewed PIN reset in Command, a Security Centre and Shield observations. Verified on throwaway databases on 24 December 2026, including an upgrade from today's build run twice and a rollback. **Not yet on your database.** |
 | **Building next** | bills, savings and loans, statement and inbox. Later: AI insights (M4), passkeys with release checks (M6) and the mobile app (M8). |
 
 **How to follow the plan.** Work now moves in [delivery phases](#delivery-phases). Each phase ends with something you can open and use. P stages describe what customers can do, Command stages describe private staff tools and M milestones cover the supporting technology. A phase groups several of them.
@@ -36,6 +37,7 @@
 | F · Staff and Command | **Complete** 23 Dec 2026 | Separate staff login with MFA and the private owner dashboard, including verification reviews and tier analytics. P1.4 and Command 1–5. Authenticator codes stand in for passkeys until a later security milestone. |
 | G · Everyday banking | **Complete** 23 Dec 2026 | Unified statement with filters and search, period statements to print or download, saved recipients and a notifications inbox. Rest of P2 and most of P6. |
 | H · Account numbers | **Complete** 24 Dec 2026 | Ten-digit account numbers ([specification](docs/ZubeKobo-Account-Numbers.md)): Send by number, Receive with a share card and QR code, scanning, masked numbers on receipts and statements. |
+| I · Transaction approval | **Built** 24 Dec 2026; local upgrade awaits approval | Transaction PIN and passkeys for every money action ([specification](docs/ZubeKobo-Transaction-Security.md), [acceptance tests](docs/ZubeKobo-Security-Tests.md), [results](docs/09-Testing.md#phase-i--transaction-approval-acceptance-matrix)), lockout, freeze, sessions, staff PIN reset review, Security Centre, Shield in observation mode. Native app approval waits for the mobile app (M8). |
 | M5 · New customer pages | **Complete** 24 Dec 2026, live at `/` | Every customer screen in Next.js: homepage, sign-up, sign-in, dashboard, send money, Verify, bills, savings, loans, statement, inbox and saved recipients. Each remaining screen moves in its own slice. |
 | Later | Planned | AI insights (M4), release checks (M6), optional depth (M7) and the [mobile app](docs/Mobile.md) (M8). |
 

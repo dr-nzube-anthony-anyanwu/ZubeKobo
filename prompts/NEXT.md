@@ -60,6 +60,10 @@ Follow doc 07. Generate reproducible synthetic data, compare a rule baseline wit
 
 Follow [the specification](../docs/ZubeKobo-Account-Numbers.md) and [the original prompt](../docs/ZubeKobo-Claude-Prompt.md). Built and verified on throwaway databases; see the implementation history. The local upgrade and the push wait for the owner's approval. Remaining: transaction PIN as a separate protected change, native testing once Expo exists.
 
+## Phase I • Transaction approval (built 24 December 2026)
+
+Follow [the specification](../docs/ZubeKobo-Transaction-Security.md), [the acceptance tests](../docs/ZubeKobo-Security-Tests.md) and [the original prompt](../docs/ZubeKobo-Security-Prompt.md). Built and verified on throwaway databases; the local upgrade awaits approval. See the implementation history and the [acceptance matrix](../docs/09-Testing.md#phase-i--transaction-approval-acceptance-matrix).
+
 ## M5 • Next.js customer experience
 
 **All six slices complete (24 December 2026):** every customer screen in web/, served by Java at /preview (see web/README.md for how and why there is no proxy). `/` serves the new pages since 24 December 2026 (previous pages at `/classic`). Remaining: record T08, T11 and the usability target, and later retire `/classic`.

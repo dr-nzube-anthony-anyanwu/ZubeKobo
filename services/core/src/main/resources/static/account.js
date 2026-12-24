@@ -66,6 +66,10 @@
     if (result.status === 429) return 'Too many attempts. Please wait ' + minutes(result.retryAfter || 60) + ' and try again.';
     if (result.status === 503) return 'ZubeKobo is busy right now. Please try again in a moment.';
     if (code === 'PASSWORD_REJECTED') return reasons[result.data.reason] || 'Please choose a stronger password.';
+    // Phase I: payments now need a transaction PIN, which only the main pages ask for.
+    if (['APPROVAL_REQUIRED', 'PIN_SETUP_REQUIRED', 'INVALID_PIN', 'TEMPORARILY_LOCKED', 'FROZEN'].includes(code)) {
+      return 'This older page is read-only. To send, pay, save or borrow, use the main ZubeKobo pages at / with your transaction PIN.';
+    }
     if (code === 'INVALID_INPUT') return 'Please check your details. Usernames use 3–32 letters, numbers or underscores, and you must accept the simulation notice.';
     if (result.status === 403) return 'This page has expired. Please try again.';
     return fallback;

@@ -35,7 +35,7 @@ class StaffSessionTests {
                 sql.execute(Files.readString(Path.of("../../infra/staff-session-role.sql")));
                 sql.execute(Files.readString(Path.of("../../infra/staff-auth-role.sql")));
                 var latest = migrations(db, "latest");
-                assertThat(latest.migrate().migrationsExecuted).isEqualTo(2);
+                assertThat(latest.migrate().migrationsExecuted).isEqualTo(3); // staff V2–V4
                 latest.validate();
                 assertThat(latest.migrate().migrationsExecuted).isZero();
 

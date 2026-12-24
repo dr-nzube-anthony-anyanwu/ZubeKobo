@@ -275,8 +275,8 @@ class RegisteredTransfersHttpTests extends CustomerHttpTest {
         customer("b_eze", "Eze B");
         try (var c = DriverManager.getConnection(db.getJdbcUrl(), db.getUsername(), db.getPassword());
              var sql = c.createStatement()) {
-            // The customer role cannot approve, change a tier or read raw tables.
-            sql.execute("SET ROLE zk_customer_app");
+            // The customer role (even the approval-checking one) cannot approve, change a tier or read raw tables.
+            sql.execute("SET ROLE zk_customer_approved");
             for (String forbidden : new String[]{
                     "SELECT * FROM verify.record_decision(gen_random_uuid(), gen_random_uuid(), true, NULL)",
                     "UPDATE verify.customer_tier SET tier='TIER_3'",

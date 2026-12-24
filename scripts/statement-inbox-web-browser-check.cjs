@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { setUpPin, approve } = require('./zk-pin.cjs');
 
 const origin = 'http://127.0.0.1:8080';
 const app = origin;
@@ -33,6 +34,9 @@ async function signup(browser, width, username, display) {
   await page.check('#accept');
   await page.click('button[type=submit]');
   await page.waitForURL(app + '/dashboard');
+  await page.waitForSelector('[data-testid=account-number]');
+  await setUpPin(page, password, app);
+  await page.goto(app + '/dashboard');
   await page.waitForSelector('[data-testid=account-number]');
   return page;
 }
@@ -83,27 +87,31 @@ async function run() {
     await ada.fill(`${form} input[name=number]`, grouped(bisiNumber));
     await ada.fill(`${form} input[name=nickname]`, 'Bisi from school');
     await ada.click(`${form} button[type=submit]`);
+    await approve(ada);
     await status(ada, 'Saved Bisi from school.');
     await ada.waitForSelector('[data-testid=saved-item]');
     assert.ok((await ada.textContent('[data-testid=saved-recipients]')).includes('Bisi Inbox · ' + grouped(bisiNumber)));
     await ada.fill(`${form} input[name=number]`, bisiNumber);
     await ada.fill(`${form} input[name=nickname]`, 'Bisi again');
     await ada.click(`${form} button[type=submit]`);
+    await approve(ada);
     await status(ada, 'That person is already saved.');
     await ada.fill(`${form} input[name=number]`, adaMe.wallet.accountNumber);
     await ada.fill(`${form} input[name=nickname]`, 'Me');
     await ada.click(`${form} button[type=submit]`);
+    await approve(ada);
     await status(ada, 'That is your own account number.');
     await ada.fill(`${form} input[name=number]`, bisiNumber.startsWith('0') ? '9' + bisiNumber.slice(1) : '0' + bisiNumber.slice(1));
     await ada.fill(`${form} input[name=nickname]`, 'Nobody');
     await ada.click(`${form} button[type=submit]`);
+    await approve(ada);
     await status(ada, 'We couldn’t confirm this ZubeKobo account');
     await ada.click('[data-testid=saved-item] button:has-text("Send")');
     assert.equal(await ada.inputValue('#send-reference'), bisiNumber);
     await ada.fill('#send-amount', '5,000');
     await ada.click('[data-testid=send-form] button[type=submit]');
     await ada.waitForSelector('[data-testid=review]');
-    await ada.click('[data-testid=confirm]');
+    await approve(ada);
     await ada.waitForSelector('[data-testid=receipt]');
     const reference = await ada.textContent('[data-testid=receipt-reference]');
     console.log('recipients: saved by number, duplicate, own and unknown refused, sent ₦5,000 from the list');
@@ -114,7 +122,7 @@ async function run() {
     await ada.selectOption('#bill-meter', 'ZKM-1000-0001');
     await ada.fill('#bill-amount', '1,000');
     await ada.click('[data-testid=bill-form] button[type=submit]');
-    await ada.click('[data-testid=bill-confirm]');
+    await approve(ada);
     await ada.waitForSelector('[data-testid=bill-outcome][data-state=POSTED]');
 
     // ---- statement: newest first, filters, search, open receipt and bill
@@ -180,7 +188,8 @@ async function run() {
 
     // ---- inbox: the recipient's message, unread count, mark read; the sender's bill message, mark all
     await bisi.goto(app + '/dashboard');
-    await bisi.waitForFunction(() => document.querySelector('[data-testid=inbox-link]')?.getAttribute('aria-label') === 'Inbox, 1 new');
+    // Two new: the money received and the security alert from creating a PIN (phase I).
+    await bisi.waitForFunction(() => document.querySelector('[data-testid=inbox-link]')?.getAttribute('aria-label') === 'Inbox, 2 new');
     await bisi.click('[data-testid=inbox-link]');
     await bisi.waitForSelector('[data-testid=messages]');
     const message = await bisi.textContent('[data-testid=message][data-kind=TRANSFER_RECEIVED]');
@@ -189,6 +198,10 @@ async function run() {
     await bisi.setViewportSize({width: 390, height: 844});
     await bisi.click('[data-testid=message][data-kind=TRANSFER_RECEIVED] button:has-text("Mark as read")');
     await bisi.waitForSelector('[data-testid=message][data-kind=TRANSFER_RECEIVED][data-read=true]');
+    await bisi.waitForFunction(() => document.querySelector('[data-testid=inbox-link]')?.getAttribute('aria-label') === 'Inbox, 1 new');
+    const alert = await bisi.textContent('[data-testid=message][data-kind=PIN_CREATED]');
+    assert.ok(alert.includes('Transaction PIN created') && !alert.includes('PIN_CREATED'), 'security alert in plain words: ' + alert);
+    await bisi.click('[data-testid=message][data-kind=PIN_CREATED] button:has-text("Mark as read")');
     await bisi.waitForFunction(() => document.querySelector('[data-testid=inbox-link]')?.getAttribute('aria-label') === 'Inbox');
     assert.equal((await api(bisi, 'inbox')).unread, 0);
     await ada.click('[data-testid=inbox-link]');
@@ -197,7 +210,7 @@ async function run() {
     await ada.click('[data-testid=read-all]');
     await status(ada, 'All messages marked as read.');
     assert.equal((await api(ada, 'inbox')).unread, 0);
-    console.log('inbox: unread count on the bell, received-money message read, bill message, mark all as read');
+    console.log('inbox: unread count on the bell, received-money message read, PIN alert in plain words, bill message, mark all as read');
 
     // ---- remove the saved recipient
     await ada.goto(app + '/send');

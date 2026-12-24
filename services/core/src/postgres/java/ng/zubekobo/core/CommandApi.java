@@ -67,6 +67,8 @@ class CommandApi {
     private static final String REVIEWS = BASE + "/reviews";
     private static final String DECISION = REVIEWS + "/{key}/decision";
     private static final String AUDIT = BASE + "/audit";
+    // Phase I: PIN recovery reviews and the masked security activity, behind SECURITY_REVIEW.
+    private static final String SECURITY = BASE + "/security";
     // account.css is shared. When customer pages are on, their chain (lower order) serves it first.
     private static final String[] PAGES = {"/command.html", "/command.css", "/command.js", "/account.css"};
     private static final Set<String> FOREIGN_SESSIONS = Set.of("zk_customer", "__Host-zk-customer", "zk_session");
@@ -135,8 +137,8 @@ class CommandApi {
                 .csrf(c -> c.ignoringRequestMatchers(BASE + "/**"))
                 .authorizeHttpRequests(r -> r
                         .requestMatchers(HttpMethod.POST, ENROLL_START, ENROLL, LOGIN, MFA, STEP_UP, LOGOUT,
-                                FACTOR_START, FACTOR_RESET, REVIEWS + "/*/decision").permitAll()
-                        .requestMatchers(HttpMethod.GET, ME, OVERVIEW, ACTIVITY, REVIEWS, AUDIT).permitAll()
+                                FACTOR_START, FACTOR_RESET, REVIEWS + "/*/decision", SECURITY + "/recoveries/*/decision").permitAll()
+                        .requestMatchers(HttpMethod.GET, ME, OVERVIEW, ACTIVITY, REVIEWS, AUDIT, SECURITY).permitAll()
                         .anyRequest().denyAll())
                 .build();
     }
@@ -445,6 +447,53 @@ class CommandApi {
             return item;
         }, SessionStore.digest(token));
         return Map.of("items", items);
+    }
+
+    @GetMapping(SECURITY)
+    Map<String, Object> security(HttpServletRequest request) {
+        CustomerApi.noBody(request);
+        String token = gate(request, "SECURITY_REVIEW", "SECURITY_QUEUE");
+        byte[] digest = SessionStore.digest(token);
+        var body = new LinkedHashMap<String, Object>();
+        body.put("recoveries", db.command.query("SELECT * FROM security.recovery_queue(?)", (r, n) -> {
+            var item = new LinkedHashMap<String, Object>();
+            item.put("id", r.getObject("r_id", UUID.class));
+            item.put("customer", r.getString("r_customer"));
+            item.put("requestedAt", r.getTimestamp("r_requested").toInstant());
+            item.put("failuresToday", r.getInt("r_failures_today"));
+            item.put("lockoutsToday", r.getInt("r_lockouts_today"));
+            return item;
+        }, digest));
+        body.put("activity", db.command.query("SELECT * FROM security.activity_feed(?)", (r, n) -> Map.of(
+                "at", r.getTimestamp("r_at").toInstant(), "kind", r.getString("r_kind"), "customer", r.getString("r_customer"),
+                "correlation", r.getObject("r_correlation", UUID.class)), digest));
+        body.put("shield", db.command.query("SELECT * FROM security.shield_summary(?)", (r, n) -> Map.of(
+                "reason", r.getString("r_reason"), "count", r.getInt("r_count")), digest));
+        return body;
+    }
+
+    /** Approve or reject a PIN reset. Needs a fresh authenticator code. The reviewer never sees a PIN. */
+    @PostMapping(SECURITY + "/recoveries/{id}/decision")
+    Map<String, Object> decideRecovery(HttpServletRequest request, @PathVariable String id) {
+        UUID recovery = CustomerApi.uuid(id);
+        var data = CustomerApi.body(request, Set.of("decision"), Set.of());
+        boolean approve = switch (CustomerApi.text(data, "decision")) {
+            case "APPROVE" -> true;
+            case "REJECT" -> false;
+            default -> throw new CustomerApi.Malformed();
+        };
+        String token = authorizedWrite(request);
+        UUID trace = trace(request);
+        switch (auth.authorize(token, "SECURITY_REVIEW", true, trace, "PIN_RECOVERY")) {
+            case "ALLOWED" -> { }
+            case "DENIED" -> throw new Denied();
+            case "STEP_UP_REQUIRED" -> throw new StepUpRequired();
+            case "FACTOR_RESET_REQUIRED" -> throw new FactorResetRequired();
+            default -> throw notStaff(request);
+        }
+        String outcome = db.command.queryForObject("SELECT security.decide_recovery(?,?,?,?,?)", String.class,
+                SessionStore.digest(token), recovery, approve, null, trace);
+        return Map.of("outcome", outcome);
     }
 
     @PostMapping(DECISION)

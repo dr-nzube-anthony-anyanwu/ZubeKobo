@@ -47,6 +47,22 @@ abstract class CustomerHttpTest {
         props.add("spring.flyway.url", db::getJdbcUrl);
         props.add("spring.flyway.user", db::getUsername);
         props.add("spring.flyway.password", db::getPassword);
+        props.add("zubekobo.security.pin-pepper", () -> PEPPER);
+    }
+
+    // Phase I: every test customer gets this invented PIN, and money requests carry it unless a test
+    // sends the request raw to prove the refusal.
+    static final String PEPPER = java.util.Base64.getEncoder().encodeToString(new java.security.SecureRandom().generateSeed(32));
+    static final String PIN = "284716";
+    private static final java.util.regex.Pattern PROTECTED = java.util.regex.Pattern.compile(
+            ".*/customer/(transfer-intents/[^/]+/confirm|bill-intents/[^/]+/confirm|savings/[^/]+/(deposits|withdrawals)"
+            + "|loan-quotes/[^/]+/accept|loans/[^/]+/repayments|beneficiaries)$");
+
+    String withPin(String path, String body) {
+        if (!PROTECTED.matcher(path).matches()) return body;
+        if (body == null) return "{\"pin\":\"" + PIN + "\"}";
+        if (body.contains("\"pin\"") || body.contains("\"passkey\"") || !body.startsWith("{")) return body;
+        return "{\"pin\":\"" + PIN + "\"," + body.substring(1);
     }
 
     String origin() { return "http://127.0.0.1:" + port; }
@@ -58,6 +74,11 @@ abstract class CustomerHttpTest {
     }
 
     HttpResponse<String> post(String path, Session session, String body, String key) throws Exception {
+        return raw(path, session, withPin(path, body), key);
+    }
+
+    /** A request exactly as given: no PIN is added. */
+    HttpResponse<String> raw(String path, Session session, String body, String key) throws Exception {
         var request = HttpRequest.newBuilder(URI.create(origin() + path)).timeout(Duration.ofSeconds(30))
                 .header("Origin", origin());
         if (session != null) request.header("Cookie", session.cookie()).header("X-CSRF-Token", session.csrf());
@@ -118,7 +139,33 @@ abstract class CustomerHttpTest {
                 .put("requestId", UUID.randomUUID().toString()).put("username", username)
                 .put("displayName", display).put("password", password).put("simulationAccepted", true)));
         assertThat(registered.statusCode()).isEqualTo(202);
+        var session = signIn(username, password);
+        setUpPin(session, password, PIN);
+        return session;
+    }
+
+    /** A customer with no PIN yet, for the Phase I set-up tests. */
+    Session customerWithoutPin(String username, String display) throws Exception {
+        admin("DELETE FROM throttle.signup_slot", "DELETE FROM throttle.slot");
+        String password = "river lantern copper " + UUID.randomUUID().toString().substring(0, 8);
+        passwords.put(username, password);
+        var registered = withProof("/api/v1/customer/registrations", json.writeValueAsString(json.createObjectNode()
+                .put("requestId", UUID.randomUUID().toString()).put("username", username)
+                .put("displayName", display).put("password", password).put("simulationAccepted", true)));
+        assertThat(registered.statusCode()).isEqualTo(202);
         return signIn(username, password);
+    }
+
+    void reauth(Session session, String password) throws Exception {
+        admin("DELETE FROM throttle.slot");
+        var r = raw("/api/v1/customer/security/reauth", session, "{\"password\":\"" + password + "\"}", null);
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
+    }
+
+    void setUpPin(Session session, String password, String pin) throws Exception {
+        reauth(session, password);
+        var r = raw("/api/v1/customer/security/pin", session, "{\"pin\":\"" + pin + "\"}", null);
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(201);
     }
 
     Session signIn(String username, String password) throws Exception {

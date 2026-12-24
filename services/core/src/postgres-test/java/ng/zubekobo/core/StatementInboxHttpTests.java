@@ -222,7 +222,7 @@ class StatementInboxHttpTests extends CustomerHttpTest {
         billSettles(femi, bill(femi, "ZKM-1000-0001", 100_000), "POSTED");
 
         var box = inbox(gbenga);
-        assertThat(box.get("unread").asInt()).isEqualTo(2);  // money received and the Tier 1 decision
+        assertThat(box.get("unread").asInt()).isEqualTo(3);  // money received, the Tier 1 decision and the new-PIN alert
         var kinds = new ArrayList<String>();
         box.get("items").forEach(i -> kinds.add(i.get("kind").asString()));
         assertThat(kinds).contains("TRANSFER_RECEIVED", "APPROVED");
@@ -235,7 +235,7 @@ class StatementInboxHttpTests extends CustomerHttpTest {
         String id = received.get("id").asString();
         assertThat(post(C + "inbox/" + id + "/read", femi, null, null).statusCode()).isEqualTo(404);
         assertThat(post(C + "inbox/" + id + "/read", gbenga, null, null).statusCode()).isEqualTo(204);
-        assertThat(inbox(gbenga).get("unread").asInt()).isOne();
+        assertThat(inbox(gbenga).get("unread").asInt()).isEqualTo(2);
         var all = post(C + "inbox/read-all", gbenga, null, null);
         assertThat(all.statusCode()).isEqualTo(200);
         assertThat(inbox(gbenga).get("unread").asInt()).isZero();
@@ -270,7 +270,7 @@ class StatementInboxHttpTests extends CustomerHttpTest {
                 "UPDATE payments.beneficiary SET removed_at = now()",
                 "SELECT * FROM payments.statement_lines(gen_random_uuid())"}) {
             try {
-                admin("SET ROLE zk_customer_app", forged);
+                admin("SET ROLE zk_customer_approved", forged);
                 throw new AssertionError("allowed: " + forged);
             } catch (java.sql.SQLException expected) {
                 assertThat(expected.getSQLState()).isEqualTo("42501");

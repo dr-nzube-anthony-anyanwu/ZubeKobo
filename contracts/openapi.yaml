@@ -491,7 +491,8 @@ paths:
       description: >-
         Confirm one review exactly once. Java checks Verify limits and funds after locking the customer's tier and
         both accounts. 201 posted, 422 declined with a stored reason, 200 replay of the same key and review.
-        The same key with another review, or the same review with another key, returns 409. No body.
+        The same key with another review, or the same review with another key, returns 409. Since phase I it needs a
+        transaction approval body (see ApprovalProof); a retry after a lost reply sends the same key and a proof again.
       security:
         - customerSession: []
       parameters:
@@ -502,6 +503,11 @@ paths:
           in: header
           required: true
           schema: {$ref: '#/components/schemas/Id'}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ApprovalProof'}
       responses:
         '200':
           description: Replay of the original decision
@@ -639,7 +645,8 @@ paths:
       description: >-
         Reserve a hold under Verify limits (posted today plus active holds) and available funds, then call the
         simulator once. 201 paid with an unusable simulated token, 202 pending with the hold kept, 200 failed with
-        the hold released or a replay, 422 declined or expired review. A lost reply never pays twice. No body.
+        the hold released or a replay, 422 declined or expired review. A lost reply never pays twice. Since phase I it needs a
+        transaction approval body (see ApprovalProof).
       security:
         - customerSession: []
       parameters:
@@ -650,6 +657,11 @@ paths:
           in: header
           required: true
           schema: {$ref: '#/components/schemas/Id'}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ApprovalProof'}
       responses:
         '200': {description: Failed with hold released, or replay, content: {application/json: {schema: {$ref: '#/components/schemas/BillReceipt'}}}}
         '201': {description: Paid, content: {application/json: {schema: {$ref: '#/components/schemas/BillReceipt'}}}}
@@ -746,7 +758,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: false, required: [amountKobo], properties: {amountKobo: {type: integer, format: int64, minimum: 1}}}
+            schema: {type: object, additionalProperties: false, required: [amountKobo], properties: {amountKobo: {type: integer, format: int64, minimum: 1}, pin: {$ref: '#/components/schemas/Pin'}, passkey: {$ref: '#/components/schemas/PasskeyAssertion'}}}
       responses:
         '200': {description: Replay of the same request}
         '201': {description: Moved, content: {application/json: {schema: {type: object, required: [movementId], properties: {movementId: {$ref: '#/components/schemas/Id'}}}}}}
@@ -775,7 +787,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: false, required: [amountKobo], properties: {amountKobo: {type: integer, format: int64, minimum: 1}}}
+            schema: {type: object, additionalProperties: false, required: [amountKobo], properties: {amountKobo: {type: integer, format: int64, minimum: 1}, pin: {$ref: '#/components/schemas/Pin'}, passkey: {$ref: '#/components/schemas/PasskeyAssertion'}}}
       responses:
         '200': {description: Replay of the same request}
         '201': {description: Moved, content: {application/json: {schema: {type: object, required: [movementId], properties: {movementId: {$ref: '#/components/schemas/Id'}}}}}}
@@ -840,7 +852,7 @@ paths:
     post:
       operationId: acceptLoan
       tags: [customer, money]
-      description: Accept once. One disbursement to the wallet. 409 when the quote is already accepted or a loan is outstanding. No body.
+      description: Accept once. One disbursement to the wallet. 409 when the quote is already accepted or a loan is outstanding. Since phase I it needs a transaction approval body (see ApprovalProof).
       security:
         - customerSession: []
       parameters:
@@ -851,6 +863,11 @@ paths:
           in: header
           required: true
           schema: {$ref: '#/components/schemas/Id'}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ApprovalProof'}
       responses:
         '200': {description: Replay}
         '201': {description: Disbursed, content: {application/json: {schema: {type: object, required: [loanId], properties: {loanId: {$ref: '#/components/schemas/Id'}}}}}}
@@ -888,7 +905,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: false, required: [amountKobo], properties: {amountKobo: {type: integer, format: int64, minimum: 1}}}
+            schema: {type: object, additionalProperties: false, required: [amountKobo], properties: {amountKobo: {type: integer, format: int64, minimum: 1}, pin: {$ref: '#/components/schemas/Pin'}, passkey: {$ref: '#/components/schemas/PasskeyAssertion'}}}
       responses:
         '200': {description: Replay of the same request}
         '201': {description: Moved, content: {application/json: {schema: {type: object, required: [movementId], properties: {movementId: {$ref: '#/components/schemas/Id'}}}}}}
@@ -966,7 +983,7 @@ paths:
     post:
       operationId: saveBeneficiary
       tags: [customer, money]
-      description: Save a wallet reference or (phase H) a ten-digit account number under a nickname (1–30 characters). Exactly one of reference or accountNumber. Saving by number uses the same lookup budget as reviews. 404 for an unknown wallet, 422 SELF_TRANSFER for your own, 429 at 50 saved. Saving one already saved returns 200 with the existing id. A reused key with other details is 409. Moves no money; sending still needs review and confirmation.
+      description: Save a wallet reference or (phase H) a ten-digit account number under a nickname (1–30 characters). Exactly one of reference or accountNumber. Saving by number uses the same lookup budget as reviews. 404 for an unknown wallet, 422 SELF_TRANSFER for your own, 429 at 50 saved. Saving one already saved returns 200 with the existing id. A reused key with other details is 409. Moves no money; sending still needs review and confirmation. Since phase I, saving needs its own approval (pin or passkey), which never approves a payment.
       security:
         - customerSession: []
       parameters:
@@ -977,7 +994,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: false, required: [nickname], properties: {reference: {type: string, maxLength: 40}, accountNumber: {$ref: '#/components/schemas/AccountNumber'}, nickname: {type: string, maxLength: 30}}}
+            schema: {type: object, additionalProperties: false, required: [nickname], properties: {reference: {type: string, maxLength: 40}, accountNumber: {$ref: '#/components/schemas/AccountNumber'}, nickname: {type: string, maxLength: 30}, pin: {$ref: '#/components/schemas/Pin'}, passkey: {$ref: '#/components/schemas/PasskeyAssertion'}}}
       responses:
         '200': {description: Already saved or a replay}
         '201': {description: Saved, content: {application/json: {schema: {type: object, required: [id], properties: {id: {$ref: '#/components/schemas/Id'}}}}}}
@@ -1008,7 +1025,7 @@ paths:
     get:
       operationId: customerInbox
       tags: [customer]
-      description: Newest 50 messages (TRANSFER_RECEIVED, BILL_PAID, BILL_FAILED from payments; APPROVED and REJECTED from Verify) with read state, the unread count, and reminders (LOAN_DUE, LOAN_OVERDUE) for unpaid installments due within seven Lagos days. Reminders have no id and go once paid.
+      description: Newest 50 messages (TRANSFER_RECEIVED, BILL_PAID, BILL_FAILED from payments; APPROVED and REJECTED from Verify; security alerts from phase I) with read state, the unread count, and reminders (LOAN_DUE, LOAN_OVERDUE) for unpaid installments due within seven Lagos days. Reminders have no id and go once paid.
       security:
         - customerSession: []
       responses:
@@ -1043,6 +1060,245 @@ paths:
         '200': {description: Number changed, content: {application/json: {schema: {type: object, required: [changed], properties: {changed: {type: integer, minimum: 0}}}}}}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+  /customer/security:
+    get:
+      operationId: securityCentre
+      tags: [customer, security]
+      description: Phase I Security Centre. PIN, freeze and lock state, passkeys, signed-in sessions and the newest 30 security events.
+      security:
+        - customerSession: []
+      responses:
+        '200': {description: State, content: {application/json: {schema: {$ref: '#/components/schemas/SecurityCentre'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+  /customer/security/reauth:
+    post:
+      operationId: securityReauth
+      tags: [customer, security]
+      description: Re-enter the password. Fresh for five minutes for this session only; needed before PIN setup, reset, passkey registration and unfreeze. 403 REAUTH_FAILED; shares the login throttle (429).
+      security:
+        - customerSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [password], properties: {password: {type: string, maxLength: 128}}}
+      responses:
+        '200': {description: Reauthenticated}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /customer/security/pin:
+    post:
+      operationId: createPin
+      tags: [customer, security]
+      description: Create the first PIN (or a new one after an approved recovery) after a fresh reauth. 403 REAUTH_REQUIRED, 409 when a PIN exists, 422 PIN_INVALID, 503 SECURITY_UNAVAILABLE.
+      security:
+        - customerSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [pin], properties: {pin: {$ref: '#/components/schemas/Pin'}}}
+      responses:
+        '201': {description: PIN set}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /customer/security/pin/change:
+    post:
+      operationId: changePin
+      tags: [customer, security]
+      description: Change the PIN with the current PIN. A wrong current PIN counts as a failed attempt.
+      security:
+        - customerSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [currentPin, newPin], properties: {currentPin: {$ref: '#/components/schemas/Pin'}, newPin: {$ref: '#/components/schemas/Pin'}}}
+      responses:
+        '200': {description: Changed}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '423': {$ref: '#/components/responses/Error'}
+        '428': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /customer/security/recovery:
+    post:
+      operationId: requestPinRecovery
+      tags: [customer, security]
+      description: Forgot PIN. Opens one staff recovery review; staff never see or set the PIN. Returns the recovery state.
+      security:
+        - customerSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      responses:
+        '200': {description: Recovery state}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /customer/security/freeze:
+    post:
+      operationId: freezeAccount
+      tags: [customer, security]
+      description: Emergency freeze. Blocks every outgoing action at once; incoming money still arrives. No body.
+      security:
+        - customerSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      responses:
+        '200': {description: Frozen}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /customer/security/unfreeze:
+    post:
+      operationId: unfreezeAccount
+      tags: [customer, security]
+      description: Needs a fresh reauth and an approval proof (ApprovalProof body).
+      security:
+        - customerSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ApprovalProof'}
+      responses:
+        '200': {description: Unfrozen}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '423': {$ref: '#/components/responses/Error'}
+        '428': {$ref: '#/components/responses/Error'}
+  /customer/security/sign-out-everywhere:
+    post:
+      operationId: signOutEverywhere
+      tags: [customer, security]
+      description: Ends every session of this customer, including this one, and clears the cookie.
+      security:
+        - customerSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      responses:
+        '204': {description: Signed out}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /customer/security/sessions/{id}/revoke:
+    post:
+      operationId: revokeSession
+      tags: [customer, security]
+      description: Ends one of your other sessions. 404 for anyone else's.
+      security:
+        - customerSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      responses:
+        '204': {description: Ended}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /customer/security/passkeys/options:
+    post:
+      operationId: passkeyRegistrationOptions
+      tags: [customer, security]
+      description: WebAuthn creation options after a fresh reauth and the PIN. Only at http://localhost:PORT (409 PASSKEY_UNAVAILABLE elsewhere).
+      security:
+        - customerSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [pin], properties: {pin: {$ref: '#/components/schemas/Pin'}}}
+      responses:
+        '200': {description: 'challengeId and publicKey creation options (userVerification required)'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '423': {$ref: '#/components/responses/Error'}
+  /customer/security/passkeys:
+    post:
+      operationId: addPasskey
+      tags: [customer, security]
+      description: Verify and store the attestation for a registration challenge. UV and UP required. Body up to 16 KiB.
+      security:
+        - customerSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [challengeId, label, credential], properties: {challengeId: {$ref: '#/components/schemas/Id'}, label: {type: string, maxLength: 40}, credential: {type: object}}}
+      responses:
+        '201': {description: Added}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /customer/security/passkeys/{id}/remove:
+    post:
+      operationId: removePasskey
+      tags: [customer, security]
+      description: Remove one of your passkeys.
+      security:
+        - customerSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      responses:
+        '204': {description: Removed}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /customer/security/approval-options:
+    post:
+      operationId: approvalOptions
+      tags: [customer, security]
+      description: A single-use, two-minute WebAuthn challenge bound to one action (operation and subject, for example TRANSFER and the review id). The confirm request must describe the same action.
+      security:
+        - customerSession: []
+      parameters:
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [operation, subject], properties: {operation: {enum: [TRANSFER, BILL, SAVINGS_DEPOSIT, SAVINGS_WITHDRAWAL, LOAN_ACCEPT, LOAN_REPAY, RECIPIENT_SAVE, UNFREEZE]}, subject: {type: string, maxLength: 120}}}
+      responses:
+        '200': {description: 'challengeId and publicKey request options'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '423': {$ref: '#/components/responses/Error'}
   /command/enrollment/start:
     post:
       operationId: startStaffEnrollment
@@ -1276,6 +1532,40 @@ paths:
         '200': {description: Audit page}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+  /command/security:
+    get:
+      operationId: commandSecurity
+      tags: [command]
+      description: Needs SECURITY_REVIEW. Open PIN recovery requests (masked), recent security activity and the Shield observation summary. Audited.
+      security:
+        - staffSession: []
+      responses:
+        '200': {description: Security queue}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /command/security/recoveries/{id}/decision:
+    post:
+      operationId: commandDecideRecovery
+      tags: [command]
+      description: Needs SECURITY_REVIEW and a fresh authenticator code (403 STEP_UP_REQUIRED). APPROVE ends the customer's sessions and lets them set a new PIN after a password check; staff never see or set the PIN. Audited.
+      security:
+        - staffSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - {$ref: '#/components/parameters/Origin'}
+        - {$ref: '#/components/parameters/Proof'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [decision], properties: {decision: {enum: [APPROVE, REJECT]}}}
+      responses:
+        '200': {description: Decided, content: {application/json: {schema: {type: object, required: [outcome], properties: {outcome: {type: string}}}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
 components:
   parameters:
     Origin:
@@ -1324,6 +1614,44 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Problem'}
   schemas:
+    Pin:
+      type: string
+      pattern: '^[0-9]{6}$'
+      description: Six-digit transaction PIN. Never stored or logged; Java keeps only a peppered Argon2id verifier.
+    PasskeyAssertion:
+      type: object
+      additionalProperties: false
+      required: [challengeId, credential]
+      description: A WebAuthn assertion for a challenge from /customer/security/approval-options, bound to this exact action. User verification is required and checked by the server.
+      properties:
+        challengeId: {$ref: '#/components/schemas/Id'}
+        credential: {type: object, description: 'PublicKeyCredential JSON (id, rawId, type, response.clientDataJSON, authenticatorData, signature, userHandle)'}
+    ApprovalProof:
+      type: object
+      additionalProperties: false
+      description: Exactly one of pin or passkey. Approves only this request; there is no approval window.
+      properties:
+        pin: {$ref: '#/components/schemas/Pin'}
+        passkey: {$ref: '#/components/schemas/PasskeyAssertion'}
+    SecurityCentre:
+      type: object
+      required: [pinSet, frozen, recoveryRequired, failures, reauthenticated, resetAllowed, pinAvailable, passkeysAvailable, passkeys, sessions, events]
+      properties:
+        pinSet: {type: boolean}
+        credentialVersion: {type: integer}
+        frozen: {type: boolean}
+        frozenAt: {type: [string, 'null'], format: date-time}
+        lockedUntil: {type: [string, 'null'], format: date-time}
+        recoveryRequired: {type: boolean}
+        failures: {type: integer, minimum: 0}
+        reauthenticated: {type: boolean, description: Password re-entered in the last five minutes for this session}
+        resetAllowed: {type: boolean, description: Staff approved a recovery; a new PIN may be set after a fresh password check}
+        recovery: {type: [string, 'null'], enum: [PENDING, APPROVED, REJECTED, COMPLETED, null]}
+        pinAvailable: {type: boolean, description: False when the server has no PIN pepper; PIN actions then fail closed}
+        passkeysAvailable: {type: boolean, description: True only when the page is opened at http://localhost:PORT}
+        passkeys: {type: array, items: {type: object, required: [id, label, createdAt, lastUsedAt], properties: {id: {$ref: '#/components/schemas/Id'}, label: {type: string}, createdAt: {type: string, format: date-time}, lastUsedAt: {type: string}}}}
+        sessions: {type: array, items: {type: object, required: [id, label, signedInAt, activeUntil, current], properties: {id: {$ref: '#/components/schemas/Id'}, label: {type: string}, signedInAt: {type: string, format: date-time}, activeUntil: {type: string, format: date-time}, current: {type: boolean}}}}
+        events: {type: array, items: {type: object, required: [id, kind, alert, at], properties: {id: {$ref: '#/components/schemas/Id'}, kind: {type: string}, alert: {type: boolean}, detail: {type: [string, 'null']}, at: {type: string, format: date-time}}}}
     Session:
       type: object
       required: [expiresAt, csrfToken, accounts]
@@ -1335,10 +1663,24 @@ components:
       type: object
       required: [code, retryable, traceId]
       properties:
-        code: {type: string, description: 'Customer codes include UNAUTHENTICATED, LOGIN_FAILED, FORBIDDEN, MALFORMED, INVALID_INPUT, PASSWORD_REJECTED, RATE_LIMITED and UNAVAILABLE'}
+        code:
+          type: string
+          description: >-
+              Customer codes include UNAUTHENTICATED, LOGIN_FAILED, FORBIDDEN, MALFORMED, INVALID_INPUT, PASSWORD_REJECTED,
+              RATE_LIMITED and UNAVAILABLE. Phase I approval codes: APPROVAL_REQUIRED (403, methods), PIN_SETUP_REQUIRED (428,
+              resetAllowed), INVALID_PIN and INVALID_PASSKEY (403, attemptsRemaining, warning), TEMPORARILY_LOCKED (423,
+              retryAt or recoveryRequired), FROZEN (423), REAUTH_REQUIRED and REAUTH_FAILED (403), PIN_INVALID (422, reason
+              SIX_DIGITS or TOO_SIMPLE), PASSKEY_UNAVAILABLE (409, hint) and SECURITY_UNAVAILABLE (503, no PIN pepper).
+        methods: {type: array, items: {enum: [PIN, PASSKEY]}}
+        attemptsRemaining: {type: integer, minimum: 0}
+        warning: {type: boolean}
+        retryAt: {type: string, format: date-time}
+        recoveryRequired: {type: boolean}
+        resetAllowed: {type: boolean}
+        hint: {type: string}
         retryable: {type: boolean}
         traceId: {$ref: '#/components/schemas/Id'}
-        reason: {type: string, enum: [TOO_SHORT, TOO_LONG, CONTAINS_NAME, COMMON, TOO_SIMPLE], description: Only with PASSWORD_REJECTED}
+        reason: {type: string, enum: [TOO_SHORT, TOO_LONG, CONTAINS_NAME, COMMON, TOO_SIMPLE, SIX_DIGITS], description: With PASSWORD_REJECTED or PIN_INVALID}
         retryAfterSeconds: {type: integer, minimum: 1, description: Only with RATE_LIMITED}
     Tier: {type: string, enum: [UNVERIFIED, TIER_1, TIER_2, TIER_3]}
     Limits:
@@ -1479,8 +1821,8 @@ components:
       required: [id, source, kind, amountKobo, detail, at, read]
       properties:
         id: {type: [string, 'null'], format: uuid, description: Null for reminders}
-        source: {type: string, enum: [PAYMENTS, VERIFY, REMINDER]}
-        kind: {type: string, description: 'TRANSFER_RECEIVED, BILL_PAID or BILL_FAILED from payments, the Verify outcome, or LOAN_DUE and LOAN_OVERDUE for reminders'}
+        source: {type: string, enum: [PAYMENTS, VERIFY, REMINDER, SECURITY]}
+        kind: {type: string, description: 'TRANSFER_RECEIVED, BILL_PAID or BILL_FAILED from payments, the Verify outcome, LOAN_DUE and LOAN_OVERDUE for reminders, or a security alert kind (PIN_CREATED, PIN_CHANGED, PIN_RESET, LOCKED, FROZEN, UNFROZEN, PASSKEY_ADDED, PASSKEY_REMOVED, SIGNED_OUT_EVERYWHERE, RECOVERY_*)'}
         amountKobo: {type: [integer, 'null'], format: int64}
         detail: {type: [string, 'null']}
         at: {type: string, format: date-time}

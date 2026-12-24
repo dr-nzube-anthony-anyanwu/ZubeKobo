@@ -187,6 +187,11 @@ final class CustomerRecords {
                     tier + (reason == null ? "" : " · " + reason), row.getTimestamp("r_at").toInstant(),
                     row.getBoolean("r_read")));
         }, digest);
+        // Phase I: mandatory security alerts (new PIN, lock, freeze, recovery, passkeys, sessions).
+        db.sql.query("SELECT * FROM security.events(?, 50) WHERE r_alert", row -> {
+            items.add(new Message(row.getObject("r_id", UUID.class), "SECURITY", row.getString("r_kind"), null,
+                    row.getString("r_detail"), row.getTimestamp("r_at").toInstant(), row.getBoolean("r_seen")));
+        }, digest);
         items.sort(Comparator.comparing(Message::at).reversed());
         reminders.sort(Comparator.comparing(Message::at));
         int unread = (int) items.stream().filter(m -> !m.read()).count();
@@ -200,9 +205,11 @@ final class CustomerRecords {
         boolean own = Boolean.TRUE.equals(db.sql.queryForObject(
                 "SELECT EXISTS (SELECT 1 FROM payments.inbox(?) WHERE r_id = ?)", Boolean.class, digest, id));
         if (own) return;  // already read
-        if (!Boolean.TRUE.equals(db.sql.queryForObject("SELECT verify.read_notice(?,?)", Boolean.class, digest, id))) {
-            throw new CustomerApi.NotFound();
-        }
+        if (Boolean.TRUE.equals(db.sql.queryForObject("SELECT verify.read_notice(?,?)", Boolean.class, digest, id))) return;
+        Integer seen = db.sql.queryForObject("SELECT security.seen(?,?)", Integer.class, digest, id);
+        boolean alert = Boolean.TRUE.equals(db.sql.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM security.events(?, 100) WHERE r_id = ? AND r_alert)", Boolean.class, digest, id));
+        if ((seen == null || seen == 0) && !alert) throw new CustomerApi.NotFound();
     }
 
     int readAll(String token) {
@@ -213,6 +220,7 @@ final class CustomerRecords {
             db.sql.queryForObject("SELECT verify.read_notice(?,?)", Boolean.class, digest, notice);
             total++;
         }
-        return total;
+        Integer alerts = db.sql.queryForObject("SELECT security.seen(?, NULL)", Integer.class, digest);
+        return total + (alerts == null ? 0 : alerts);
     }
 }

@@ -39,7 +39,9 @@ final class RegisteredProvisioning {
             new Script("portal-roles.sql"), new Script("portal-payments-grants.sql"), new Migrate("portal"),
             new Script("customer-app-role.sql"), new Script("customer-app-grants.sql"),
             // Phase F: Command reads every other history, so it comes last.
-            new Script("command-roles.sql"), new Migrate("command"), new Script("command-runtime-grants.sql"));
+            new Script("command-roles.sql"), new Migrate("command"), new Script("command-runtime-grants.sql"),
+            // Phase I: transaction approval reads staff and identity, so it comes after Command.
+            new Script("security-roles.sql"), new Migrate("security"), new Script("security-grants.sql"));
 
     private static final Pattern CREATES_ROLE = Pattern.compile("CREATE ROLE (\\w+)");
 

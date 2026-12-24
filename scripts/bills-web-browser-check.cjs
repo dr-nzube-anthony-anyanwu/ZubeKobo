@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { setUpPin, approve } = require('./zk-pin.cjs');
 
 const origin = 'http://127.0.0.1:8080';
 const app = origin;
@@ -35,6 +36,9 @@ async function signup(browser, width, username, display) {
   await page.check('#accept');
   await page.click('button[type=submit]');
   await page.waitForURL(app + '/dashboard');
+  await page.waitForSelector('[data-testid=account-number]');
+  await setUpPin(page, password, app);
+  await page.goto(app + '/dashboard');
   await page.waitForSelector('[data-testid=account-number]');
   return page;
 }
@@ -109,7 +113,7 @@ async function run() {
     await ada.click('button:has-text("Edit details")');
     assert.equal(await ada.inputValue('#bill-amount'), '5,000', 'edit keeps the amount');
     await ada.click('[data-testid=bill-form] button[type=submit]');
-    await ada.click('[data-testid=bill-confirm]');
+    await approve(ada);
     await outcome(ada, 'POSTED');
     assert.equal(await ada.evaluate(() => document.activeElement.id), 'bill-title');
     assert.match(await ada.textContent('[data-testid=bill-token]'), /^SIM-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-NOT-VALID$/);
@@ -128,7 +132,7 @@ async function run() {
 
     // ---- the provider fails: the hold is released and nothing leaves the wallet
     await review(ada, 'ZKM-1000-0003', '1,000');
-    await ada.click('[data-testid=bill-confirm]');
+    await approve(ada);
     await outcome(ada, 'FAILED');
     assert.ok((await ada.textContent('[data-testid=bill-explain]')).includes('hold was released'));
     assert.equal((await api(ada, 'me')).wallet.availableKobo, 9_500_000);
@@ -136,7 +140,7 @@ async function run() {
 
     // ---- over the per-payment limit is declined before any provider call
     await review(ada, 'ZKM-1000-0001', '25,000.01');
-    await ada.click('[data-testid=bill-confirm]');
+    await approve(ada);
     await outcome(ada, 'DECLINED');
     assert.ok((await ada.textContent('[data-testid=bill-explain]')).includes('per-payment limit of ₦25,000.00'));
     await ada.click('button:has-text("Change amount")');
@@ -145,7 +149,7 @@ async function run() {
 
     // ---- delayed: money on hold, then paid by itself
     await review(ada, 'ZKM-1000-0002', '2,000');
-    await ada.click('[data-testid=bill-confirm]');
+    await approve(ada);
     await outcome(ada, 'PENDING');
     let me = await api(ada, 'me');
     assert.deepEqual([me.wallet.postedKobo, me.wallet.availableKobo], [9_500_000, 9_300_000], 'available excludes the hold');
@@ -166,10 +170,11 @@ async function run() {
       await route.continue();
     });
     await review(ada, 'ZKM-1000-0001', '700');
-    await ada.click('[data-testid=bill-confirm]');
-    await ada.waitForSelector('[data-testid=bill-retry]');
-    assert.equal(await ada.textContent('#bill-review-title'), 'We’re checking the payment');
-    await ada.click('[data-testid=bill-retry]');
+    await approve(ada);
+    await ada.waitForSelector('[data-testid=approve-pin]:has-text("Retry safely with PIN")');
+    assert.equal(await ada.textContent('#bill-review-title'), 'Checking your payment. Please don’t pay again.');
+    assert.equal(await ada.locator('[data-testid=approve] button:has-text("Edit details")').count(), 0, 'only a safe retry after a lost reply');
+    await approve(ada);
     await outcome(ada, 'POSTED');
     await ada.unroute('**/api/v1/customer/bill-intents/*/confirm');
     assert.equal(keys.length, 2); assert.equal(keys[0], keys[1], 'same Idempotency-Key');

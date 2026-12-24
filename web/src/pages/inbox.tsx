@@ -8,6 +8,7 @@ import { call, type Inbox, type Me } from "@/lib/api";
 import { formatDateTime, formatKobo } from "@/lib/money";
 import { useSession } from "@/lib/useSession";
 import { useStatus } from "@/lib/useStatus";
+import { eventWords } from "@/lib/approval";
 
 type Message = Inbox["items"][number];
 
@@ -25,6 +26,11 @@ const reasonText: Record<string, string> = {
 function describe(m: Message): { text: string; icon: IconName; href: string; action: string } {
   const amount = m.amountKobo ? formatKobo(m.amountKobo) : "";
   const parts = (m.detail ?? "").split(" · ");
+  // Phase I security alerts (source SECURITY). Checked first: their kinds can share names with Verify's.
+  if (m.source === "SECURITY") {
+    const words = eventWords[m.kind] ?? "Security update";
+    return { text: m.detail ? `${words} · ${m.detail}` : words, icon: "shield", href: "/security", action: "Open Security" };
+  }
   switch (m.kind) {
     case "TRANSFER_RECEIVED":
       return { text: `You received ${amount}${m.detail ? ` · ${m.detail}` : ""}`, icon: "arrowDown", href: "/statement", action: "View statement" };

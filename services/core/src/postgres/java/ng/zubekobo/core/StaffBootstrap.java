@@ -15,7 +15,7 @@ import java.util.UUID;
  */
 final class StaffBootstrap {
     static final Set<String> OWNER_PERMISSIONS = Set.of("OVERVIEW_READ", "AUDIT_READ");
-    static final Set<String> PERMISSIONS = Set.of("OVERVIEW_READ", "AUDIT_READ", "VERIFY_REVIEW");
+    static final Set<String> PERMISSIONS = Set.of("OVERVIEW_READ", "AUDIT_READ", "VERIFY_REVIEW", "SECURITY_REVIEW");
     private static final SecureRandom RANDOM = new SecureRandom();
 
     /** The raw invitation token. Shown once, written only to the ignored secrets folder. */

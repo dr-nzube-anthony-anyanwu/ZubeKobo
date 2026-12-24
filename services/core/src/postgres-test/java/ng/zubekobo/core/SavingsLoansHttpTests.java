@@ -229,7 +229,7 @@ class SavingsLoansHttpTests extends CustomerHttpTest {
         customer("e_gbenga", "Gbenga E");
         try (var c = DriverManager.getConnection(db.getJdbcUrl(), db.getUsername(), db.getPassword());
              var sql = c.createStatement()) {
-            sql.execute("SET ROLE zk_customer_app");
+            sql.execute("SET ROLE zk_customer_approved");
             for (String forbidden : new String[]{"UPDATE payments.loan_installment SET paid_kobo=amount_kobo",
                     "UPDATE payments.loan SET status='CLOSED'", "INSERT INTO finance.account(ledger_id,kind) "
                     + "SELECT id,'LENDER' FROM finance.ledger", "DELETE FROM payments.movement_entry",

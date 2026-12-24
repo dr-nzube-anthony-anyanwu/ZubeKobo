@@ -18,7 +18,9 @@ export const destinations: Destination[] = [
   { key: "loans", href: "/loans", label: "Loans", short: "Loans", icon: "loan", inApp: true },
   { key: "statement", href: "/statement", label: "Statement", short: "Activity", icon: "list", inApp: true },
   // Desktop sidebar only; on phones it is reached from Home and Send money (six items fit the bar).
-  { key: "verify", href: "/verify", label: "Verification", short: "Verify", icon: "shield", inApp: true, phone: false },
+  { key: "verify", href: "/verify", label: "Verification", short: "Verify", icon: "user", inApp: true, phone: false },
+  // Phase I. On phones it is the shield beside the inbox bell.
+  { key: "security", href: "/security", label: "Security", short: "Security", icon: "shield", inApp: true, phone: false },
 ];
 
 export function visibleDestinations(bills: boolean): Destination[] {
@@ -77,6 +79,15 @@ export function AppShell({ session, current, title, children }: { session: Sessi
             {me ? (
               <div className="flex items-center gap-2">
                 <Link
+                  href="/security"
+                  className="relative inline-flex size-11 items-center justify-center rounded-full border border-line bg-card lg:hidden"
+                  aria-label="Security"
+                  aria-current={current === "security" ? "page" : undefined}
+                  data-testid="security-link"
+                >
+                  <Icon name="shield" />
+                </Link>
+                <Link
                   href="/inbox"
                   className="relative inline-flex size-11 items-center justify-center rounded-full border border-line bg-card"
                   aria-label={unread ? `Inbox, ${unread} new` : "Inbox"}
@@ -91,7 +102,8 @@ export function AppShell({ session, current, title, children }: { session: Sessi
                   ) : null}
                 </Link>
                 <Button variant="outline" size="sm" onClick={session.signOut} disabled={session.leaving} data-signout>
-                  <Icon name="logout" /> Sign out
+                  {/* Phones: the icon alone keeps the shield, bell and Sign out within 360 px; the words stay for screen readers. */}
+                  <Icon name="logout" /> <span className="sr-only sm:not-sr-only">Sign out</span>
                 </Button>
               </div>
             ) : null}

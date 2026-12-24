@@ -122,7 +122,7 @@ class AccountNumberTests {
         TestDatabase.provisionRuntime(db);
         var before = RegisteredProvisioning.apply(db.getJdbcUrl(), db.getUsername(), db.getPassword(), INFRA,
                 Map.of("finance", "4", "payments", "4"));
-        assertThat(before.migrationsApplied()).isEqualTo(28);
+        assertThat(before.migrationsApplied()).isEqualTo(30); // everything except finance V5 and payments V5
         assertThat(number("SELECT count(*) FROM pg_class WHERE oid = to_regclass('finance.account_number')")).isZero();
 
         try (var writer = new Writer()) {

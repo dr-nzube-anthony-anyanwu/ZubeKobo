@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { setUpPin, approve } = require('./zk-pin.cjs');
 
 const origin = 'http://127.0.0.1:8080';
 const app = origin;
@@ -75,6 +76,7 @@ async function run() {
     await page.check('#accept');
     await page.click('button[type=submit]');
     await page.waitForURL(app + '/dashboard');
+    await setUpPin(page, password, app);
 
     // ---- the loan tier gate, then Tier 1 and Tier 2 with samples
     await page.goto(app + '/verify');
@@ -102,6 +104,7 @@ async function run() {
     assert.ok((await page.textContent(goal('New laptop'))).includes('By 30 Jun 2027'));
     await page.fill(`${goal('New laptop')} input`, '20,000');
     await page.click(`${goal('New laptop')} button:has-text("Add")`);
+    await approve(page);
     await status(page, 'Added ₦20,000.00 to New laptop');
     await page.waitForFunction(g => document.querySelector(g + ' [data-testid=goal-percent]')?.textContent === '20%', goal('New laptop'));
     assert.ok((await page.textContent(`${goal('New laptop')} [data-testid=goal-amounts]`)).includes('₦80,000.00 to go'));
@@ -110,6 +113,7 @@ async function run() {
     await threeWidths(page, 'savings');
     await page.fill(`${goal('New laptop')} input`, '5,000');
     await page.click(`${goal('New laptop')} button:has-text("Withdraw")`);
+    await approve(page);
     await status(page, 'Withdrew ₦5,000.00 from New laptop');
     await page.waitForFunction(g => document.querySelector(g + ' [data-testid=goal-percent]')?.textContent === '15%', goal('New laptop'));
     await page.click(`${goal('New laptop')} button:has-text("Close goal")`);
@@ -120,8 +124,10 @@ async function run() {
     const depositKeys = await dropFirstReply(page, '**/api/v1/customer/savings/*/deposits');
     await page.fill(`${goal('New laptop')} input`, '1,000');
     await page.click(`${goal('New laptop')} button:has-text("Add")`);
+    await approve(page);
     await status(page, 'We didn’t hear back');
     await page.click(`${goal('New laptop')} button:has-text("Add")`);
+    await approve(page);
     await status(page, 'Added ₦1,000.00 to New laptop');
     await page.unroute('**/api/v1/customer/savings/*/deposits');
     assert.equal(depositKeys.length, 2); assert.equal(depositKeys[0], depositKeys[1], 'same Idempotency-Key');
@@ -133,6 +139,7 @@ async function run() {
     // ---- empty the goal, then close it
     await page.fill(`${goal('New laptop')} input`, '16,000');
     await page.click(`${goal('New laptop')} button:has-text("Withdraw")`);
+    await approve(page);
     await status(page, 'Withdrew ₦16,000.00');
     await page.click(`${goal('New laptop')} button:has-text("Close goal")`);
     await status(page, 'New laptop closed');
@@ -156,7 +163,7 @@ async function run() {
     assert.equal((await api(page, 'loans')).active, null, 'nothing borrowed before accepting');
     await page.fill('[data-testid=quote-form] input[name=amount]', '30,000');
     await page.click('[data-testid=quote-form] button[type=submit]');
-    await page.click('[data-testid=loan-accept]');
+    await approve(page);
     await status(page, '₦30,000.00 is now in your wallet');
     await page.waitForSelector('[data-testid=loan-active]');
     assert.equal((await api(page, 'me')).wallet.availableKobo, 13_000_000);
@@ -169,8 +176,10 @@ async function run() {
     await page.click('button:has-text("Next installment")');
     assert.equal(await page.inputValue('#repay-amount'), '10000.00');
     await page.click('[data-testid=repay-form] button[type=submit]');
+    await approve(page);
     await status(page, 'We didn’t hear back');
     await page.click('[data-testid=repay-form] button[type=submit]');
+    await approve(page);
     await status(page, 'Repaid ₦10,000.00');
     await page.unroute('**/api/v1/customer/loans/*/repayments');
     assert.equal(repayKeys[0], repayKeys[1], 'same Idempotency-Key');
@@ -181,10 +190,12 @@ async function run() {
     // ---- overpayment refused, then everything
     await page.fill('#repay-amount', '25,000');
     await page.click('[data-testid=repay-form] button[type=submit]');
+    await approve(page);
     await status(page, 'That is more than you owe');
     await page.click('button:has-text("Everything")');
     assert.equal(await page.inputValue('#repay-amount'), '20000.00');
     await page.click('[data-testid=repay-form] button[type=submit]');
+    await approve(page);
     await status(page, 'Loan fully repaid');
     await page.waitForSelector('[data-testid=quote-form]');
     assert.ok((await page.textContent('[data-testid=loans-past]')).includes('1 past loan'));

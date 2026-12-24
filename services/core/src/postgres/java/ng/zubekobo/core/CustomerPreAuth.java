@@ -68,8 +68,12 @@ final class CustomerPreAuth {
 
     String cookieName() { return isLoopback() ? LOOPBACK_COOKIE : SECURE_COOKIE; }
 
+    // Loopback mode follows the name the browser used for this machine: 127.0.0.1, or localhost, which
+    // passkeys need (WebAuthn does not accept an IP address as the relying party). Nothing else.
     String expectedOrigin(HttpServletRequest request) {
-        return isLoopback() ? "http://127.0.0.1:" + request.getLocalPort() : origin;
+        if (!isLoopback()) return origin;
+        String local = "localhost:" + request.getLocalPort();
+        return local.equals(request.getHeader("Host")) ? "http://" + local : "http://127.0.0.1:" + request.getLocalPort();
     }
 
     synchronized Context issue() {

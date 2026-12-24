@@ -364,7 +364,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Confirm one review exactly once. Java checks Verify limits and funds after locking the customer's tier and both accounts. 201 posted, 422 declined with a stored reason, 200 replay of the same key and review. The same key with another review, or the same review with another key, returns 409. No body. */
+        /** @description Confirm one review exactly once. Java checks Verify limits and funds after locking the customer's tier and both accounts. 201 posted, 422 declined with a stored reason, 200 replay of the same key and review. The same key with another review, or the same review with another key, returns 409. Since phase I it needs a transaction approval body (see ApprovalProof); a retry after a lost reply sends the same key and a proof again. */
         post: operations["confirmTransfer"];
         delete?: never;
         options?: never;
@@ -449,7 +449,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Reserve a hold under Verify limits (posted today plus active holds) and available funds, then call the simulator once. 201 paid with an unusable simulated token, 202 pending with the hold kept, 200 failed with the hold released or a replay, 422 declined or expired review. A lost reply never pays twice. No body. */
+        /** @description Reserve a hold under Verify limits (posted today plus active holds) and available funds, then call the simulator once. 201 paid with an unusable simulated token, 202 pending with the hold kept, 200 failed with the hold released or a replay, 422 declined or expired review. A lost reply never pays twice. Since phase I it needs a transaction approval body (see ApprovalProof). */
         post: operations["confirmBill"];
         delete?: never;
         options?: never;
@@ -603,7 +603,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Accept once. One disbursement to the wallet. 409 when the quote is already accepted or a loan is outstanding. No body. */
+        /** @description Accept once. One disbursement to the wallet. 409 when the quote is already accepted or a loan is outstanding. Since phase I it needs a transaction approval body (see ApprovalProof). */
         post: operations["acceptLoan"];
         delete?: never;
         options?: never;
@@ -689,7 +689,7 @@ export interface paths {
         /** @description The caller's saved recipients with the recipient's current display name and the full reference they saved. */
         get: operations["listBeneficiaries"];
         put?: never;
-        /** @description Save a wallet reference or (phase H) a ten-digit account number under a nickname (1–30 characters). Exactly one of reference or accountNumber. Saving by number uses the same lookup budget as reviews. 404 for an unknown wallet, 422 SELF_TRANSFER for your own, 429 at 50 saved. Saving one already saved returns 200 with the existing id. A reused key with other details is 409. Moves no money; sending still needs review and confirmation. */
+        /** @description Save a wallet reference or (phase H) a ten-digit account number under a nickname (1–30 characters). Exactly one of reference or accountNumber. Saving by number uses the same lookup budget as reviews. 404 for an unknown wallet, 422 SELF_TRANSFER for your own, 429 at 50 saved. Saving one already saved returns 200 with the existing id. A reused key with other details is 409. Moves no money; sending still needs review and confirmation. Since phase I, saving needs its own approval (pin or passkey), which never approves a payment. */
         post: operations["saveBeneficiary"];
         delete?: never;
         options?: never;
@@ -721,7 +721,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Newest 50 messages (TRANSFER_RECEIVED, BILL_PAID, BILL_FAILED from payments; APPROVED and REJECTED from Verify) with read state, the unread count, and reminders (LOAN_DUE, LOAN_OVERDUE) for unpaid installments due within seven Lagos days. Reminders have no id and go once paid. */
+        /** @description Newest 50 messages (TRANSFER_RECEIVED, BILL_PAID, BILL_FAILED from payments; APPROVED and REJECTED from Verify; security alerts from phase I) with read state, the unread count, and reminders (LOAN_DUE, LOAN_OVERDUE) for unpaid installments due within seven Lagos days. Reminders have no id and go once paid. */
         get: operations["customerInbox"];
         put?: never;
         post?: never;
@@ -758,6 +758,227 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["readAllInbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Phase I Security Centre. PIN, freeze and lock state, passkeys, signed-in sessions and the newest 30 security events. */
+        get: operations["securityCentre"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/security/reauth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Re-enter the password. Fresh for five minutes for this session only; needed before PIN setup, reset, passkey registration and unfreeze. 403 REAUTH_FAILED; shares the login throttle (429). */
+        post: operations["securityReauth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/security/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Create the first PIN (or a new one after an approved recovery) after a fresh reauth. 403 REAUTH_REQUIRED, 409 when a PIN exists, 422 PIN_INVALID, 503 SECURITY_UNAVAILABLE. */
+        post: operations["createPin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/security/pin/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Change the PIN with the current PIN. A wrong current PIN counts as a failed attempt. */
+        post: operations["changePin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/security/recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Forgot PIN. Opens one staff recovery review; staff never see or set the PIN. Returns the recovery state. */
+        post: operations["requestPinRecovery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/security/freeze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Emergency freeze. Blocks every outgoing action at once; incoming money still arrives. No body. */
+        post: operations["freezeAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/security/unfreeze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Needs a fresh reauth and an approval proof (ApprovalProof body). */
+        post: operations["unfreezeAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/security/sign-out-everywhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Ends every session of this customer, including this one, and clears the cookie. */
+        post: operations["signOutEverywhere"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/security/sessions/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Ends one of your other sessions. 404 for anyone else's. */
+        post: operations["revokeSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/security/passkeys/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description WebAuthn creation options after a fresh reauth and the PIN. Only at http://localhost:PORT (409 PASSKEY_UNAVAILABLE elsewhere). */
+        post: operations["passkeyRegistrationOptions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/security/passkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Verify and store the attestation for a registration challenge. UV and UP required. Body up to 16 KiB. */
+        post: operations["addPasskey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/security/passkeys/{id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Remove one of your passkeys. */
+        post: operations["removePasskey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/security/approval-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description A single-use, two-minute WebAuthn challenge bound to one action (operation and subject, for example TRANSFER and the review id). The confirm request must describe the same action. */
+        post: operations["approvalOptions"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1001,10 +1222,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/command/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Needs SECURITY_REVIEW. Open PIN recovery requests (masked), recent security activity and the Shield observation summary. Audited. */
+        get: operations["commandSecurity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/command/security/recoveries/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Needs SECURITY_REVIEW and a fresh authenticator code (403 STEP_UP_REQUIRED). APPROVE ends the customer's sessions and lets them set a new PIN after a password check; staff never see or set the PIN. Audited. */
+        post: operations["commandDecideRecovery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Six-digit transaction PIN. Never stored or logged; Java keeps only a peppered Argon2id verifier. */
+        Pin: string;
+        /** @description A WebAuthn assertion for a challenge from /customer/security/approval-options, bound to this exact action. User verification is required and checked by the server. */
+        PasskeyAssertion: {
+            challengeId: components["schemas"]["Id"];
+            /** @description PublicKeyCredential JSON (id, rawId, type, response.clientDataJSON, authenticatorData, signature, userHandle) */
+            credential: Record<string, never>;
+        };
+        /** @description Exactly one of pin or passkey. Approves only this request; there is no approval window. */
+        ApprovalProof: {
+            pin?: components["schemas"]["Pin"];
+            passkey?: components["schemas"]["PasskeyAssertion"];
+        };
+        SecurityCentre: {
+            pinSet: boolean;
+            credentialVersion?: number;
+            frozen: boolean;
+            /** Format: date-time */
+            frozenAt?: string | null;
+            /** Format: date-time */
+            lockedUntil?: string | null;
+            recoveryRequired: boolean;
+            failures: number;
+            /** @description Password re-entered in the last five minutes for this session */
+            reauthenticated: boolean;
+            /** @description Staff approved a recovery; a new PIN may be set after a fresh password check */
+            resetAllowed: boolean;
+            /** @enum {string|null} */
+            recovery?: "PENDING" | "APPROVED" | "REJECTED" | "COMPLETED" | null;
+            /** @description False when the server has no PIN pepper; PIN actions then fail closed */
+            pinAvailable: boolean;
+            /** @description True only when the page is opened at http://localhost:PORT */
+            passkeysAvailable: boolean;
+            passkeys: {
+                id: components["schemas"]["Id"];
+                label: string;
+                /** Format: date-time */
+                createdAt: string;
+                lastUsedAt: string;
+            }[];
+            sessions: {
+                id: components["schemas"]["Id"];
+                label: string;
+                /** Format: date-time */
+                signedInAt: string;
+                /** Format: date-time */
+                activeUntil: string;
+                current: boolean;
+            }[];
+            events: {
+                id: components["schemas"]["Id"];
+                kind: string;
+                alert: boolean;
+                detail?: string | null;
+                /** Format: date-time */
+                at: string;
+            }[];
+        };
         Session: {
             /** Format: date-time */
             expiresAt: string;
@@ -1012,15 +1325,23 @@ export interface components {
             accounts: components["schemas"]["Accounts"];
         };
         Problem: {
-            /** @description Customer codes include UNAUTHENTICATED, LOGIN_FAILED, FORBIDDEN, MALFORMED, INVALID_INPUT, PASSWORD_REJECTED, RATE_LIMITED and UNAVAILABLE */
+            /** @description Customer codes include UNAUTHENTICATED, LOGIN_FAILED, FORBIDDEN, MALFORMED, INVALID_INPUT, PASSWORD_REJECTED, RATE_LIMITED and UNAVAILABLE. Phase I approval codes: APPROVAL_REQUIRED (403, methods), PIN_SETUP_REQUIRED (428, resetAllowed), INVALID_PIN and INVALID_PASSKEY (403, attemptsRemaining, warning), TEMPORARILY_LOCKED (423, retryAt or recoveryRequired), FROZEN (423), REAUTH_REQUIRED and REAUTH_FAILED (403), PIN_INVALID (422, reason SIX_DIGITS or TOO_SIMPLE), PASSKEY_UNAVAILABLE (409, hint) and SECURITY_UNAVAILABLE (503, no PIN pepper). */
             code: string;
+            methods?: ("PIN" | "PASSKEY")[];
+            attemptsRemaining?: number;
+            warning?: boolean;
+            /** Format: date-time */
+            retryAt?: string;
+            recoveryRequired?: boolean;
+            resetAllowed?: boolean;
+            hint?: string;
             retryable: boolean;
             traceId: components["schemas"]["Id"];
             /**
-             * @description Only with PASSWORD_REJECTED
+             * @description With PASSWORD_REJECTED or PIN_INVALID
              * @enum {string}
              */
-            reason?: "TOO_SHORT" | "TOO_LONG" | "CONTAINS_NAME" | "COMMON" | "TOO_SIMPLE";
+            reason?: "TOO_SHORT" | "TOO_LONG" | "CONTAINS_NAME" | "COMMON" | "TOO_SIMPLE" | "SIX_DIGITS";
             /** @description Only with RATE_LIMITED */
             retryAfterSeconds?: number;
         };
@@ -1216,8 +1537,8 @@ export interface components {
              */
             id: string | null;
             /** @enum {string} */
-            source: "PAYMENTS" | "VERIFY" | "REMINDER";
-            /** @description TRANSFER_RECEIVED, BILL_PAID or BILL_FAILED from payments, the Verify outcome, or LOAN_DUE and LOAN_OVERDUE for reminders */
+            source: "PAYMENTS" | "VERIFY" | "REMINDER" | "SECURITY";
+            /** @description TRANSFER_RECEIVED, BILL_PAID or BILL_FAILED from payments, the Verify outcome, LOAN_DUE and LOAN_OVERDUE for reminders, or a security alert kind (PIN_CREATED, PIN_CHANGED, PIN_RESET, LOCKED, FROZEN, UNFROZEN, PASSKEY_ADDED, PASSKEY_REMOVED, SIGNED_OUT_EVERYWHERE, RECOVERY_*) */
             kind: string;
             /** Format: int64 */
             amountKobo: number | null;
@@ -2116,7 +2437,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApprovalProof"];
+            };
+        };
         responses: {
             /** @description Replay of the original decision */
             200: {
@@ -2304,7 +2629,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApprovalProof"];
+            };
+        };
         responses: {
             /** @description Failed with hold released */
             200: {
@@ -2477,6 +2806,8 @@ export interface operations {
                 "application/json": {
                     /** Format: int64 */
                     amountKobo: number;
+                    pin?: components["schemas"]["Pin"];
+                    passkey?: components["schemas"]["PasskeyAssertion"];
                 };
             };
         };
@@ -2526,6 +2857,8 @@ export interface operations {
                 "application/json": {
                     /** Format: int64 */
                     amountKobo: number;
+                    pin?: components["schemas"]["Pin"];
+                    passkey?: components["schemas"]["PasskeyAssertion"];
                 };
             };
         };
@@ -2656,7 +2989,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApprovalProof"];
+            };
+        };
         responses: {
             /** @description Replay */
             200: {
@@ -2723,6 +3060,8 @@ export interface operations {
                 "application/json": {
                     /** Format: int64 */
                     amountKobo: number;
+                    pin?: components["schemas"]["Pin"];
+                    passkey?: components["schemas"]["PasskeyAssertion"];
                 };
             };
         };
@@ -2872,6 +3211,8 @@ export interface operations {
                     reference?: string;
                     accountNumber?: components["schemas"]["AccountNumber"];
                     nickname: string;
+                    pin?: components["schemas"]["Pin"];
+                    passkey?: components["schemas"]["PasskeyAssertion"];
                 };
             };
         };
@@ -3004,6 +3345,388 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+        };
+    };
+    securityCentre: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityCentre"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    securityReauth: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                /** @description Exactly one proof from the current session. */
+                "X-CSRF-Token": components["parameters"]["Proof"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Reauthenticated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    createPin: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                /** @description Exactly one proof from the current session. */
+                "X-CSRF-Token": components["parameters"]["Proof"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    pin: components["schemas"]["Pin"];
+                };
+            };
+        };
+        responses: {
+            /** @description PIN set */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changePin: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                /** @description Exactly one proof from the current session. */
+                "X-CSRF-Token": components["parameters"]["Proof"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    currentPin: components["schemas"]["Pin"];
+                    newPin: components["schemas"]["Pin"];
+                };
+            };
+        };
+        responses: {
+            /** @description Changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            423: components["responses"]["Error"];
+            428: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    requestPinRecovery: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                /** @description Exactly one proof from the current session. */
+                "X-CSRF-Token": components["parameters"]["Proof"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recovery state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    freezeAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                /** @description Exactly one proof from the current session. */
+                "X-CSRF-Token": components["parameters"]["Proof"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Frozen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    unfreezeAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                /** @description Exactly one proof from the current session. */
+                "X-CSRF-Token": components["parameters"]["Proof"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalProof"];
+            };
+        };
+        responses: {
+            /** @description Unfrozen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            423: components["responses"]["Error"];
+            428: components["responses"]["Error"];
+        };
+    };
+    signOutEverywhere: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                /** @description Exactly one proof from the current session. */
+                "X-CSRF-Token": components["parameters"]["Proof"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed out */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    revokeSession: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                /** @description Exactly one proof from the current session. */
+                "X-CSRF-Token": components["parameters"]["Proof"];
+            };
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    passkeyRegistrationOptions: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                /** @description Exactly one proof from the current session. */
+                "X-CSRF-Token": components["parameters"]["Proof"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    pin: components["schemas"]["Pin"];
+                };
+            };
+        };
+        responses: {
+            /** @description challengeId and publicKey creation options (userVerification required) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            423: components["responses"]["Error"];
+        };
+    };
+    addPasskey: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                /** @description Exactly one proof from the current session. */
+                "X-CSRF-Token": components["parameters"]["Proof"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    challengeId: components["schemas"]["Id"];
+                    label: string;
+                    credential: Record<string, never>;
+                };
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    removePasskey: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                /** @description Exactly one proof from the current session. */
+                "X-CSRF-Token": components["parameters"]["Proof"];
+            };
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    approvalOptions: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                /** @description Exactly one proof from the current session. */
+                "X-CSRF-Token": components["parameters"]["Proof"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {unknown} */
+                    operation: "TRANSFER" | "BILL" | "SAVINGS_DEPOSIT" | "SAVINGS_WITHDRAWAL" | "LOAN_ACCEPT" | "LOAN_REPAY" | "RECIPIENT_SAVE" | "UNFREEZE";
+                    subject: string;
+                };
+            };
+        };
+        responses: {
+            /** @description challengeId and publicKey request options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            423: components["responses"]["Error"];
         };
     };
     startStaffEnrollment: {
@@ -3419,6 +4142,66 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+        };
+    };
+    commandSecurity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Security queue */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    commandDecideRecovery: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: components["parameters"]["Origin"];
+                /** @description Exactly one proof from the current session. */
+                "X-CSRF-Token": components["parameters"]["Proof"];
+            };
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {unknown} */
+                    decision: "APPROVE" | "REJECT";
+                };
+            };
+        };
+        responses: {
+            /** @description Decided */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        outcome: string;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
 }

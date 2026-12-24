@@ -62,8 +62,10 @@ class AccountNumbersHttpTests extends CustomerHttpTest {
         assertThat(adminLong("SELECT coalesce(sum(e.delta_kobo), 0) FROM payments.entry e JOIN payments.payment p "
                 + "ON p.id = e.payment_id WHERE p.reference = '" + transaction + "'")).isZero();
         var inbox = read(get(C + "inbox", bisi.cookie()));
-        assertThat(inbox.get("items").size()).as("one recipient notification").isEqualTo(1);
-        assertThat(inbox.get("items").get(0).get("kind").asString()).isEqualTo("TRANSFER_RECEIVED");
+        var payments = new java.util.ArrayList<JsonNode>();
+        inbox.get("items").forEach(i -> { if ("PAYMENTS".equals(i.get("source").asString())) payments.add(i); });
+        assertThat(payments).as("one recipient notification (security alerts aside)").hasSize(1);
+        assertThat(payments.getFirst().get("kind").asString()).isEqualTo("TRANSFER_RECEIVED");
 
         var sent = statement(ada).get("items").get(0);
         assertThat(sent.get("deltaKobo").asLong()).isEqualTo(-2_000_000);

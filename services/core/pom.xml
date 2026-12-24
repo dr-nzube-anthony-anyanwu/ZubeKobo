@@ -89,6 +89,12 @@
 					<artifactId>bcprov-jdk18on</artifactId>
 					<version>1.87</version>
 				</dependency>
+				<!-- Phase I: server-side WebAuthn verification for passkeys (Apache-2.0). -->
+				<dependency>
+					<groupId>com.webauthn4j</groupId>
+					<artifactId>webauthn4j-core</artifactId>
+					<version>0.32.1.RELEASE</version>
+				</dependency>
 				<dependency>
 					<groupId>org.springframework.boot</groupId>
 					<artifactId>spring-boot-starter-flyway</artifactId>

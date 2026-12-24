@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { PIN, setUpPin, approve } = require('./zk-pin.cjs');
 
 const origin = 'http://127.0.0.1:8080';
 const app = origin;
@@ -41,6 +42,8 @@ async function signup(browser, width, username, display) {
   await page.check('#accept');
   await page.click('button[type=submit]');
   await page.waitForURL(app + '/dashboard');
+  await setUpPin(page, password, app);
+  await page.goto(app + '/dashboard');
   await page.waitForSelector('[data-testid=account-number]');
   return page;
 }
@@ -49,8 +52,15 @@ const api = (page, p) => page.evaluate(async q => (await fetch('/api/v1/customer
 const status = (page, part) => page.waitForFunction(p => [...document.querySelectorAll('[role=status]')].some(s => s.textContent.includes(p)), part);
 
 async function noOverflow(page, label) {
-  const [scroll, inner] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
-  assert.ok(scroll <= inner, `${label}: page is ${scroll}px wide in a ${inner}px window`);
+  const [scroll, inner, widest] = await page.evaluate(() => {
+    // Name the deepest element that ends past the window, so a failure points at its cause.
+    const over = [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 0.5);
+    const leaf = over.filter(e => !over.some(o => o !== e && e.contains(o)))[0];
+    const name = leaf ? leaf.tagName.toLowerCase() + (leaf.dataset.testid ? `[${leaf.dataset.testid}]` : '')
+      + ` "${(leaf.textContent || '').trim().slice(0, 40)}"` : 'none';
+    return [document.documentElement.scrollWidth, window.innerWidth, name];
+  });
+  assert.ok(scroll <= inner, `${label}: page is ${scroll}px wide in a ${inner}px window (widest: ${widest})`);
 }
 
 async function threeWidths(page, name) {
@@ -140,7 +150,7 @@ async function run() {
     assert.equal((await api(ada, 'me')).wallet.availableKobo, 10_000_000, 'review and edit moved nothing');
     await ada.click('[data-testid=send-form] button[type=submit]');
     await ada.waitForSelector('[data-testid=review]');
-    await ada.click('[data-testid=confirm]');
+    await approve(ada);
     await ada.waitForSelector('[data-testid=receipt]');
     assert.equal(await ada.evaluate(() => document.activeElement.id), 'receipt-title', 'focus moves to the receipt');
     assert.equal(await ada.textContent('[data-testid=receipt-title]'), 'Transfer successful');
@@ -169,7 +179,7 @@ async function run() {
     // ---- a decline moves nothing and says why
     await ada.click('button:has-text("Send another")');
     await review(ada, bisiNumber, '30,000');
-    await ada.click('[data-testid=confirm]');
+    await approve(ada);
     await ada.waitForSelector('[data-testid=receipt-declined]');
     assert.equal(await ada.textContent('[data-testid=receipt-title]'), 'Transfer declined');
     assert.ok((await ada.textContent('[data-testid=receipt]')).includes('per-payment limit of ' + naira(limits.perPaymentKobo)), 'decline gives the limit');
@@ -189,13 +199,16 @@ async function run() {
       await route.continue();
     });
     await review(ada, bisiNumber, '1,000');
-    await ada.click('[data-testid=confirm]');
-    await ada.waitForSelector('[data-testid=retry]');
-    assert.equal(await ada.textContent('#review-title'), 'We’re checking the payment');
+    await approve(ada);
+    await ada.waitForSelector('[data-testid=approve-pin]:has-text("Retry safely with PIN")');
+    assert.equal(await ada.textContent('#review-title'), 'Checking your payment. Please don’t send again.');
+    // Going back would drop the retry key, so the second action is to check recent transfers instead.
+    assert.equal(await ada.locator('[data-testid=approve] button:has-text("Edit details")').count(), 0);
+    assert.equal(await ada.locator('[data-testid=approve] button:has-text("Check recent transfers")').count(), 1);
     assert.equal(await ada.evaluate(() => document.activeElement.id), 'review-title');
     await ada.screenshot({path: path.join(shots, 'send-uncertain-1440.png'), fullPage: true});
     assert.equal((await api(ada, 'me')).wallet.availableKobo, 9_400_000, 'Java posted the first attempt');
-    await ada.click('[data-testid=retry]');
+    await approve(ada);
     await ada.waitForSelector('[data-testid=receipt]');
     assert.equal(await ada.textContent('[data-testid=receipt-title]'), 'Transfer successful');
     await ada.unroute('**/api/v1/customer/transfer-intents/*/confirm');
@@ -210,18 +223,20 @@ async function run() {
     await ada.route('**/api/v1/customer/transfer-intents/*/confirm', route => route.fulfill({status: 422,
       contentType: 'application/json', body: JSON.stringify({code: 'INTENT_EXPIRED', retryable: false, traceId: crypto.randomUUID()})}));
     await review(ada, bisiNumber, '2,000');
-    await ada.click('[data-testid=confirm]');
+    await approve(ada);
     await status(ada, 'review expired');
     assert.equal(await ada.inputValue('#send-amount'), '2,000');
     await ada.unroute('**/api/v1/customer/transfer-intents/*/confirm');
     console.log('expired: back to the form with the details kept');
 
     // ---- saved recipients fill the reference; review is still required
-    await ada.evaluate(async ref => {
+    // Saving a recipient needs its own approval since phase I, so the PIN travels with this request.
+    const saved = await ada.evaluate(async ([ref, pin]) => {
       const me = await (await fetch('/api/v1/customer/me')).json();
-      await fetch('/api/v1/customer/beneficiaries', {method: 'POST', headers: {'Content-Type': 'application/json',
-        'X-CSRF-Token': me.csrfToken, 'Idempotency-Key': crypto.randomUUID()}, body: JSON.stringify({reference: ref, nickname: 'Bisi from school'})});
-    }, bisiRef);
+      return (await fetch('/api/v1/customer/beneficiaries', {method: 'POST', headers: {'Content-Type': 'application/json',
+        'X-CSRF-Token': me.csrfToken, 'Idempotency-Key': crypto.randomUUID()}, body: JSON.stringify({reference: ref, nickname: 'Bisi from school', pin})})).status;
+    }, [bisiRef, PIN]);
+    assert.equal(saved, 201, 'saved by reference with the PIN');
     await ada.goto(app + '/send');
     await ada.waitForSelector('#saved');
     await ada.fill('#send-reference', '');

@@ -216,7 +216,7 @@
     $('who').textContent = me.data.username;
     if (me.data.factorResetRequired) return startReset();
     show('board');
-    await Promise.all([overview(generation), activity(generation), reviews(generation), audit(generation)]);
+    await Promise.all([overview(generation), activity(generation), reviews(generation), security(generation), audit(generation)]);
   }
 
   function card(title, value, detail, tone) {
@@ -335,6 +335,71 @@
         : `Rejected · ${item.customer} stays at ${result.data.tier.replace('_', ' ').toLowerCase()}.`, true);
     } else if (result.data.code === 'ALREADY_DECIDED' || result.status === 404) {
       status('This application was already decided.');
+    } else {
+      status(explain(result, 'The decision was not recorded. Nothing changed.'));
+    }
+    await load();
+  }
+
+  // ---- phase I: PIN resets, Shield observations and security activity (SECURITY_REVIEW) -----------
+  const SECURITY_WORDS = { PIN_CREATED: 'PIN created', PIN_CHANGED: 'PIN changed', PIN_RESET: 'New PIN after a reset',
+    PIN_WARNING: 'Three wrong PINs', LOCKED: 'Approvals locked', FROZEN: 'Payments frozen', UNFROZEN: 'Payments unfrozen',
+    RECOVERY_REQUESTED: 'PIN reset requested', RECOVERY_APPROVED: 'PIN reset approved', RECOVERY_REJECTED: 'PIN reset rejected',
+    PASSKEY_ADDED: 'Passkey added', PASSKEY_REMOVED: 'Passkey removed', SESSION_REVOKED: 'Session ended',
+    SIGNED_OUT_EVERYWHERE: 'Signed out everywhere', APPROVED: 'Payment approved', SHIELD_FLAG: 'Shield observation' };
+  const SHIELD_WORDS = { LARGE_VS_USUAL: 'Larger than usual', NEW_RECIPIENT: 'New recipient', VELOCITY: 'Many payments quickly',
+    RECENT_FAILURES: 'After wrong PINs', RECENT_RECOVERY: 'Soon after a PIN reset', UNFAMILIAR_DEVICE: 'Unfamiliar device' };
+
+  async function security(generation) {
+    const allowed = state.permissions.includes('SECURITY_REVIEW');
+    $('securityPanel').hidden = !allowed;
+    if (!allowed) return;
+    const result = await api('GET', '/security');
+    if (generation !== state.generation || result.status !== 200) return;
+    const { recoveries, shield, activity } = result.data;
+    $('recoveriesEmpty').hidden = recoveries.length > 0;
+    $('recoveryList').replaceChildren(...recoveries.map(recoveryCard));
+    $('shieldEmpty').hidden = shield.length > 0;
+    $('shieldList').replaceChildren(...shield.map(s => el('li', `${SHIELD_WORDS[s.reason] || s.reason} · ${s.count}`)));
+    $('securityFeedEmpty').hidden = activity.length > 0;
+    $('securityFeed').replaceChildren(...activity.map(a => el('li', `${when(a.at)} · ${SECURITY_WORDS[a.kind] || a.kind} · ${a.customer}`)));
+  }
+
+  function recoveryCard(item) {
+    const box = el('article', null, 'review');
+    box.setAttribute('data-recovery', '');
+    box.append(el('h3', `${item.customer} · PIN reset`));
+    const facts = el('dl');
+    for (const [term, value] of [['Asked', when(item.requestedAt)], ['Wrong PINs today', String(item.failuresToday)],
+      ['Lockouts today', String(item.lockoutsToday)]]) {
+      facts.append(el('dt', term), el('dd', value));
+    }
+    const row = el('div', null, 'decide');
+    const approve = el('button', 'Approve reset', 'primary');
+    approve.type = 'button';
+    const reject = el('button', 'Reject');
+    reject.type = 'button';
+    approve.addEventListener('click', guarded(approve, () => decideRecovery(item, 'APPROVE')));
+    reject.addEventListener('click', guarded(reject, () => decideRecovery(item, 'REJECT')));
+    row.append(approve, reject);
+    box.append(facts, row);
+    return box;
+  }
+
+  async function decideRecovery(item, decision) {
+    const path = `/security/recoveries/${item.id}/decision`;
+    let result = await api('POST', path, { decision });
+    if (result.status === 403 && result.data.code === 'STEP_UP_REQUIRED') {
+      if (!(await stepUp())) return;
+      result = await api('POST', path, { decision });
+    }
+    if (result.status === 401) return sessionEnded();
+    if (result.status === 200) {
+      status(result.data.outcome === 'APPROVED'
+        ? `Reset approved · ${item.customer} is signed out and can choose a new PIN after their password.`
+        : `Reset rejected · ${item.customer} keeps their current PIN.`, true);
+    } else if (result.data.code === 'ALREADY_DECIDED' || result.status === 404) {
+      status('This reset was already decided.');
     } else {
       status(explain(result, 'The decision was not recorded. Nothing changed.'));
     }

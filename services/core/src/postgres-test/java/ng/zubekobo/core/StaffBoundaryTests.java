@@ -32,7 +32,7 @@ class StaffBoundaryTests {
                     var migrations = Flyway.configure().dataSource(db.getJdbcUrl(), db.getUsername(), db.getPassword())
                             .initSql("SET ROLE zk_" + schema + "_owner").defaultSchema(schema)
                             .createSchemas(false).locations("classpath:db/" + schema).cleanDisabled(true).load();
-                    assertThat(migrations.migrate().migrationsExecuted).isEqualTo(staff ? 3 : 6);
+                    assertThat(migrations.migrate().migrationsExecuted).isEqualTo(staff ? 4 : 6); // staff V1–V4
                     migrations.validate();
                     assertThat(migrations.migrate().migrationsExecuted).isZero();
                 }

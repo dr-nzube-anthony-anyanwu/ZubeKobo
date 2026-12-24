@@ -248,6 +248,37 @@ class CommandHttpTests extends CustomerHttpTest {
             assertThat(expected.getMessage()).contains("append-only");
         }
 
+        // ---- Phase I: Forgot PIN is reviewed by a person who never sees or chooses the PIN
+        assertThat(staffGet(C + "/security", reviewer.cookie()).statusCode()).as("needs SECURITY_REVIEW").isEqualTo(403);
+        reauth(bisi, passwords.get("c_cmd_bisi"));
+        var requested = raw("/api/v1/customer/security/recovery", bisi, null, null);
+        assertThat(read(requested).get("recovery").asString()).isEqualTo("PENDING");
+        StaffBootstrap.grant(db.getJdbcUrl(), db.getUsername(), db.getPassword(), "SECURITY_REVIEW");
+        while (Totp.currentStep(Instant.now().getEpochSecond()) < loginStep + 1) Thread.sleep(250);
+        var guard = staffSignIn("code", Totp.code(secret, loginStep + 2));
+        var securityQueue = read(staffGet(C + "/security", guard.cookie()));
+        assertThat(securityQueue.get("recoveries").size()).isOne();
+        assertThat(securityQueue.toString()).doesNotContain("c_cmd_bisi").doesNotContain("Bisi C").doesNotContain(PIN);
+        String recoveryId = securityQueue.get("recoveries").get(0).get("id").asString();
+        String recoveryDecision = C + "/security/recoveries/" + recoveryId + "/decision";
+        assertThat(staffPost(recoveryDecision, guard.cookie(), null, "{\"decision\":\"APPROVE\"}").statusCode()).isEqualTo(403);
+        var granted = staffPost(recoveryDecision, guard.cookie(), guard.csrf(), "{\"decision\":\"APPROVE\"}");
+        assertThat(granted.statusCode()).as(granted.body()).isEqualTo(200);
+        assertThat(read(granted).get("outcome").asString()).isEqualTo("APPROVED");
+        assertThat(staffPost(recoveryDecision, guard.cookie(), guard.csrf(), "{\"decision\":\"REJECT\"}").statusCode()).isEqualTo(409);
+        assertThat(get("/api/v1/customer/me", bisi.cookie()).statusCode()).as("every customer session ended").isEqualTo(401);
+        var back = signIn("c_cmd_bisi", passwords.get("c_cmd_bisi"));
+        var state = read(get("/api/v1/customer/security", back.cookie()));
+        assertThat(state.get("pinSet").asBoolean()).isFalse();
+        assertThat(state.get("resetAllowed").asBoolean()).isTrue();
+        assertThat(raw("/api/v1/customer/security/pin", back, "{\"pin\":\"615204\"}", null).statusCode())
+                .as("a fresh password check is still needed").isEqualTo(403);
+        setUpPin(back, passwords.get("c_cmd_bisi"), "615204");
+        assertThat(read(get("/api/v1/customer/security", back.cookie())).get("resetAllowed").asBoolean()).isFalse();
+        assertThat(read(get("/api/v1/customer/inbox", back.cookie())).get("items").toString())
+                .contains("RECOVERY_APPROVED").contains("PIN_RESET");
+        assertThat(auditCount("target='PIN_RECOVERY' AND outcome='SUCCEEDED' AND permission='SECURITY_REVIEW'")).isOne();
+
         // ---- revocation applies on the next request
         StaffBootstrap.revoke(db.getJdbcUrl(), db.getUsername(), db.getPassword(), "VERIFY_REVIEW");
         assertThat(staffGet(C + "/reviews", reviewer.cookie()).statusCode()).isEqualTo(401);

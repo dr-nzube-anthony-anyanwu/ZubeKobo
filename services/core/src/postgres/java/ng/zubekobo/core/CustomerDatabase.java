@@ -10,8 +10,10 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.stereotype.Component;
 
 /**
- * A small pool for registered customer work. Each connection switches into zk_customer_app, which
+ * A small pool for registered customer work. Each connection switches into zk_customer_approved, which
  * the runtime login can assume but does not inherit. The demo pool never carries these privileges.
+ * Phase I: zk_customer_approved is zk_customer_app plus the money functions. Builds before phase I use
+ * zk_customer_app and never check transaction approval, so after the upgrade they cannot move money.
  * Not exposed as a DataSource bean, so Spring's own demo DataSource stays unchanged.
  */
 @Component
@@ -33,7 +35,7 @@ class CustomerDatabase {
         config.setUsername(username);
         config.setPassword(password);
         config.setMaximumPoolSize(3);
-        config.setConnectionInitSql("SET ROLE zk_customer_app; SET lock_timeout = '5s'");
+        config.setConnectionInitSql("SET ROLE zk_customer_approved; SET lock_timeout = '5s'");
         pool = new HikariDataSource(config);
         sql = new JdbcTemplate(pool);
         transactions = new DataSourceTransactionManager(pool);

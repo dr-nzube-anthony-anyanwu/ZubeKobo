@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { AppShell } from "@/components/AppShell";
+import { Approve } from "@/components/Approve";
 import { Button, LinkButton } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { Icon } from "@/components/Icon";
 import { Status } from "@/components/Status";
 import { call, explain, type Limits, type Loan, type LoanQuote, type Loans, type Me, type Problem, type Result } from "@/lib/api";
+import { refusal, type Proof } from "@/lib/approval";
 import { formatDate, formatDateTime, formatKobo, toKobo } from "@/lib/money";
 import { useKeyedCall } from "@/lib/useKeyedCall";
 import { useSession } from "@/lib/useSession";
@@ -79,24 +81,31 @@ export default function LoansPage() {
     }
   }
 
-  async function accept(q: LoanQuote) {
-    if (busy) return;
+  async function accept(q: LoanQuote, proof: Proof): Promise<Result<unknown> | null> {
+    if (busy) return null;
     setBusy(true);
     try {
-      const result = await keyed<{ loanId: string }>(`loan-quotes/${q.id}/accept`, csrf);
-      if (result?.status === 401) return session.ended();
+      const result = await keyed<{ loanId: string }>(`loan-quotes/${q.id}/accept`, csrf, null, proof);
+      if (refusal(result)) return result;
+      if (result?.status === 401) {
+        session.ended();
+        return null;
+      }
       if (result && (result.status === 201 || result.status === 200)) {
         setQuote(null);
         const first = q.installments[0];
         status.say(`${formatKobo(q.principalKobo)} is now in your wallet.${first ? ` Your first repayment is ${formatKobo(first.amountKobo)} on ${formatDate(first.dueDate)}.` : ""}`, "ok");
       } else status.say(moneyError(result, "We could not open that loan."));
       await session.refresh();
+      return result;
     } finally {
       setBusy(false);
     }
   }
 
-  async function pay(event: FormEvent<HTMLFormElement>, loan: Loan) {
+  const [repaying, setRepaying] = useState<{ loan: Loan; amountKobo: number } | null>(null);
+
+  function pay(event: FormEvent<HTMLFormElement>, loan: Loan) {
     event.preventDefault();
     if (busy) return;
     const amountKobo = toKobo(repay);
@@ -104,15 +113,27 @@ export default function LoansPage() {
       status.say("Enter an amount in naira.");
       return;
     }
+    status.say("");
+    setRepaying({ loan, amountKobo });
+  }
+
+  async function approveRepay(p: { loan: Loan; amountKobo: number }, proof: Proof): Promise<Result<unknown> | null> {
+    const { loan, amountKobo } = p;
     setBusy(true);
     try {
-      const result = await keyed<unknown>(`loans/${loan.id}/repayments`, csrf, { amountKobo });
-      if (result?.status === 401) return session.ended();
+      const result = await keyed<unknown>(`loans/${loan.id}/repayments`, csrf, { amountKobo }, proof);
+      if (refusal(result)) return result;
+      setRepaying(null);
+      if (result?.status === 401) {
+        session.ended();
+        return null;
+      }
       if (result && (result.status === 201 || result.status === 200)) {
         setRepay("");
         status.say(amountKobo === loan.outstandingKobo ? "Loan fully repaid. Well done!" : `Repaid ${formatKobo(amountKobo)}. Thank you.`, "ok");
       } else status.say(moneyError(result, "That repayment could not be completed."));
       await session.refresh();
+      return result;
     } finally {
       setBusy(false);
     }
@@ -185,6 +206,21 @@ export default function LoansPage() {
                   {busy ? "Paying…" : "Repay from wallet"}
                 </Button>
               </form>
+              {repaying ? (
+                <div className="mt-4 rounded-2xl bg-soft p-4" data-testid="repay-approve">
+                  <p className="m-0 font-semibold">Repay {formatKobo(repaying.amountKobo)} from your wallet?</p>
+                  <p className="m-0 mt-1 text-sm text-muted">It pays the oldest installment first. No fee.</p>
+                  <Approve
+                    operation="LOAN_REPAY"
+                    subject={`${repaying.loan.id}:${repaying.amountKobo}`}
+                    csrf={csrf}
+                    busy={busy}
+                    confirmLabel="Repay with PIN"
+                    onCancel={() => setRepaying(null)}
+                    submit={(proof) => approveRepay(repaying, proof)}
+                  />
+                </div>
+              ) : null}
               <p className="m-0 mt-4 text-sm text-muted">Repayments are never taken automatically. They pay the oldest installment first.</p>
             </section>
           </aside>
@@ -219,14 +255,16 @@ export default function LoansPage() {
             ))}
           </ol>
           <p className="m-0 mt-4 text-sm text-muted">Simulated loan with fictional money: no credit check, no real lender. This offer expires at {formatDateTime(quote.expiresAt)}.</p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Button onClick={() => accept(quote)} disabled={busy} data-testid="loan-accept">
-              {busy ? "Opening…" : `Accept and receive ${formatKobo(quote.principalKobo)}`}
-            </Button>
-            <Button variant="outline" onClick={() => setQuote(null)} disabled={busy}>
-              Not now
-            </Button>
-          </div>
+          <Approve
+            operation="LOAN_ACCEPT"
+            subject={quote.id}
+            csrf={csrf}
+            busy={busy}
+            confirmLabel={`Accept ${formatKobo(quote.principalKobo)} with PIN`}
+            cancelLabel="Not now"
+            onCancel={() => setQuote(null)}
+            submit={(proof) => accept(quote, proof)}
+          />
         </section>
       ) : (
         <section aria-labelledby="quote-form-title" className="max-w-[640px] rounded-[var(--radius-panel)] border border-line bg-card p-6 sm:p-8">

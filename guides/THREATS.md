@@ -109,9 +109,9 @@ Commit the first submission intent before calling the provider. A crash immediat
 | Statement disagreeing with the balance | Built only from the wallet's own ledger lines; pending, failed and declined items carry a zero change | StatementInboxHttpTests, throwaway upgrade comparison |
 | Reading another customer's history or saved recipients | Every function resolves the customer from the session digest; ids from someone else give 404 | StatementInboxHttpTests |
 | Search used as a pattern attack | Text is length-limited and `%`, `_` and `\` are escaped, so search is literal | StatementInboxHttpTests |
-| Spreadsheet formula injection from names in CSV | Cells starting with = + - @ or a control character are prefixed with a quote; every cell is quoted | statement-browser-check |
+| Spreadsheet formula injection from names in CSV | Cells starting with = + - @ or a control character are prefixed with a quote; every cell is quoted | statement-inbox-web-browser-check (statement-browser-check until phase I) |
 | Forged notifications or recipients | Customers have no table privileges; only owner-defined triggers and functions write | StatementInboxHttpTests |
-| Saved recipient used to skip review | Choosing a saved recipient only fills the reference; review and confirmation are unchanged | statement-browser-check |
+| Saved recipient used to skip review | Choosing a saved recipient only fills the reference; review and confirmation are unchanged | statement-inbox-web-browser-check (statement-browser-check until phase I) |
 
 ## M5 slice 1 · Next.js customer pages at /preview (T08, T11)
 
@@ -179,3 +179,23 @@ Commit the first submission intent before calling the provider. A crash immediat
 | The new pages shadow API, demo or staff routes | Only the export's own page names (read from its files), `/_next/**` and `/brand/**` are routed to it; everything else keeps its handlers or is refused | WebPagesTests, WebSwitchHttpTests |
 | Old `/preview` links used as an open redirect | The 301 target is the validated path on this origin only; `//host` and encoded tricks never redirect off-site | WebPagesTests |
 | Weaker headers at `/` | The new pages' chain runs first at `/` with the same strict policy plus `font-src 'self'`; `/classic` keeps the previous policy | WebSwitchHttpTests |
+
+## Phase I · transaction approval and the Security Centre (T16, T17, security tests 01–16)
+
+| Threat | Control | Evidence |
+|---|---|---|
+| A stolen session sends money | Every money action needs its own proof in the same request: the six-digit PIN or a passkey assertion. No "verified for five minutes" window. A missing proof is 403 `APPROVAL_REQUIRED` at the service boundary | TransactionSecurityHttpTests (every protected route), security-web-browser-check |
+| A default, fake or skipped PIN | No PIN exists until the customer creates one after re-entering the password. Without one, money actions are 428 `PIN_SETUP_REQUIRED`. No OTP or fallback code exists. Without the pepper, PIN actions fail closed (503) | TransactionSecurityHttpTests |
+| Guessable PINs | Server screening refuses repeated digits, runs, repeating pairs and triples, and common PINs (422 `PIN_INVALID`) | TransactionSecurityHttpTests, security-web-browser-check |
+| PIN theft from the database or logs | Only an Argon2id verifier of an HMAC-SHA256(pepper) digest is stored. The pepper lives outside the database. PINs never appear in logs, URLs, browser storage, events, inbox or Command | log scan, storage assertion in security-web-browser-check, Shield and event record checks |
+| Guessing by retries, parallel requests or switching method | Durable attempts: PENDING counts as a failure, so parallel guesses cannot dodge the count. Warning at 3, a 15-minute lock at 5, staff recovery after the third lock in a day. The lock covers PIN and passkeys alike | TransactionSecurityHttpTests (parallel guesses), security-web-browser-check |
+| A proof reused for another action | A passkey challenge is single-use, expires in 2 minutes and is bound to the operation and its subject (review id, goal and amount, loan and amount, recipient). Changing any detail needs a new review and a new proof. A PIN approves only the request it travels in | TransactionSecurityHttpTests |
+| Trusting a browser success flag | The server verifies every WebAuthn response with webauthn4j: RP ID `localhost`, origin, challenge, signature, counter and user verification. A browser `true` is never accepted | security-web-browser-check (a tampered page's real unverified assertion and a bad signature both refused) |
+| Lost reply leads to double payment | A retry re-sends a proof with the same Idempotency-Key. The existing idempotent SQL replays the original result, so money moves once | TransactionSecurityHttpTests, savings-loans-web and bills-web checks |
+| A thief with the phone | Freeze blocks every outgoing action at once while incoming money still arrives. Unfreeze needs a fresh password and a proof. Sign out everywhere rotates the customer's auth version | TransactionSecurityHttpTests, security-web-browser-check |
+| Staff approving payments or learning PINs | Staff with `SECURITY_REVIEW` and a fresh authenticator code can only approve a reset request. Approval ends the customer's sessions, and the customer then sets a new PIN after a password check. Staff never see or set a PIN. Audited | CommandHttpTests |
+| An older build reopens unguarded debits after the upgrade | Money functions moved to `zk_customer_approved`. Older builds use `zk_customer_app`, cannot move money and refuse to start with customers on | olderBuildsCustomerRoleCannotMoveMoney, throwaway rollback rehearsal |
+| The previous pages bypass approval | `/classic` sends no proof, so Java refuses every money action there and the page says it is read-only | classic-readonly-browser-check |
+| Risk scoring blocks or leaks | Shield only observes: append-only records with decision `OBSERVED`, reasons from simple rules, no AI and no outbound calls | TransactionSecurityHttpTests (Shield) |
+
+Open: passkeys tested only with Chrome's virtual authenticator, not physical devices. No hosted origin, so passkeys work only at http://localhost:8080. Running the previous version's setup script would grant the money functions back to the old role (documented in [Phase I rollback](POSTGRES.md#phase-i--transaction-approval-local-upgrade-needs-your-approval)). Shield never blocks yet.

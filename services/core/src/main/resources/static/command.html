@@ -109,6 +109,20 @@
       <p id="reviewsEmpty" class="empty" hidden>No applications are waiting.</p>
     </section>
 
+    <section id="securityPanel" class="panel lowerPanel" hidden aria-labelledby="securityTitle">
+      <h2 id="securityTitle">PIN resets and security</h2>
+      <p>Customers who forgot their transaction PIN ask for a reset. Approving ends their sessions and lets them choose a new PIN after their password. You never see or set a PIN and cannot approve payments.</p>
+      <div id="recoveryList"></div>
+      <p id="recoveriesEmpty" class="empty" hidden>No PIN resets are waiting.</p>
+      <h3>Shield observations</h3>
+      <p class="small">Observation only: Shield never blocks a payment yet.</p>
+      <ul id="shieldList" class="feed"></ul>
+      <p id="shieldEmpty" class="empty" hidden>Nothing observed yet.</p>
+      <h3>Security activity</h3>
+      <ol id="securityFeed" class="feed"></ol>
+      <p id="securityFeedEmpty" class="empty" hidden>No security activity yet.</p>
+    </section>
+
     <div class="split">
       <section class="panel lowerPanel" aria-labelledby="activityTitle">
         <h2 id="activityTitle">Activity</h2>

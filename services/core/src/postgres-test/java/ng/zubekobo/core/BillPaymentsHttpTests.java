@@ -268,7 +268,7 @@ class BillPaymentsHttpTests extends CustomerHttpTest {
                 .statusCode()).isEqualTo(404);
         try (var c = DriverManager.getConnection(db.getJdbcUrl(), db.getUsername(), db.getPassword());
              var sql = c.createStatement()) {
-            sql.execute("SET ROLE zk_customer_app");
+            sql.execute("SET ROLE zk_customer_approved");
             for (String forbidden : new String[]{"SELECT payments.settle_bill(gen_random_uuid())",
                     "SELECT payments.release_bill(gen_random_uuid())", "UPDATE payments.bill SET state='POSTED'",
                     "SELECT * FROM payments.bills_due(10)"}) {

@@ -77,6 +77,12 @@ class CustomerApi {
     private static final String PERIOD = STATEMENT + "/period";
     private static final String RECIPIENTS = BASE + "/beneficiaries";
     private static final String INBOX = BASE + "/inbox";
+    // Phase I: transaction approval and the Security Centre.
+    private static final String SECURITY = BASE + "/security";
+    private static final String[] SECURITY_WRITES = {SECURITY + "/reauth", SECURITY + "/pin", SECURITY + "/pin/change",
+            SECURITY + "/recovery", SECURITY + "/freeze", SECURITY + "/unfreeze", SECURITY + "/sign-out-everywhere",
+            SECURITY + "/sessions/*/revoke", SECURITY + "/passkeys/options", SECURITY + "/passkeys",
+            SECURITY + "/passkeys/*/remove", SECURITY + "/approval-options"};
     // "/" shows these pages only while the new customer pages (WebPages) are off; /classic always does.
     static final String CLASSIC = "/classic";
     private static final String[] PAGES = {"/", "/index.html", CLASSIC, "/account.css", "/account.js"};
@@ -118,11 +124,15 @@ class CustomerApi {
     private final org.springframework.beans.factory.ObjectProvider<BillService> bills;
     private final SavingsLoans money;
     private final SecretKeySpec csrfKey;
+    private final TransactionSecurity security;
+    private final CustomerLogin reauth;
     private final String sessionCookie;
 
     CustomerApi(CustomerDatabase db, @Value("${zubekobo.customers.origin:loopback}") String origin,
                 @Value("${zubekobo.customers.key:}") String configuredKey,
-                org.springframework.beans.factory.ObjectProvider<BillService> bills, SavingsLoans money) {
+                org.springframework.beans.factory.ObjectProvider<BillService> bills, SavingsLoans money,
+                @Value("${zubekobo.security.pin-pepper:}") String pepper,
+                @Value("${zubekobo.security.pin-pepper-version:1}") int pepperVersion) {
         this.bills = bills;
         this.money = money;
         byte[] key;
@@ -145,6 +155,11 @@ class CustomerApi {
         transfers = new RegisteredTransfers(db);
         records = new CustomerRecords(db);
         csrfKey = new SecretKeySpec(key, "HmacSHA256");
+        security = new TransactionSecurity(db.sql, pepper, pepperVersion);
+        reauth = new CustomerLogin(db.sql, throttle);
+        if (!security.available()) {
+            LOG.warn("No PIN pepper configured (zubekobo.security.pin-pepper): PIN setup and approvals fail closed.");
+        }
     }
 
     // ---- security chains ---------------------------------------------------------------------
@@ -164,9 +179,10 @@ class CustomerApi {
                                 SAVINGS + "/*/close", LOAN_QUOTES, LOAN_QUOTES + "/*/accept", LOANS + "/*/repayments",
                                 RECIPIENTS, RECIPIENTS + "/*/remove", INBOX + "/*/read", INBOX + "/read-all")
                                 .permitAll()
+                        .requestMatchers(HttpMethod.POST, SECURITY_WRITES).permitAll()
                         .requestMatchers(HttpMethod.GET, ME, LIMITS, VERIFICATION, HISTORY, PAYMENTS, PAYMENTS + "/*",
                                 BILLERS, BILLS, BILLS + "/*", SAVINGS, SAVINGS + "/*/history", LOANS, STATEMENT, PERIOD,
-                                RECIPIENTS, INBOX).permitAll()
+                                RECIPIENTS, INBOX, SECURITY).permitAll()
                         .anyRequest().denyAll())
                 .build();
     }
@@ -372,6 +388,7 @@ class CustomerApi {
         if (previous != null) sessions.logout(previous);
         var session = result.session();
         long seconds = Math.max(1, session.absoluteUntil().getEpochSecond() - Instant.now().getEpochSecond());
+        labelSession(session.token(), request.getHeader("User-Agent"));
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, cookie(sessionCookie, session.token(), seconds).toString())
                 .body(new SignedIn(csrf(session.token()), session.idleUntil(), session.absoluteUntil()));
@@ -476,12 +493,18 @@ class CustomerApi {
     @PostMapping(CONFIRM)
     ResponseEntity<RegisteredTransfers.Receipt> confirm(@PathVariable String id, HttpServletRequest request,
                                                         HttpServletResponse response) {
-        noBody(request);
+        var proof = proofOf(request);
         String token = authorizedWrite(request);
         var keys = Collections.list(request.getHeaders("Idempotency-Key"));
         if (keys.size() != 1) throw new Malformed();
-        var decision = transfers.confirm(token, uuid(id), uuid(keys.getFirst()),
+        UUID intent = uuid(id);
+        approve(token, request, TransactionSecurity.Operation.TRANSFER, intent.toString(), proof);
+        var decision = transfers.confirm(token, intent, uuid(keys.getFirst()),
                 UUID.fromString(response.getHeader("X-Trace-Id")));
+        if (!decision.replay() && "POSTED".equals(decision.receipt().state())) {
+            security.observe(token, TransactionSecurity.Operation.TRANSFER, decision.receipt().amountKobo(),
+                    decision.receipt().counterparty() + decision.receipt().counterpartyReference());
+        }
         int status = decision.replay() ? 200 : "POSTED".equals(decision.receipt().state()) ? 201 : 422;
         return ResponseEntity.status(status).body(decision.receipt());
     }
@@ -531,12 +554,17 @@ class CustomerApi {
     @PostMapping(BILL_CONFIRM)
     ResponseEntity<BillService.Receipt> confirmBill(@PathVariable String id, HttpServletRequest request,
                                                     HttpServletResponse response) {
-        noBody(request);
+        var proof = proofOf(request);
         String token = authorizedWrite(request);
         var keys = Collections.list(request.getHeaders("Idempotency-Key"));
         if (keys.size() != 1) throw new Malformed();
-        var decision = billService().confirm(token, uuid(id), uuid(keys.getFirst()),
+        UUID intent = uuid(id);
+        approve(token, request, TransactionSecurity.Operation.BILL, intent.toString(), proof);
+        var decision = billService().confirm(token, intent, uuid(keys.getFirst()),
                 UUID.fromString(response.getHeader("X-Trace-Id")));
+        if (!decision.replay()) {
+            security.observe(token, TransactionSecurity.Operation.BILL, decision.receipt().amountKobo(), decision.receipt().meterNumber());
+        }
         int status = decision.replay() ? 200 : switch (decision.receipt().state()) {
             case "POSTED" -> 201;
             case "PENDING" -> 202;
@@ -559,6 +587,17 @@ class CustomerApi {
     }
 
     // ---- savings and loans (phase E) -----------------------------------------------------------------
+
+    /** The optional proof body of an approval-protected request: nothing, {pin} or {passkey}. */
+    private static Map<String, Object> proofOf(HttpServletRequest request) {
+        if (request.getContentLengthLong() <= 0 && request.getHeader("Transfer-Encoding") == null) return Map.of();
+        return TransactionSecurity.proof(body(request, Set.of(), Set.of("pin", "passkey")));
+    }
+
+    private String approve(String token, HttpServletRequest request, TransactionSecurity.Operation operation,
+                           String subject, Map<String, Object> proof) {
+        return security.approve(token, preAuth.expectedOrigin(request), operation, subject, proof);
+    }
 
     private static UUID key(HttpServletRequest request) {
         var keys = Collections.list(request.getHeaders("Idempotency-Key"));
@@ -604,8 +643,14 @@ class CustomerApi {
             return ResponseEntity.ok(Map.of("status", "CLOSED"));
         }
         if (!"deposits".equals(direction) && !"withdrawals".equals(direction)) throw new NotFound();
-        var data = body(request, Set.of("amountKobo"));
-        var result = money.moveSavings(token, uuid(id), key(request), kobo(data, "amountKobo"), "deposits".equals(direction));
+        var data = body(request, Set.of("amountKobo"), Set.of("pin", "passkey"));
+        long amount = kobo(data, "amountKobo");
+        UUID goal = uuid(id);
+        boolean deposit = "deposits".equals(direction);
+        var operation = deposit ? TransactionSecurity.Operation.SAVINGS_DEPOSIT : TransactionSecurity.Operation.SAVINGS_WITHDRAWAL;
+        approve(token, request, operation, goal + ":" + amount, TransactionSecurity.proof(data));
+        var result = money.moveSavings(token, goal, key(request), amount, deposit);
+        if (!result.replay()) security.observe(token, operation, amount, goal.toString());
         return ResponseEntity.status(result.replay() ? 200 : 201).body(Map.of("movementId", result.id()));
     }
 
@@ -626,9 +671,12 @@ class CustomerApi {
 
     @PostMapping(LOAN_QUOTES + "/{id}/accept")
     ResponseEntity<Map<String, Object>> acceptLoan(@PathVariable String id, HttpServletRequest request) {
-        noBody(request);
+        var proof = proofOf(request);
         String token = authorizedWrite(request);
-        var result = money.accept(token, uuid(id), key(request));
+        UUID quote = uuid(id);
+        approve(token, request, TransactionSecurity.Operation.LOAN_ACCEPT, quote.toString(), proof);
+        var result = money.accept(token, quote, key(request));
+        if (!result.replay()) security.observe(token, TransactionSecurity.Operation.LOAN_ACCEPT, 0, quote.toString());
         return ResponseEntity.status(result.replay() ? 200 : 201).body(Map.of("loanId", result.id()));
     }
 
@@ -641,9 +689,202 @@ class CustomerApi {
     @PostMapping(LOANS + "/{id}/repayments")
     ResponseEntity<Map<String, Object>> repay(@PathVariable String id, HttpServletRequest request) {
         String token = authorizedWrite(request);
-        var data = body(request, Set.of("amountKobo"));
-        var result = money.repay(token, uuid(id), key(request), kobo(data, "amountKobo"));
+        var data = body(request, Set.of("amountKobo"), Set.of("pin", "passkey"));
+        long amount = kobo(data, "amountKobo");
+        UUID loan = uuid(id);
+        approve(token, request, TransactionSecurity.Operation.LOAN_REPAY, loan + ":" + amount, TransactionSecurity.proof(data));
+        var result = money.repay(token, loan, key(request), amount);
+        if (!result.replay()) security.observe(token, TransactionSecurity.Operation.LOAN_REPAY, amount, loan.toString());
         return ResponseEntity.status(result.replay() ? 200 : 201).body(Map.of("movementId", result.id()));
+    }
+
+    // ---- Security Centre and transaction approval (phase I) ------------------------------------------
+
+    private void labelSession(String token, String agent) {
+        try {
+            db.sql.queryForObject("SELECT security.label_session(?,?)::text", String.class, SessionStore.digest(token), deviceLabel(agent));
+        } catch (DataAccessException ignored) {
+            // A missing label only shows as "Unknown browser".
+        }
+    }
+
+    /** "Chrome on Windows" from the browser's own description. Never stored in full. */
+    static String deviceLabel(String agent) {
+        if (agent == null) return "Unknown browser";
+        String browser = agent.contains("Edg/") ? "Edge" : agent.contains("OPR/") ? "Opera" : agent.contains("Firefox/") ? "Firefox"
+                : agent.contains("Chrome/") ? "Chrome" : agent.contains("Safari/") ? "Safari" : "Browser";
+        String system = agent.contains("Windows") ? "Windows" : agent.contains("Android") ? "Android"
+                : agent.contains("iPhone") || agent.contains("iPad") ? "iOS" : agent.contains("Mac OS X") ? "macOS"
+                : agent.contains("Linux") ? "Linux" : "an unknown system";
+        return browser + " on " + system;
+    }
+
+    @GetMapping(SECURITY)
+    Map<String, Object> securityCentre(HttpServletRequest request) {
+        noBody(request);
+        String token = signedIn(token(request));
+        byte[] digest = SessionStore.digest(token);
+        var status = security.status(token);
+        var body = new LinkedHashMap<String, Object>();
+        body.put("pinSet", status.pinSet());
+        body.put("credentialVersion", status.credentialVersion());
+        body.put("frozen", status.frozenAt() != null);
+        body.put("frozenAt", status.frozenAt());
+        body.put("lockedUntil", status.lockedUntil() == java.time.Instant.MAX ? null : status.lockedUntil());
+        body.put("recoveryRequired", status.lockedUntil() == java.time.Instant.MAX);
+        body.put("failures", status.failures());
+        body.put("reauthenticated", status.fresh());
+        body.put("resetAllowed", status.resetAllowed());
+        body.put("recovery", status.recovery());
+        body.put("pinAvailable", security.available());
+        body.put("passkeysAvailable", preAuth.expectedOrigin(request).startsWith("http://localhost:"));
+        body.put("passkeys", db.sql.query("SELECT * FROM security.passkeys(?)", (r, n) -> Map.of("id", r.getObject("r_id", UUID.class),
+                "label", r.getString("r_label"), "createdAt", r.getTimestamp("r_created").toInstant(),
+                "lastUsedAt", r.getTimestamp("r_last_used") == null ? "" : r.getTimestamp("r_last_used").toInstant().toString()), digest));
+        body.put("sessions", db.sql.query("SELECT * FROM security.sessions(?)", (r, n) -> Map.of("id", r.getObject("r_id", UUID.class),
+                "label", r.getString("r_label"), "signedInAt", r.getTimestamp("r_issued").toInstant(),
+                "activeUntil", r.getTimestamp("r_active_until").toInstant(), "current", r.getBoolean("r_current")), digest));
+        body.put("events", db.sql.query("SELECT * FROM security.events(?, 30)", (r, n) -> {
+            var e = new LinkedHashMap<String, Object>();
+            e.put("id", r.getObject("r_id", UUID.class));
+            e.put("kind", r.getString("r_kind"));
+            e.put("alert", r.getBoolean("r_alert"));
+            e.put("detail", r.getString("r_detail"));
+            e.put("at", r.getTimestamp("r_at").toInstant());
+            return e;
+        }, digest));
+        return body;
+    }
+
+    /** A fresh password check for this session (five minutes), before changing security settings. */
+    @PostMapping(SECURITY + "/reauth")
+    Map<String, Object> reauthenticate(HttpServletRequest request) {
+        var data = body(request, Set.of("password"));
+        String token = authorizedWrite(request);
+        String username = db.sql.queryForObject("SELECT username FROM portal.customer_self(?)", String.class, SessionStore.digest(token));
+        var result = reauth.verify(peer(request), username, text(data, "password"));
+        if (result.retryAfterSeconds() > 0) throw new Limited(result.retryAfterSeconds());
+        if (result.customerId() == null) throw new TransactionSecurity.Refused(403, "REAUTH_FAILED");
+        security.reauthenticated(token);
+        return Map.of("reauthenticated", true);
+    }
+
+    @PostMapping(SECURITY + "/pin")
+    ResponseEntity<Map<String, Object>> createPin(HttpServletRequest request) {
+        var data = body(request, Set.of("pin"));
+        String token = authorizedWrite(request);
+        security.setPin(token, text(data, "pin"));
+        return ResponseEntity.status(201).body(Map.of("pinSet", true));
+    }
+
+    @PostMapping(SECURITY + "/pin/change")
+    Map<String, Object> changePin(HttpServletRequest request) {
+        var data = body(request, Set.of("currentPin", "newPin"));
+        String token = authorizedWrite(request);
+        security.changePin(token, text(data, "currentPin"), text(data, "newPin"));
+        return Map.of("pinSet", true);
+    }
+
+    @PostMapping(SECURITY + "/recovery")
+    Map<String, Object> requestRecovery(HttpServletRequest request) {
+        noBody(request);
+        String token = authorizedWrite(request);
+        return Map.of("recovery", db.sql.queryForObject("SELECT security.request_recovery(?)", String.class, SessionStore.digest(token)));
+    }
+
+    @PostMapping(SECURITY + "/freeze")
+    Map<String, Object> freeze(HttpServletRequest request) {
+        noBody(request);
+        String token = authorizedWrite(request);
+        db.sql.queryForObject("SELECT security.freeze(?)::text", String.class, SessionStore.digest(token));
+        return Map.of("frozen", true);
+    }
+
+    @PostMapping(SECURITY + "/unfreeze")
+    Map<String, Object> unfreeze(HttpServletRequest request) {
+        var proof = proofOf(request);
+        String token = authorizedWrite(request);
+        if (!security.status(token).fresh()) throw new TransactionSecurity.Refused(403, "REAUTH_REQUIRED");
+        approve(token, request, TransactionSecurity.Operation.UNFREEZE, "unfreeze", proof);
+        db.sql.queryForObject("SELECT security.unfreeze(?)::text", String.class, SessionStore.digest(token));
+        return Map.of("frozen", false);
+    }
+
+    @PostMapping(SECURITY + "/sign-out-everywhere")
+    ResponseEntity<Void> signOutEverywhere(HttpServletRequest request) {
+        noBody(request);
+        String token = authorizedWrite(request);
+        db.sql.queryForObject("SELECT security.sign_out_everywhere(?)::text", String.class, SessionStore.digest(token));
+        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie(sessionCookie, "", 0).toString()).build();
+    }
+
+    @PostMapping(SECURITY + "/sessions/{id}/revoke")
+    ResponseEntity<Void> revokeSession(@PathVariable String id, HttpServletRequest request) {
+        noBody(request);
+        String token = authorizedWrite(request);
+        if (!Boolean.TRUE.equals(db.sql.queryForObject("SELECT security.revoke_session(?,?)", Boolean.class,
+                SessionStore.digest(token), uuid(id)))) throw new NotFound();
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping(SECURITY + "/passkeys/options")
+    Map<String, Object> passkeyOptions(HttpServletRequest request) {
+        var data = body(request, Set.of("pin"));
+        String token = authorizedWrite(request);
+        var self = db.sql.queryForMap("SELECT username, display_name FROM portal.customer_self(?)", SessionStore.digest(token));
+        return security.registrationOptions(token, preAuth.expectedOrigin(request), (String) self.get("username"),
+                (String) self.get("display_name"), TransactionSecurity.proof(data));
+    }
+
+    @PostMapping(SECURITY + "/passkeys")
+    ResponseEntity<Map<String, Object>> addPasskey(HttpServletRequest request) {
+        var data = bodyOfLarge(request);
+        if (!data.has("challengeId") || !data.has("label") || !data.has("credential") || data.size() != 3) throw new Malformed();
+        String token = authorizedWrite(request);
+        UUID id = security.register(token, preAuth.expectedOrigin(request), uuid(text(data, "challengeId")),
+                text(data, "label"), data.get("credential"));
+        return ResponseEntity.status(201).body(Map.of("id", id));
+    }
+
+    @PostMapping(SECURITY + "/passkeys/{id}/remove")
+    ResponseEntity<Void> removePasskey(@PathVariable String id, HttpServletRequest request) {
+        noBody(request);
+        String token = authorizedWrite(request);
+        if (!Boolean.TRUE.equals(db.sql.queryForObject("SELECT security.revoke_passkey(?,?)", Boolean.class,
+                SessionStore.digest(token), uuid(id)))) throw new NotFound();
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Passkey challenge for one action; the confirm request must describe the same action. */
+    @PostMapping(SECURITY + "/approval-options")
+    Map<String, Object> approvalOptions(HttpServletRequest request) {
+        var data = body(request, Set.of("operation", "subject"));
+        String token = authorizedWrite(request);
+        TransactionSecurity.Operation operation;
+        try {
+            operation = TransactionSecurity.Operation.valueOf(text(data, "operation"));
+        } catch (IllegalArgumentException e) {
+            throw new Malformed();
+        }
+        String subject = text(data, "subject");
+        if (subject.length() > 120 || operation == TransactionSecurity.Operation.PASSKEY_ADD
+                || operation == TransactionSecurity.Operation.PIN_CHANGE) throw new Malformed();
+        return security.approvalOptions(token, preAuth.expectedOrigin(request), operation, subject);
+    }
+
+    // WebAuthn responses are larger than ordinary customer bodies; 16 KiB at most.
+    private static JsonNode bodyOfLarge(HttpServletRequest request) {
+        try {
+            String type = request.getContentType();
+            if (type == null || !MediaType.APPLICATION_JSON.includes(MediaType.parseMediaType(type))) throw new Malformed();
+            byte[] raw = request.getInputStream().readNBytes(16385);
+            if (raw.length > 16384) throw new TooLarge();
+            var data = JSON.readTree(raw);
+            if (data == null || !data.isObject()) throw new Malformed();
+            return data;
+        } catch (java.io.IOException e) {
+            throw new Malformed();
+        }
     }
 
     // ---- statement, saved recipients and inbox (phase G) -------------------------------------------
@@ -698,9 +939,12 @@ class CustomerApi {
 
     @PostMapping(RECIPIENTS)
     ResponseEntity<Map<String, Object>> saveRecipient(HttpServletRequest request) {
-        var data = body(request, Set.of("nickname"), Set.of("reference", "accountNumber"));
+        var data = body(request, Set.of("nickname"), Set.of("reference", "accountNumber", "pin", "passkey"));
         if (data.has("reference") == data.has("accountNumber")) throw new Malformed();
         String token = authorizedWrite(request);
+        // A trusted-recipient change needs its own approval. It never authorizes a payment.
+        String target = data.has("accountNumber") ? "number:" + accountNumber(data, "accountNumber") : "reference:" + text(data, "reference");
+        approve(token, request, TransactionSecurity.Operation.RECIPIENT_SAVE, target, TransactionSecurity.proof(data));
         var saved = data.has("accountNumber")
                 ? records.saveByNumber(token, key(request), accountNumber(data, "accountNumber"), text(data, "nickname"))
                 : records.save(token, key(request), text(data, "reference"), text(data, "nickname"));
@@ -748,6 +992,16 @@ class CustomerApi {
         return null;
     }
 
+    @ExceptionHandler(TransactionSecurity.Refused.class)
+    ResponseEntity<Map<String, Object>> refused(TransactionSecurity.Refused refused, HttpServletResponse response) {
+        var body = new LinkedHashMap<String, Object>();
+        body.put("code", refused.code);
+        body.put("retryable", refused.status == 503);
+        body.put("traceId", response.getHeader("X-Trace-Id"));
+        body.putAll(refused.extra);
+        return ResponseEntity.status(refused.status).body(body);
+    }
+
     @ExceptionHandler({Unauthenticated.class, NotFound.class, Forbidden.class, CustomerPreAuth.Forbidden.class,
             Malformed.class, TooLarge.class, Limited.class, LoginFailed.class, PasswordScreen.Rejected.class,
             RegisteredTransfers.IntentExpired.class, SavingsLoans.Ineligible.class, IllegalArgumentException.class, IllegalStateException.class,
@@ -773,6 +1027,7 @@ class CustomerApi {
                 case "ZKTIR" -> { status = 422; code = "TIER_REQUIRED"; }
                 case "ZKEXP" -> { status = 422; code = "INTENT_EXPIRED"; }
                 case "ZKNUM" -> { status = 503; code = "UNAVAILABLE"; }
+                case "ZKRAU" -> { status = 403; code = "REAUTH_REQUIRED"; }
                 default -> { status = 422; code = "INVALID_INPUT"; }
             }
             body.put("code", code);

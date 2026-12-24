@@ -1,10 +1,12 @@
 import { useCallback, useState, type FormEvent } from "react";
 import { AppShell } from "@/components/AppShell";
+import { Approve } from "@/components/Approve";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { Icon } from "@/components/Icon";
 import { Status } from "@/components/Status";
 import { call, explain, type Goal, type Goals, type Me, type Problem, type Result } from "@/lib/api";
+import { refusal, type Proof } from "@/lib/approval";
 import { formatDate, formatKobo, toKobo } from "@/lib/money";
 import { useKeyedCall } from "@/lib/useKeyedCall";
 import { useSession } from "@/lib/useSession";
@@ -62,22 +64,36 @@ export default function Savings() {
     }
   }
 
-  async function move(goal: Goal, deposit: boolean, text: string, clear: () => void) {
+  const [pending, setPending] = useState<{ goal: Goal; deposit: boolean; amountKobo: number; clear: () => void } | null>(null);
+
+  // Add and Withdraw first show what will happen; the money moves only after approval.
+  function move(goal: Goal, deposit: boolean, text: string, clear: () => void) {
     if (busy) return;
     const amountKobo = toKobo(text);
     if (!amountKobo) {
       status.say("Enter an amount in naira, with up to two decimal places.");
       return;
     }
-    setBusy(goal.id);
+    status.say("");
+    setPending({ goal, deposit, amountKobo, clear });
+  }
+
+  async function approveMove(p: { goal: Goal; deposit: boolean; amountKobo: number; clear: () => void }, proof: Proof): Promise<Result<unknown> | null> {
+    setBusy(p.goal.id);
     try {
-      const result = await keyed<unknown>(`savings/${goal.id}/${deposit ? "deposits" : "withdrawals"}`, csrf, { amountKobo });
-      if (result?.status === 401) return session.ended();
+      const result = await keyed<unknown>(`savings/${p.goal.id}/${p.deposit ? "deposits" : "withdrawals"}`, csrf, { amountKobo: p.amountKobo }, proof);
+      if (refusal(result)) return result;
+      setPending(null);
+      if (result?.status === 401) {
+        session.ended();
+        return null;
+      }
       if (result && (result.status === 201 || result.status === 200)) {
-        clear();
-        status.say(`${deposit ? "Added" : "Withdrew"} ${formatKobo(amountKobo)} ${deposit ? "to" : "from"} ${goal.name}.`, "ok");
+        p.clear();
+        status.say(`${p.deposit ? "Added" : "Withdrew"} ${formatKobo(p.amountKobo)} ${p.deposit ? "to" : "from"} ${p.goal.name}.`, "ok");
       } else status.say(moneyError(result, "That savings movement could not be completed."));
       await session.refresh();
+      return result;
     } finally {
       setBusy(null);
     }
@@ -104,6 +120,26 @@ export default function Savings() {
         <p className="m-0 mt-2 text-lg text-muted">Give your savings a name. Set a target and track each contribution.</p>
       </div>
       <Status ref={status.ref} message={status.message} tone={status.tone} />
+
+      {pending ? (
+        <section aria-labelledby="move-title" className="rounded-[var(--radius-panel)] border border-brand/40 bg-card p-6" data-testid="savings-approve">
+          <h2 id="move-title" className="m-0 text-xl">
+            {pending.deposit ? `Add ${formatKobo(pending.amountKobo)} to ${pending.goal.name}?` : `Withdraw ${formatKobo(pending.amountKobo)} from ${pending.goal.name}?`}
+          </h2>
+          <p className="m-0 mt-1 text-[15px] text-muted">
+            {pending.deposit ? "From your wallet to this goal. Saving doesn’t use your daily sending limit." : "From this goal back to your wallet."} No fee.
+          </p>
+          <Approve
+            operation={pending.deposit ? "SAVINGS_DEPOSIT" : "SAVINGS_WITHDRAWAL"}
+            subject={`${pending.goal.id}:${pending.amountKobo}`}
+            csrf={csrf}
+            busy={busy !== null}
+            confirmLabel={pending.deposit ? "Add with PIN" : "Withdraw with PIN"}
+            onCancel={() => setPending(null)}
+            submit={(proof) => approveMove(pending, proof)}
+          />
+        </section>
+      ) : null}
 
       <div className="grid items-start gap-6 lg:grid-cols-[1.35fr_1fr] [&>*]:min-w-0">
         <section aria-labelledby="goals-title" className="grid gap-4">

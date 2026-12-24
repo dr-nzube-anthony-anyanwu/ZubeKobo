@@ -6,13 +6,13 @@
 #   -Staff Bootstrap               create the pending owner once and write a 24-hour, single-use
 #                                  enrollment link to infra/.secrets/command-enrollment.url
 #   -Staff Reissue                 replace an unused link while the owner has not enrolled yet
-#   -Staff Grant  -Permission X    give the owner VERIFY_REVIEW, OVERVIEW_READ or AUDIT_READ
+#   -Staff Grant  -Permission X    give the owner VERIFY_REVIEW, SECURITY_REVIEW, OVERVIEW_READ or AUDIT_READ
 #   -Staff Revoke -Permission X    take one away; the owner's current session ends at once
 [CmdletBinding()]
 param(
     [string]$BackupDirectory = (Join-Path $env:USERPROFILE 'ZubeKobo-backups'),
     [ValidateSet('None', 'Bootstrap', 'Reissue', 'Grant', 'Revoke')][string]$Staff = 'None',
-    [ValidateSet('', 'OVERVIEW_READ', 'AUDIT_READ', 'VERIFY_REVIEW')][string]$Permission = ''
+    [ValidateSet('', 'OVERVIEW_READ', 'AUDIT_READ', 'VERIFY_REVIEW', 'SECURITY_REVIEW')][string]$Permission = ''
 )
 if (($Staff -in 'Grant', 'Revoke') -ne [bool]$Permission) {
     throw 'Use -Permission with -Staff Grant or -Staff Revoke, and only then.'

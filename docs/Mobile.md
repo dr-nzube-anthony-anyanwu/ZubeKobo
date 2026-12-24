@@ -38,3 +38,7 @@ Reviewed against the working tree on 23 December 2026.
 ## Mobile milestone summary
 
 M8 starts after the web customer flows (phases A–E) and M6 release checks. The app reads the same [Verify](KYC.md) tier and daily allowance as the web. Its selfie step uses the device camera locally under the same rules: explicit permission, no upload, no storage and a sample alternative. It adds the Expo project under `mobile/`, a generated API client, native authentication routes, device registry, secure storage, biometric unlock, push delivery and phone-specific tests. Acceptance is planned as [T24](09-Testing.md#expansion-acceptance-catalogue). Installation steps will go in the [installation guide](../guides/INSTALLATION.md) when M8 begins.
+
+## Phase I · transaction approval in the app (not built)
+
+There is no React Native app yet, so phase 9 of the transaction-security prompt is documentation only, and no native control is shown anywhere. The API is ready: the app sends the same `pin` or `passkey` proof with each money request. Passkeys on Android and iOS need the platform credential managers and an RP ID that is a real domain with associated-domain files (`assetlinks.json`, `apple-app-site-association`), so they wait for a hosted origin (M6). Until then the app should offer the PIN only. Keep the PIN out of secure storage, logs and crash reports: hold it in memory only until the request is sent. Device biometrics may unlock the app, but they must never stand in for the server-verified proof.

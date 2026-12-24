@@ -135,6 +135,14 @@ From PowerShell or the VS Code terminal in services/core, run `.\mvnw.cmd -Ppost
 
 Command (phase F) needs no new dependency. Staff sign-in uses an authenticator app on your phone, such as any app that supports time-based six-digit codes with manual key entry. Nothing is installed on the computer. Never place enrollment links, keys or recovery codes in code, documentation or chat.
 
+## Phase I transaction approval
+
+**Nothing new to install.** The PostgreSQL profile adds [webauthn4j](https://github.com/webauthn4j/webauthn4j) 0.32.1.RELEASE (Apache-2.0) to verify passkeys on the server. Maven downloads it on first use. PINs reuse Spring Security's Argon2 encoder and Bouncy Castle from P1. No paid service, SMS provider, email provider or AI service is used.
+
+**One local secret.** From the repository root, with the core stopped, run `.\scripts\New-PinPepper.ps1` once. It writes 32 random bytes to `infra\.secrets\core\zubekobo.security.pin-pepper`, which Git ignores. It never prints the value and never replaces an existing file. Copy that file next to your database backups, off the external drive: database backups do not contain it, and a lost or changed pepper makes every PIN unusable. Expected output: `Created the ignored local PIN pepper.` (or `Keeping the existing PIN pepper.` on later runs). The full upgrade is in [Phase I](POSTGRES.md#phase-i--transaction-approval-local-upgrade-needs-your-approval).
+
+**Passkeys.** Use Chrome or Edge on Windows with Windows Hello (PIN, fingerprint or face), or a phone through the browser's own prompt. Open ZubeKobo at http://localhost:8080 for passkeys, because WebAuthn does not accept an IP address such as 127.0.0.1. Nothing biometric ever reaches ZubeKobo. Passkeys have been tested only with Chrome's built-in virtual authenticator, not yet with a physical device.
+
 ## M5 customer pages
 
 **Why.** The new customer pages (homepage, sign-up, sign-in and dashboard, more screens later) are built with Next.js, React, TypeScript and Tailwind CSS. The build produces plain files that Java serves at http://127.0.0.1:8080. Nothing runs in Node while you use ZubeKobo, and the pages call the same Java API as today.
@@ -168,6 +176,7 @@ npm ci
 | Browser tests | Node.js, Chrome and playwright-core for automated UI checks. Manual wallet use only requires a browser | [Lab tests](CHECKS.md), [persistent wallet tests](POSTGRES.md) |
 | M3 | Go Modules under services/pay. Use the instructions above | [Provider contract](../contracts/provider-v1.md), [first Go lesson](LEARN.md) |
 | M4 | Deferred. Python environment only under services/intelligence/.venv. No project-wide virtual environment | [Runtime boundaries](STACK.md) |
+| Phase I | Nothing new. The PIN pepper file from `scripts/New-PinPepper.ps1`. Passkeys need http://localhost:8080 | [Phase I](#phase-i-transaction-approval), [upgrade and rollback](POSTGRES.md#phase-i--transaction-approval-local-upgrade-needs-your-approval) |
 | M5 | Node.js 20.9 or newer (checked: 24.18.0) and the packages pinned in web/package-lock.json. Nothing global. See [M5 customer pages](#m5-customer-pages) | [web/README.md](../web/README.md) |
 | Hosting and AI services | Deferred. No paid accounts, hosted resources or live keys needed for current work | [Account planning](ACCOUNTS.md) |
 

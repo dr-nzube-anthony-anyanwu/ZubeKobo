@@ -2,12 +2,14 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { AppShell } from "@/components/AppShell";
+import { Approve } from "@/components/Approve";
 import { BillOutcome, billDeclineText } from "@/components/BillOutcome";
 import { Button, LinkButton } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { Icon } from "@/components/Icon";
 import { Status } from "@/components/Status";
-import { call, explain, type Bill, type BillReview, type Limits, type Me, type Meters, type Problem } from "@/lib/api";
+import { call, explain, type Bill, type BillReview, type Limits, type Me, type Meters, type Problem, type Result } from "@/lib/api";
+import { refusal, type Proof } from "@/lib/approval";
 import { formatDateTime, formatKobo, formatTime, toKobo } from "@/lib/money";
 import { useSession } from "@/lib/useSession";
 import { useStatus } from "@/lib/useStatus";
@@ -116,19 +118,23 @@ export default function Bills() {
     }
   }
 
-  async function confirm(current: BillReview) {
-    if (busy) return;
+  async function confirm(current: BillReview, proof: Proof): Promise<Result<unknown> | null> {
+    if (busy) return null;
     if (!pending.current || pending.current.intent !== current.intentId) pending.current = { intent: current.intentId, key: crypto.randomUUID() };
     const { intent, key } = pending.current;
     setBusy(true);
     try {
-      const result = await call<Bill | Problem>(`bill-intents/${intent}/confirm`, { method: "POST", csrf: session.csrf.current, key }).catch(() => null);
+      const result = await call<Bill | Problem>(`bill-intents/${intent}/confirm`, { method: "POST", csrf: session.csrf.current, key, body: proof }).catch(() => null);
+      if (refusal(result)) return result;
       if (!result || result.status >= 500) {
         // No answer: keep the same key. A pending bill keeps its money on hold and is never paid twice.
         setStep({ kind: "uncertain", review: current });
-        return;
+        return null;
       }
-      if (result.status === 401) return session.ended();
+      if (result.status === 401) {
+        session.ended();
+        return null;
+      }
       pending.current = null;
       const data = result.data as (Bill & Partial<Problem>) | null;
       if (data?.state) {
@@ -142,6 +148,7 @@ export default function Bills() {
         status.say(explain(result, "That bill payment could not be completed."));
       }
       await session.refresh();
+      return result;
     } finally {
       setBusy(false);
     }
@@ -226,7 +233,7 @@ export default function Bills() {
           {step.kind === "review" || step.kind === "uncertain" ? (
             <section aria-labelledby="bill-review-title" className="rounded-[var(--radius-panel)] border border-line bg-card p-6 sm:p-8" data-testid="bill-review">
               <h2 id="bill-review-title" ref={heading} tabIndex={-1} className="m-0 text-2xl">
-                {step.kind === "review" ? `Pay ${formatKobo(step.review.amountKobo)} to ${step.review.billerName}?` : "We’re checking the payment"}
+                {step.kind === "review" ? `Pay ${formatKobo(step.review.amountKobo)} to ${step.review.billerName}?` : "Checking your payment. Please don’t pay again."}
               </h2>
               <p className="m-0 mt-2 text-muted">
                 {step.kind === "review"
@@ -253,16 +260,18 @@ export default function Bills() {
                 Simulated payment to a fictional biller: no real money moves and the token won’t work on a real meter. This review expires at{" "}
                 {formatTime(step.review.expiresAt)} Lagos time.
               </p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <Button onClick={() => confirm(step.review)} disabled={busy} data-testid={step.kind === "review" ? "bill-confirm" : "bill-retry"}>
-                  {busy ? "Paying…" : step.kind === "review" ? "Confirm and pay" : "Retry safely"}
-                </Button>
-                {step.kind === "review" ? (
-                  <Button variant="outline" onClick={() => backToForm()} disabled={busy}>
-                    Edit details
-                  </Button>
-                ) : null}
-              </div>
+              <Approve
+                key={step.kind}
+                operation="BILL"
+                subject={step.review.intentId}
+                csrf={session.csrf.current}
+                busy={busy}
+                confirmLabel={step.kind === "review" ? "Pay with PIN" : "Retry safely with PIN"}
+                // After a lost reply only Retry safely is offered, as before: going back would drop the key.
+                cancelLabel="Edit details"
+                onCancel={step.kind === "review" ? () => backToForm() : undefined}
+                submit={(proof) => confirm(step.review, proof)}
+              />
             </section>
           ) : null}
 

@@ -29,6 +29,7 @@ P1.3 connects [shared login limits](docs/05-Database.md#p13-customer-login-limit
 | Payment simulator | Phase D. Go serves signed requests over pinned TLS on 127.0.0.1:8090 with a durable journal. Java settles or releases registered bill holds exactly once and recovers after a lost reply or provider crash. | [Local service](contracts/provider-v1.md#local-service--phase-d) |
 | New customer pages (M5) | All six slices verified locally on 24 December 2026: every customer screen is now in the new design. The ZubeKobo brand in Next.js: homepage with the payday story, create account, sign in, a dashboard built from your real wallet data, send money with review, receipt, safe retry and printable receipts, Verify with the on-device camera step, electricity bills, savings goals, loans, the statement and the inbox. Java serves them from the same address as the API. Other screens open the current pages. | [Open ZubeKobo](http://127.0.0.1:8080) |
 | Account numbers (phase H) | Complete and on your database since 24 December 2026: a permanent ten-digit number per wallet, Send by number, Receive with a share card and QR code, scanning. | [Account numbers](#account-numbers-phase-h) |
+| Transaction approval (phase I) | Built and verified on throwaway databases on 24 December 2026. **Your local database is not upgraded yet:** that needs your approval. Every payment, bill, savings move, loan, repayment and saved recipient needs your six-digit PIN or a passkey. Freeze, sign out everywhere, PIN reset reviewed in Command, Security Centre. | [Approve payments](#approve-payments-with-a-pin-phase-i) |
 | Financial intelligence and hosting | Planned | [Roadmap](docs/10-Roadmap.md) |
 
 Start the selected application before opening its link. The current wallet supports internal transfers from Ada to Emeka, simulated receipts, transaction history and reset. The separate Go simulator supports in-memory tests and [single-writer restart recovery](contracts/provider-v1.md#local-restart-contract) for immediate and delayed outcomes. It has no connection to the wallet. No cloud account, live provider or AI key is required.
@@ -98,7 +99,7 @@ After Tier 1 the same card offers **Tier 2 · Plus** (₦100,000 per payment, �
 
 ## The customer pages (M5)
 
-Since 24 December 2026 the ZubeKobo pages at http://127.0.0.1:8080 are the redesigned Next.js pages. The previous pages stay at http://127.0.0.1:8080/classic as a fallback, and old `/preview/...` links move to the same page at the root. Build the pages once, and again after any change in web/:
+Since 24 December 2026 the ZubeKobo pages at http://127.0.0.1:8080 are the redesigned Next.js pages. The previous pages stay at http://127.0.0.1:8080/classic as a fallback (read-only for money since phase I), and old `/preview/...` links move to the same page at the root. Build the pages once, and again after any change in web/:
 
 ```powershell
 Set-Location .\web
@@ -124,6 +125,28 @@ Your local database was upgraded on 24 December 2026 with a backup first; all 94
 
 **Try it in two browsers.** In Chrome, create account A and finish setup (Verification, sample identity A). In a private window (Ctrl+Shift+N), create account B. In B, press **Receive money** and **Copy number**. In A, open **Send money**, paste the number, enter 20,000 and **Review transfer**: you see B's name and •••• plus the last four digits. **Confirm and send.** A now has ₦80,000.00 and B ₦120,000.00, and both see the same transaction reference in Recent activity.
 
+## Approve payments with a PIN (phase I)
+
+**Status: built and rehearsed, not yet on your database.** The steps below work after the [Phase I upgrade](guides/POSTGRES.md#phase-i--transaction-approval-local-upgrade-needs-your-approval), which needs your approval.
+
+Every action that moves money or adds a trusted recipient needs your approval in the same step: a **six-digit transaction PIN**, or a **passkey** (Windows Hello, your phone's screen lock or a security key). Nobody gets a default PIN. The first time you try to pay, ZubeKobo asks you to create one after re-entering your password. Approval covers one action only. The next payment asks again, and changing the amount or recipient needs a new review. Receiving money never needs a PIN.
+
+- **Wrong PIN:** nothing is sent. After three wrong tries you get a warning. After five, approvals lock for 15 minutes for the PIN and passkeys alike. After the third lock in one day, a staff PIN reset is needed.
+- **Forgot PIN?** Ask for a reset on **Security**. A staff member reviews it in [Command](#open-command) but never sees or sets your PIN. Once it is approved you are signed out everywhere, sign in again, re-enter your password and choose a new PIN.
+- **Security** (the shield) shows your PIN, passkeys, where you are signed in, and recent security activity. **Freeze outgoing payments** stops every payment at once while money can still come in. **Unfreeze** needs your password and PIN. **Sign out everywhere** ends every session.
+- **Passkeys** work only when you open ZubeKobo at http://localhost:8080, not at 127.0.0.1. ZubeKobo checks every passkey response itself and never receives your fingerprint or face.
+- **Shield** quietly notes unusual payments, such as a new recipient or a larger amount than usual. For now it only observes and never blocks.
+- The previous pages at `/classic` are **read-only for money**. They explain where to go instead.
+
+**Try it in two browsers.**
+
+1. In Chrome, create account A and finish setup with sample identity A. In a private window (Ctrl+Shift+N), create account B and copy B's account number from **Receive money**. B has no PIN and can still receive.
+2. In A, **Send money** to B's number for ₦25,000 and press **Review transfer**. You are asked to **Create your transaction PIN**. Re-enter your password, then choose six digits you don't use anywhere real (simple ones such as 123456 are refused), twice.
+3. Review again. Enter a wrong PIN: "That PIN isn't right. Nothing was sent." Both balances stay ₦100,000.00.
+4. Enter the right PIN. A shows ₦75,000.00 and B ₦125,000.00, with one matching line in each statement. A second payment asks for the PIN again.
+5. Optional, at http://localhost:8080: on **Security**, add a passkey and approve a ₦1,000 payment with it. Cancelling the device prompt sends nothing.
+6. On A's **Security**, press **Freeze**. A payment is refused even with the right PIN, and the inbox shows the alert. **Unfreeze** with your password and PIN.
+
 ## Open Command
 
 Command is the private staff side. Nobody can sign up for it. With the core stopped, run `.\scripts\Enable-CustomerAccounts.ps1 -Staff Bootstrap` once. It backs up, provisions, creates the owner and writes a single-use link, valid 24 hours, to `infra/.secrets/command-enrollment.url`. That file is ignored by git. Never paste the link anywhere. Start the core with `--zubekobo.customers.enabled=true --zubekobo.command.enabled=true`, then open the link yourself.
@@ -132,7 +155,7 @@ Command is the private staff side. Nobody can sign up for it. With the core stop
 2. Save the ten recovery codes. They are shown once. A recovery code signs you in only far enough to replace a lost authenticator.
 3. Sign in at [Command](http://127.0.0.1:8080/command.html) with your password, then a code. Sessions end after 10 idle minutes or 4 hours.
 
-The owner starts read-only: overview, masked activity and the staff audit. To review Tier 3 applications, grant the permission with `.\scripts\Enable-CustomerAccounts.ps1 -Staff Grant -Permission VERIFY_REVIEW`. Your current session ends and you sign in again. Approving or rejecting asks for a fresh code if your last one is more than five minutes old. While Command is on, Tier 3 applications wait for a person. With Command off, the labelled simulated reviewer decides as before. Use `-Staff Revoke` to take a permission away and `-Staff Reissue` for a new link before enrollment.
+The owner starts read-only: overview, masked activity and the staff audit. To review Tier 3 applications, grant the permission with `.\scripts\Enable-CustomerAccounts.ps1 -Staff Grant -Permission VERIFY_REVIEW`. Your current session ends and you sign in again. Approving or rejecting asks for a fresh code if your last one is more than five minutes old. To review PIN resets (phase I), grant `SECURITY_REVIEW` the same way: Command then lists masked reset requests, Shield's observation counts and security activity. Approving a reset needs a fresh code and never shows a PIN. While Command is on, Tier 3 applications wait for a person. With Command off, the labelled simulated reviewer decides as before. Use `-Staff Revoke` to take a permission away and `-Staff Reissue` for a new link before enrollment.
 
 ## Run the standalone lab
 
@@ -183,7 +206,7 @@ Run each command from the directory shown. The [installation guide](guides/INSTA
 | services/core | `.\mvnw.cmd -Ppostgres verify` | Disposable PostgreSQL tests for migrations, posting, rollback, concurrent reservations and lost-reply recovery across restart |
 | Root | `node scripts/core-browser-check.cjs` | [Chrome wallet checks](guides/POSTGRES.md) with the local core running |
 | Root | `node scripts/account-browser-check.cjs` | Chrome account journey at 1440, 768 and 360 px with customers enabled. Creates one fictional account per run |
-| Root | `node scripts/command-browser-check.cjs` | Phase F with customers and Command enabled and a fresh owner granted VERIFY_REVIEW: enrollment from the link in `ENROLL_FILE`, single-use link, password then code, masked overview, staff Tier 3 approval, audit and sign-out. Acts as the authenticator. Use a throwaway database, because the owner can enroll only once |
+| Root | `node scripts/command-browser-check.cjs` | Phase F with customers and Command enabled and a fresh owner granted VERIFY_REVIEW and SECURITY_REVIEW: enrollment from the link in `ENROLL_FILE`, single-use link, password then code, masked overview, staff Tier 3 approval, a PIN reset approved without seeing a PIN and a new PIN chosen, audit and sign-out. Acts as the authenticator. Use a throwaway database, because the owner can enroll only once |
 | Root | `node scripts/web-browser-check.cjs` | M5: the new pages at 360, 768 and 1440 px, story maths, keyboard order, menu, fonts and ₦ glyph, CSP, links, sign-up, dashboard figures against the API, hand-off to the current wallet, loading, offline, sign-out and ended session. Creates one account. Screenshots in build/screens/m5 |
 | Root | `node scripts/send-browser-check.cjs` | M5 slice 2: send money in the new pages. Validation, review and edit, receipt and print, a decline, a reply lost after posting (retry pays once), expired review, saved recipient, receipts for both sides and nobody else, 360/768/1440 px. Creates two accounts |
 | Root | `node scripts/statement-inbox-web-browser-check.cjs` | M5 slice 6: saved recipients by number, the statement with filters and search, receipts and bills from rows, the printout, a formula-safe CSV, the inbox with unread counts and marking read. Creates two accounts |
@@ -192,11 +215,9 @@ Run each command from the directory shown. The [installation guide](guides/INSTA
 | Root | `node scripts/account-number-browser-check.cjs` | Phase H: account number and Copy, blocked-clipboard fallback, Receive card at three widths, share and cancel, a QR round trip through Chrome's fake camera, a foreign QR refused, ₦20,000 between two customers with both statements. Creates two accounts |
 | Root | `node scripts/verify-web-browser-check.cjs` | M5 slice 3: Verify in the new pages with Chrome's fake camera. Tier 1 rejection and approval, camera start, capture, retake and erase, denied-camera fallback, Tier 3 review, history, no image data sent or stored. Core with Command off. Creates two accounts |
 | web | `npm run check` | M5: API types from OpenAPI, money unit tests, type check, static build and a check for inline scripts, styles and other-origin URLs |
-| Root | `node scripts/statement-browser-check.cjs` | Phase G: save a recipient, send from the list, the unified statement with filters and search, print layout and CSV download, the recipient's inbox and marking read. Creates two accounts |
-| Root | `node scripts/savings-loans-browser-check.cjs` | Phase E through the real pages: Tier 2 via samples, a savings goal at 20%, a withdrawal, close refused, a ₦30,000 three-month loan, overpayment refused and repayment to zero |
-| Root | `node scripts/bill-browser-check.cjs` | Phase D end to end with the real Go simulator, which the script starts and crashes itself. Needs `ZK_PAY_BIN`, `ZK_PAY_SECRETS` and `ZK_PAY_STATE` and the core with bills enabled |
+| Root | `node scripts/security-web-browser-check.cjs` | Phase I: PIN asked for before the first payment, simple and mismatched PINs refused, a wrong PIN moving nothing, the right PIN paying once, warning and lock, freeze and unfreeze, sessions in two browsers, sign out everywhere, a PIN reset request, passkeys at localhost with Chrome's virtual authenticator (cancel, missing verification and a bad signature refused by the server), nothing secret in browser storage. Creates three accounts |
+| Root | `node scripts/classic-readonly-browser-check.cjs` | Phase I: `/classic` still signs up and verifies, but transfer, saved recipient, savings deposit and bill are refused and explained, and no balance changes. Replaces the retired classic transfer, statement, savings-loans and bill checks. Creates two accounts |
 | Root | `node scripts/verify-browser-check.cjs` | Chrome phase C journey with a synthetic fake camera: capture, retake and erase, denied-camera fallback, Tier 2 and 3, simulated review, notices and history. Checks that no request carries image data. Creates two accounts. Takes about two minutes because of the review wait |
-| Root | `node scripts/transfer-browser-check.cjs` | Chrome phase B journey: setup, refusals, transfer, receipt, limits and recipient view. Creates two fictional accounts per run. Signup allows five per address per hour |
 | Root | `node scripts/browser-check.cjs` | [Chrome lab checks](guides/CHECKS.md) with the standalone lab running |
 | Root | `.\scripts\Test-Go.ps1` | Run Go tests and vet on Windows using installed or portable Go. Also available as **ZubeKobo - Verify Go** in VS Code |
 | services/pay | `go test ./...` followed by `go vet ./...` | Go provider contract and static analysis. Run `go test -race ./...` on a supported toolchain |

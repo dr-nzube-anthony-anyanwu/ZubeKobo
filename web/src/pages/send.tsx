@@ -5,6 +5,7 @@ import { Button, LinkButton } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { QrScanner } from "@/components/Qr";
 import { Icon } from "@/components/Icon";
+import { Approve } from "@/components/Approve";
 import { Receipt, declineText } from "@/components/Receipt";
 import { Status } from "@/components/Status";
 import {
@@ -14,12 +15,14 @@ import {
   type Me,
   type Payments,
   type Problem,
+  type Result,
   type Receipt as ReceiptData,
   type Recipient,
   type Recipients,
   type TransferReview,
 } from "@/lib/api";
 import { formatAccountNumber, normalizeAccountNumber } from "@/lib/accountNumber";
+import { refusal, type Proof } from "@/lib/approval";
 import { formatDateTime, formatKobo, formatTime, toKobo } from "@/lib/money";
 import { useKeyedCall } from "@/lib/useKeyedCall";
 import { useSession } from "@/lib/useSession";
@@ -111,8 +114,10 @@ export default function Send() {
     }
   }
 
-  async function confirm(current: TransferReview) {
-    if (busy) return;
+  // Sends the confirmation with exactly one proof. Approval refusals (wrong PIN, locked, frozen) leave
+  // the review in place with nothing sent, and keep the key so a retry can never pay twice.
+  async function confirm(current: TransferReview, proof: Proof): Promise<Result<unknown> | null> {
+    if (busy) return null;
     if (!pending.current || pending.current.intent !== current.intentId) {
       pending.current = { intent: current.intentId, key: crypto.randomUUID() };
     }
@@ -121,16 +126,20 @@ export default function Send() {
     try {
       let result;
       try {
-        result = await call<ReceiptData | Problem>(`transfer-intents/${intent}/confirm`, { method: "POST", csrf: session.csrf.current, key });
+        result = await call<ReceiptData | Problem>(`transfer-intents/${intent}/confirm`, { method: "POST", csrf: session.csrf.current, key, body: proof });
       } catch {
         result = null;
       }
+      if (refusal(result)) return result;
       if (!result || result.status >= 500) {
         // No answer: keep the same key. Never assume success or failure.
         setStep({ kind: "uncertain", review: current });
-        return;
+        return null;
       }
-      if (result.status === 401) return session.ended();
+      if (result.status === 401) {
+        session.ended();
+        return null;
+      }
       pending.current = null;
       const data = result.data as (ReceiptData & Partial<Problem>) | null;
       if ((result.status === 201 || result.status === 200 || result.status === 422) && data?.state) {
@@ -147,6 +156,7 @@ export default function Send() {
         status.say(explain(result, "That payment could not be completed."));
       }
       await session.refresh();
+      return result;
     } finally {
       setBusy(false);
     }
@@ -260,12 +270,12 @@ export default function Send() {
           {step.kind === "review" || step.kind === "uncertain" ? (
             <section aria-labelledby="review-title" className="rounded-[var(--radius-panel)] border border-line bg-card p-6 sm:p-8" data-testid="review">
               <h2 id="review-title" ref={heading} tabIndex={-1} className="m-0 text-2xl">
-                {step.kind === "review" ? `Send ${formatKobo(step.review.amountKobo)} to ${step.review.recipientName}?` : "We’re checking the payment"}
+                {step.kind === "review" ? `Send ${formatKobo(step.review.amountKobo)} to ${step.review.recipientName}?` : "Checking your payment. Please don’t send again."}
               </h2>
               <p className="m-0 mt-2 text-muted">
                 {step.kind === "review"
                   ? "Review the details before you confirm."
-                  : "We didn’t hear back in time. Retry safely: it uses the same request and will not pay twice. You can also check your recent transfers before sending again."}
+                  : "We didn’t hear back in time. Retry safely below: it repeats the same request with your PIN and will not pay twice. Or check your recent transfers first."}
               </p>
               <dl className="m-0 mt-5 grid rounded-2xl bg-soft px-5 py-2 text-[15px]">
                 <ReviewRow label="Amount">
@@ -290,25 +300,20 @@ export default function Send() {
                 Simulated transfer: no real money moves. This review expires at {formatTime(step.review.expiresAt)} Lagos time.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
-                {step.kind === "review" ? (
-                  <>
-                    <Button onClick={() => confirm(step.review)} disabled={busy} data-testid="confirm">
-                      {busy ? "Sending…" : "Confirm and send"}
-                    </Button>
-                    <Button variant="outline" onClick={() => backToForm()} disabled={busy}>
-                      Edit details
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <Button onClick={() => confirm(step.review)} disabled={busy} data-testid="retry">
-                      {busy ? "Checking…" : "Retry safely"}
-                    </Button>
-                    <Button variant="outline" onClick={() => session.refresh()} disabled={busy}>
-                      Check recent transfers
-                    </Button>
-                  </>
-                )}
+                <div className="w-full">
+                  <Approve
+                    key={step.kind}
+                    operation="TRANSFER"
+                    subject={step.review.intentId}
+                    csrf={session.csrf.current}
+                    busy={busy}
+                    confirmLabel={step.kind === "review" ? "Confirm with PIN" : "Retry safely with PIN"}
+                    // After a lost reply, going back would drop the retry key: offer the recent transfers instead.
+                    cancelLabel={step.kind === "review" ? "Edit details" : "Check recent transfers"}
+                    onCancel={step.kind === "review" ? () => backToForm() : () => session.refresh()}
+                    submit={(proof) => confirm(step.review, proof)}
+                  />
+                </div>
               </div>
             </section>
           ) : null}
@@ -436,30 +441,42 @@ function SavedRecipients({
   const keyed = useKeyedCall();
   const [busy, setBusy] = useState(false);
 
-  async function save(event: FormEvent<HTMLFormElement>) {
+  const [pendingSave, setPendingSave] = useState<{ accountNumber: string; nickname: string } | null>(null);
+
+  function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    const form = event.currentTarget;
-    const d = new FormData(form);
+    const d = new FormData(event.currentTarget);
     const accountNumber = normalizeAccountNumber(String(d.get("number") ?? ""));
     const nickname = String(d.get("nickname") ?? "").trim();
     if (!accountNumber || !nickname) {
       status.say("Enter a 10-digit account number and a name to remember them by.");
       return;
     }
+    status.say("");
+    setPendingSave({ accountNumber, nickname });
+  }
+
+  // Saving a trusted recipient is its own approved change. It never approves a payment.
+  async function approveSave(details: { accountNumber: string; nickname: string }, proof: Proof): Promise<Result<unknown> | null> {
     setBusy(true);
     try {
-      const result = await keyed<{ id: string }>("beneficiaries", csrf, { accountNumber, nickname });
+      const result = await keyed<{ id: string }>("beneficiaries", csrf, details, proof);
+      if (refusal(result)) return result;
       const code = (result?.data as Partial<Problem> | null)?.code;
-      if (result?.status === 401) return onEnded();
+      setPendingSave(null);
+      if (result?.status === 401) {
+        onEnded();
+        return null;
+      }
       if (result && (result.status === 201 || result.status === 200)) {
-        form.reset();
-        status.say(result.status === 201 ? `Saved ${nickname}.` : "That person is already saved.", "ok");
+        status.say(result.status === 201 ? `Saved ${details.nickname}.` : "That person is already saved.", "ok");
         onChange();
       } else if (result?.status === 404) status.say("We couldn’t confirm this ZubeKobo account. Check the number and try again.");
       else if (code === "SELF_TRANSFER") status.say("That is your own account number.");
       else if (code === "RATE_LIMITED") status.say("You can keep up to 50 saved recipients, and look up 30 numbers every ten minutes.");
       else status.say(explain(result, "Check the number and the name (up to 30 characters), then try again."));
+      return result;
     } finally {
       setBusy(false);
     }
@@ -513,6 +530,23 @@ function SavedRecipients({
       ) : (
         <p className="m-0 mt-2 text-muted">Save the people you pay often. Choosing one still needs review and confirmation.</p>
       )}
+      {pendingSave ? (
+        <div className="mt-4 rounded-2xl bg-soft p-4" data-testid="save-approve">
+          <p className="m-0 font-semibold">
+            Save {pendingSave.nickname} · {formatAccountNumber(pendingSave.accountNumber)}?
+          </p>
+          <p className="m-0 mt-1 text-sm text-muted">Approving saves this recipient only. Every payment still needs its own review and approval.</p>
+          <Approve
+            operation="RECIPIENT_SAVE"
+            subject={"number:" + pendingSave.accountNumber}
+            csrf={csrf}
+            busy={busy}
+            confirmLabel="Save with PIN"
+            onCancel={() => setPendingSave(null)}
+            submit={(proof) => approveSave(pendingSave, proof)}
+          />
+        </div>
+      ) : null}
       <form onSubmit={save} noValidate className="mt-4 grid gap-3" data-testid="save-recipient">
         <Field label="Account number" name="number" inputMode="numeric" maxLength={16} autoComplete="off" placeholder="080 462 5193" className="amount font-mono" />
         <Field label="Name to remember them by" name="nickname" maxLength={30} autoComplete="off" placeholder="For example, Mum" />
