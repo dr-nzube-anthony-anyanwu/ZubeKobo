@@ -259,3 +259,19 @@ docker compose -f infra/compose.yaml exec -T db psql -U postgres -d zubekobo -At
 - *After a successful upgrade you want today's version back:* stop the core and start the `build/preM4` command above. The rehearsal showed it starts on the upgraded database and its send and Security Centre checks pass. Transfers held at that moment stay reserved: today's version cannot release them, and they wait for the M4 version to come back.
 - *You want the database exactly as it was:* restore the step 3 backup into a separate volume, as described in [Recovery](#customer-accounts).
 - As before, never run an older version's setup script on an upgraded database.
+
+## Story v2 · typed practice codes (done 24 December 2026)
+
+**Done on 24 December 2026** with your approval: backup `zubekobo-20261224-191539.dump` with its role file, 9 scripts run, 18 already present, 1 migration applied, using the build whose SHA-256 matched the one that passed the throwaway checks.
+
+**What it changes.** Verify V5 only inserts ten allowlisted `DEMO-TYPED*` fixture rows, so typed fictional entry maps onto codes the existing checks already accept. No table, column, function or grant changes, and no typed value is ever stored. Balances, tiers, applications and staff records are untouched.
+
+**Verify.** Expect `5`, then `10`, then `0`:
+
+```powershell
+docker compose -f infra/compose.yaml exec -T db psql -U postgres -d zubekobo -At -c "SELECT max(version) FROM verify.flyway_schema_history" -c "SELECT count(*) FROM verify.fixture WHERE code LIKE 'DEMO-TYPED%'" -c "SELECT count(*) FROM payments.ledger_issue"
+```
+
+The result on 24 December 2026: verify at V5, 10 typed fixtures, no ledger issues, 198 customers with their tiers unchanged.
+
+**If something goes wrong.** For a clean return, restore the backup above into a separate volume, as described in [Recovery](#customer-accounts). Running the previous build on the upgraded database was not rehearsed this time, so do not rely on it. As before, never run an older version's setup script on an upgraded database.

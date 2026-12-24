@@ -936,3 +936,7 @@ The laptop has 4 cores shared by the database (95% average), the core (1.1 cores
 
 With the owner's approval, `Enable-CustomerAccounts.ps1` saved `zubekobo-20261224-191539.dump` and its role file, then applied verify V5 with the tested build (the jar's SHA-256 matched the one that passed the throwaway checks): 9 scripts run, 18 present, 1 migration. After it: 10 typed fixtures, verify at V5, `payments.ledger_issue` empty, 198 customers with their tiers unchanged (88 Unverified, 66 Tier 1, 26 Tier 2, 18 Tier 3). The local core runs the new build with the new pages; the homepage, the 401 for an anonymous Verify read and the isolation headers were checked without creating any account.
 
+
+### 2026-12-24 · Documentation sweep after Story v2
+
+A check of every guide against what shipped found two gaps, now closed. [web/README.md](../web/README.md) still described the removed sample wallet, payday story and `sample.ts`; it now lists the homepage sections, `VerifyTyped`, `story.ts`, `practice.ts`, `useSignedIn`, the wider unit tests and the story check. [POSTGRES.md](../guides/POSTGRES.md) gained a Story v2 upgrade record with a read-only verification query (run on the local database: verify V5, 10 typed fixtures, 0 ledger issues). [PRODUCT.md](../guides/PRODUCT.md) notes the new homepage and typed Verify. No code or data changed.
