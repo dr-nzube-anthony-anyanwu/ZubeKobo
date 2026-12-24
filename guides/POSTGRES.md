@@ -120,6 +120,8 @@ Signup allows five attempts per address per hour and login ten per ten minutes. 
 
 ## Phase H · account numbers (local upgrade needs your approval)
 
+**Done on 24 December 2026** with your approval: backup `zubekobo-20261224-022559.dump`, 8 scripts run, 17 already present, 2 migrations applied, all 94 wallets numbered. The steps below remain as the record and for other machines. `build/preH` keeps the previous build for rollback.
+
 **What it changes.** Finance V5 adds a permanent ten-digit number for every registered wallet (a new table, a trigger that numbers new wallets at sign-up, and a one-time backfill). Payments V5 adds the functions that send to a number, save a recipient by number and show masked numbers. One grant-only script, `infra/account-number-grants.sql`. Nothing existing is edited or deleted: balances, journals, references, opening grants, tiers and saved recipients stay exactly as they are. See [document 05](../docs/05-Database.md#phase-h--account-numbers).
 
 **Until you approve,** keep running today's version, which was copied to `build/preH` (ignored by Git). From services/core:
