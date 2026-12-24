@@ -1,10 +1,11 @@
-// M6 / T10 (N03): registered transfers under load, on a THROWAWAY database with fixtures from fixtures.cjs.
-// 30 s warm-up, then 20 virtual users for 5 minutes. Every iteration is one complete transfer as a customer
+// M6 / T10 (N03a): registered transfers under load, on a THROWAWAY database with fixtures from fixtures.cjs.
+// 30 s warm-up, then VUS virtual users (default 10) for 5 minutes. Every iteration is one complete transfer as a customer
 // makes it: review (POST transfer-intents), then confirm with the PIN and a unique Idempotency-Key, which runs
 // approval (Argon2id PIN check), Shield (risk facts, model score) and the ledger posting. Each user then
 // pauses THINK seconds (default 1) like a person reading the receipt. Warm-up and measured users are
-// different customers (VUS sets the count, default 20). Thresholds: p95 under 750 ms and under 1% unexpected errors in the measured phase.
-//   k6 run -e USERS=build/perf/users.json -e THINK=1 scripts/perf/transfers.js
+// different customers. Thresholds (N03a, decided 24 December 2026): p95 under TARGET_MS (default 1500 ms) and
+// under 1% unexpected errors in the measured phase. For the 20-user stress figure use -e VUS=20.
+//   k6 run -e USERS=build/perf/users.json scripts/perf/transfers.js
 import http from 'k6/http';
 import { sleep } from 'k6';
 import { Rate, Trend } from 'k6/metrics';
@@ -13,19 +14,19 @@ const origin = 'http://127.0.0.1:8080';
 const base = origin + '/api/v1/customer/';
 const users = JSON.parse(open(__ENV.USERS || '../../build/perf/users.json'));
 const think = Number(__ENV.THINK === undefined ? 1 : __ENV.THINK);
+const target = Number(__ENV.TARGET_MS || 1500);
 
 const transferMs = new Trend('transfer_ms', true);
 const unexpected = new Rate('unexpected');
 
 export const options = {
   scenarios: {
-    warmup: { executor: 'constant-vus', vus: Number(__ENV.VUS || 20), duration: '30s', tags: { phase: 'warmup' } },
-    measure: { executor: 'constant-vus', vus: Number(__ENV.VUS || 20), duration: '5m', startTime: '30s', tags: { phase: 'measure' } },
+    warmup: { executor: 'constant-vus', vus: Number(__ENV.VUS || 10), duration: '30s', tags: { phase: 'warmup' } },
+    measure: { executor: 'constant-vus', vus: Number(__ENV.VUS || 10), duration: '5m', startTime: '30s', tags: { phase: 'measure' } },
   },
   thresholds: {
-    'transfer_ms{phase:measure}': ['p(95)<750'],
+    [`transfer_ms{phase:measure}`]: [`p(95)<${target}`],
     'unexpected{phase:measure}': ['rate<0.01'],
-    'http_req_duration{phase:measure,name:confirm}': ['p(95)<750'],
   },
   summaryTrendStats: ['avg', 'min', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
 };

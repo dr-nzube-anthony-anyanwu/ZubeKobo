@@ -41,7 +41,7 @@ The scanners run from an ignored tools folder (`build/m6-tools`: pip-audit 2.10.
 | T07 AI fallback and quotas | Pass | 34 Python tests with a fake OpenRouter, RiskShieldHttpTests | None |
 | T08 lab scenarios | Partial | Lab tests (`java scripts/Build.java test`), core-browser-check | Re-run the lab checks for this release |
 | T09 race two transactions | Pass | TransferTests (`racesTwoBeneficiariesOnIndependentConnectionsOneHundredTimes`, `racesTransferAgainstReservationOneHundredTimes`), RegisteredTransfersHttpTests | None locally |
-| T10 load: 20 users, 5 minutes, p95 < 750 ms, < 1% errors (N03) | **Partial** | [T10 results](#t10--load-measurement--24-december-2026) | Demo transfers (N03 as written) pass. Registered transfers with PIN approval and Shield do not meet 750 ms at 20 users on this laptop; a target for them is your decision |
+| T10 load (N03 demo transfers; N03a registered transfers) | **Pass (local)** | [T10 results](#t10--load-measurement--24-december-2026) | N03: p95 333 ms, 0%. N03a (decided 24 Dec 2026): p95 955 ms at 10 users, 0%. The 20-user registered figure (p95 3.06 s) is recorded as a stress result. Re-measure on hosting |
 | T11 keyboard and screen reader (N05) | Partial | Keyboard order and 360/768/1440 px in every web check | No screen-reader run |
 | T12 service-call security | Partial | Go handler and Java-to-Go signing tests, HMAC tests for the intelligence service, CSRF and origin tests | ZAP baseline not run |
 | T13 durable identity boundaries | Partial | IdentityBoundaryTests, StaffBoundaryTests, upgrade rehearsals | Restart with holds, savings and loans in one run |
@@ -87,16 +87,12 @@ The scanners run from an ignored tools folder (`build/m6-tools`: pip-audit 2.10.
 
 **Bug found and fixed while preparing this.** A busy PIN checker used to record a failed attempt. Under load, a customer who typed the right PIN could be warned, then locked out, and anyone who kept the checker busy could lock other customers out. Now the PIN approval takes a checking slot before the attempt is recorded, waiting up to 3 seconds. A busy server answers "unavailable, retry" (503) and counts nothing. Test: `aBusyPinCheckerNeverCountsAsAWrongPinAndShortBurstsWait`.
 
-**Decision needed.** N03 was written for the demo's internal transfer, which passes. For registered transfers, with security that cannot be weakened (the PIN hash), the options are:
-1. Set a separate target, for example p95 under 1.5 s at 10 users.
-2. Profile and reduce the confirmation's database round trips.
-3. Measure again on hosting with more cores.
+**Decision (24 December 2026, the owner).** A separate target for registered transfers: **N03a, p95 under 1.5 s at 10 users for five minutes, under 1% unexpected errors**, with a clean ledger and no busy refusal counted as a wrong PIN ([document 02](02-SRS.md)). The measured 10-user run meets it: p95 955 ms, 0% errors. N03 keeps its meaning for the demo's internal transfer, which passes at 20 users. The 20-user registered run is recorded as a stress result. Re-measure both on any hosting before release.
 
 ## Next steps, in order
 
-1. Decide the registered-transfer target (see T10), then optimise or accept.
-2. Restore drill: the latest backup into a separate throwaway volume, with reconciliation.
-3. ZAP baseline against the local throwaway app.
-4. Screen-reader pass (Windows Narrator) on the main journeys.
-5. Lab re-run (T08) and the connected scenario (T23).
-6. Hosting write-up (document 08), with no provisioning.
+1. Restore drill: the latest backup into a separate throwaway volume, with reconciliation.
+2. ZAP baseline against the local throwaway app.
+3. Screen-reader pass (Windows Narrator) on the main journeys.
+4. Lab re-run (T08) and the connected scenario (T23).
+5. Hosting write-up (document 08), with no provisioning.
