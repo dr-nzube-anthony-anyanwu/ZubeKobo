@@ -242,16 +242,16 @@ function LoanCard({ loans }: { loans: Loans | null }) {
             <span className="amount">{formatKobo(active.outstandingKobo)}</span> outstanding of{" "}
             <span className="amount">{formatKobo(active.totalKobo)}</span>
           </p>
-          <a href="/#loans" className="mt-4 self-start font-semibold underline underline-offset-4">
+          <Link href="/loans" className="mt-4 self-start font-semibold underline underline-offset-4">
             View schedule
-          </a>
+          </Link>
         </>
       ) : (
         <>
           <p className="m-0 text-ink">No active loan. Check the full schedule of a simulated loan before you decide.</p>
-          <PlainLinkButton href="/#loans" variant="outline" size="sm" className="mt-4 self-start">
+          <LinkButton href="/loans" variant="outline" size="sm" className="mt-4 self-start">
             See a quote
-          </PlainLinkButton>
+          </LinkButton>
         </>
       )}
     </Card>
@@ -260,15 +260,15 @@ function LoanCard({ loans }: { loans: Loans | null }) {
 
 function GoalsCard({ goals }: { goals: Goals["goals"] | null }) {
   return (
-    <Card id="goals-title" title="Savings goals" action={goals && goals.length ? <a href="/#savings" className="text-sm font-semibold underline underline-offset-4">Manage</a> : null}>
+    <Card id="goals-title" title="Savings goals" action={goals && goals.length ? <Link href="/savings" className="text-sm font-semibold underline underline-offset-4">Manage</Link> : null}>
       {!goals ? (
         <Pending />
       ) : goals.length === 0 ? (
         <>
           <p className="m-0 text-ink">Give your savings a name. Set a target and track each contribution.</p>
-          <PlainLinkButton href="/#savings" size="sm" className="mt-4 self-start">
+          <LinkButton href="/savings" size="sm" className="mt-4 self-start">
             <Icon name="save" /> Start a goal
-          </PlainLinkButton>
+          </LinkButton>
         </>
       ) : (
         <ul className="m-0 grid list-none gap-4 p-0">

@@ -240,10 +240,13 @@ async function run() {
 
     // A quick action opens the current full wallet at the right section, still signed in.
     assert.ok(await page.isVisible('main a[href="/preview/send"]'), 'Send money stays in the new pages');
-    await page.click('main a[href="/#savings"]');
-    await page.waitForURL(origin + '/#savings');
-    await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'savingsTitle');
-    console.log('handoff: Send money stays in the new pages; Savings opens the current wallet focused on Savings');
+    for (const inApp of ['/preview/savings', '/preview/loans']) {
+      assert.ok(await page.isVisible(`main a[href="${inApp}"]`), inApp + ' linked from the dashboard');
+    }
+    await page.click('main a[href="/#statement"]');
+    await page.waitForURL(origin + '/#statement');
+    await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'activityTitle');
+    console.log('handoff: send, savings and loans stay in the new pages; Full statement opens the current wallet focused on Statement');
 
     // Loading and offline states (the API reply is held back, then refused).
     await page.route('**/api/v1/customer/me', route => setTimeout(() => route.continue(), 1200));

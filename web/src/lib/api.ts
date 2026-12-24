@@ -18,6 +18,7 @@ export type BillReview =
   paths["/customer/bill-intents"]["post"]["responses"]["201"]["content"]["application/json"];
 export type Meters =
   paths["/customer/billers"]["get"]["responses"]["200"]["content"]["application/json"];
+export type LoanQuote = Schemas["LoanQuote"];
 export type Verification = Schemas["Verification"];
 export type Fixture = Verification["fixtures"][number];
 export type VerifyHistory =
