@@ -44,6 +44,8 @@ async function account(browser, width, username, display, camera) {
 }
 
 const status = (page, part) => page.waitForFunction(p => [...document.querySelectorAll('[role=status]')].some(s => s.textContent.includes(p)), part);
+// Story v2: every step starts with an explicit choice between typed details and a sample.
+const samples = page => page.click('[data-testid=path-sample]');
 const tier = (page, name, timeout = 20000) => page.waitForFunction(n => document.querySelector('[data-testid=tier]')?.textContent === n, name, {timeout});
 
 async function noOverflow(page, label) {
@@ -61,11 +63,13 @@ async function run() {
     await ife.waitForURL(app + '/verify');
     await tier(ife, 'Unverified');
     assert.equal(await ife.textContent('[data-testid=next-title]'), 'Finish setup to start sending');
+    await samples(ife);
     assert.ok(await ife.isChecked('input[value="DEMO-ID-01"]'), 'a matching sample is the default');
     await ife.check('input[value="DEMO-ID-02"]');
     await ife.click('[data-testid=verify-submit]');
     await status(ife, 'name does not match');
     await tier(ife, 'Unverified');
+    await samples(ife);
     await ife.check('input[value="DEMO-ID-01"]');
     await ife.click('[data-testid=verify-submit]');
     await status(ife, 'You are now Tier 1 · Basic');
@@ -82,6 +86,7 @@ async function run() {
     console.log('tier 1: rejection explained, then approved with ₦25,000.00 per payment');
 
     // ---- Tier 2 with the on-device camera
+    await samples(ife);
     assert.ok(await ife.isChecked('input[value="DEMO-SELFIE-01"]'), 'a sample selfie is the default');
     assert.equal(await ife.$('[data-testid=camera]'), null, 'no camera until chosen');
     await ife.check('input[value="DEMO-SELFIE-00"]');
@@ -107,17 +112,19 @@ async function run() {
 
     // ---- Tier 3: a stale bill is rejected by the simulated reviewer, then a matching bill is approved
     await ife.waitForFunction(() => document.querySelector('[data-testid=next-title]')?.textContent.includes('Tier 3'));
+    await samples(ife);
     assert.ok((await ife.textContent('form')).includes('Sample · not a real bill'), 'bills are watermarked samples');
     await ife.check('input[value="DEMO-ADDR-01"]');
     await ife.check('input[value="DEMO-BILL-02"]');
     await ife.click('[data-testid=verify-submit]');
-    await status(ife, 'reviewer (simulated)');
+    await status(ife, 'A reviewer will decide');
     await ife.waitForSelector('[data-testid=waiting]');
     await ife.screenshot({path: path.join(shots, 'verify-waiting-1440.png'), fullPage: true});
     await ife.waitForFunction(() => document.querySelector('[data-testid=notices]')?.textContent.includes('more than three months'), null, {timeout: 90000});
     await tier(ife, 'Tier 2 · Plus');
     await ife.click('[data-testid=notices] button:has-text("Dismiss")');
     await ife.waitForFunction(() => !document.querySelector('[data-testid=notices]'));
+    await samples(ife);
     await ife.check('input[value="DEMO-ADDR-01"]');
     await ife.check('input[value="DEMO-BILL-01"]');
     await ife.click('[data-testid=verify-submit]');
@@ -143,8 +150,10 @@ async function run() {
     // ---- no camera permission: falls back to a sample, at phone width
     const tomi = await account(browser, 360, 'tomi_' + tag, 'Tomi Verify', false);
     await tomi.goto(app + '/verify');
+    await samples(tomi);
     await tomi.click('[data-testid=verify-submit]');
     await tier(tomi, 'Tier 1 · Basic');
+    await samples(tomi);
     await tomi.waitForSelector('input[value="DEMO-SELFIE-00"]');
     await tomi.check('input[value="DEMO-SELFIE-00"]');
     await tomi.click('button:has-text("Start camera")');
@@ -153,6 +162,7 @@ async function run() {
     await tomi.check('input[value="DEMO-SELFIE-02"]');
     await tomi.click('[data-testid=verify-submit]');
     await status(tomi, 'too dark');
+    await samples(tomi);
     await tomi.check('input[value="DEMO-SELFIE-01"]');
     await tomi.click('[data-testid=verify-submit]');
     await tier(tomi, 'Tier 2 · Plus');

@@ -78,6 +78,7 @@ async function run() {
     const bisiNumber = (await api(bisi, 'me')).wallet.accountNumber;
     const adaMe = await api(ada, 'me');
     await ada.goto(app + '/verify');
+    await ada.click('[data-testid=path-sample]');
     await ada.click('[data-testid=verify-submit]');
     await ada.waitForFunction(() => document.querySelector('[data-testid=tier]')?.textContent === 'Tier 1 · Basic');
 

@@ -34,18 +34,24 @@ final class VerifyService {
     static Result decide(String target, String fixture, String extra) {
         return switch (target) {
             case "TIER_1" -> switch (fixture) {
-                case "DEMO-ID-01" -> approved();
+                case "DEMO-ID-01", "DEMO-TYPEDID-01" -> approved();
                 case "DEMO-ID-02" -> rejected("NAME_MISMATCH");
-                case "DEMO-ID-03" -> rejected("DOCUMENT_EXPIRED");
+                case "DEMO-ID-03", "DEMO-TYPEDID-02" -> rejected("DOCUMENT_EXPIRED");
                 default -> throw new IllegalArgumentException("Unknown fixture");
             };
             // The on-device camera step is only a simulated step and confers no trust of its own.
             case "TIER_2" -> switch (fixture) {
-                case "DEMO-SELFIE-00", "DEMO-SELFIE-01" -> approved();
-                case "DEMO-SELFIE-02" -> rejected("POOR_QUALITY");
+                case "DEMO-SELFIE-00", "DEMO-SELFIE-01", "DEMO-TYPEDSELFIE-01", "DEMO-TYPEDSELFIE-02" -> approved();
+                case "DEMO-SELFIE-02", "DEMO-TYPEDSELFIE-03" -> rejected("POOR_QUALITY");
+                case "DEMO-TYPEDSELFIE-04" -> rejected("DOCUMENT_EXPIRED");
                 default -> throw new IllegalArgumentException("Unknown fixture");
             };
             case "TIER_3" -> {
+                // Typed entry: the preview bill always shows the typed address, so only its code can fail it.
+                if (extra != null && extra.startsWith("DEMO-TYPEDBILL-")) {
+                    if (!"DEMO-TYPEDADDR-01".equals(fixture)) yield rejected("ADDRESS_MISMATCH");
+                    yield "DEMO-TYPEDBILL-03".equals(extra) ? rejected("STALE_DOCUMENT") : approved();
+                }
                 if ("DEMO-BILL-02".equals(extra)) yield rejected("STALE_DOCUMENT");
                 String billAddress = "DEMO-BILL-03".equals(extra) ? "DEMO-ADDR-02" : "DEMO-ADDR-01";
                 yield billAddress.equals(fixture) ? approved() : rejected("ADDRESS_MISMATCH");
@@ -67,6 +73,8 @@ final class VerifyService {
             JSON.readTree(row.getString("r_notices")).forEach(x -> notices.add(new Notice(
                     UUID.fromString(x.get("id").asString()), x.get("outcome").asString(), x.get("tier").asString(),
                     text(x, "reason"), Instant.parse(normalize(x.get("at").asString())))));
+            // Typed-entry codes are produced only by the format check below, so they are not offered as samples.
+            fixtures.removeIf(f -> typed(f.code()));
             return new Status(row.getString("r_tier"), row.getString("r_next"), List.copyOf(fixtures),
                     row.getString("r_open"), row.getString("r_last_outcome"), row.getString("r_last_reason"),
                     List.copyOf(notices));
@@ -88,6 +96,88 @@ final class VerifyService {
     private record Submitted(UUID customer, Result result) {}
 
     Result apply(String token, UUID key, String target, String fixture, String extra) {
+        // A sample request names sample codes only. Typed-entry codes come from applyTyped's format check.
+        if (typed(fixture) || typed(extra)) throw new IllegalArgumentException("Typed entry codes are not samples");
+        return submit(token, key, target, fixture, extra);
+    }
+
+    static boolean typed(String code) {
+        return code != null && code.startsWith("DEMO-TYPED");
+    }
+
+    // ---- typed fictional entry (story v2) ----------------------------------------------------------------
+    // Practice formats only. The values are checked here, mapped to one allowlisted code and then dropped:
+    // they are never stored, logged, echoed in an error or passed on. A refusal names the field, never its value.
+    private static final java.util.regex.Pattern ALIAS = java.util.regex.Pattern.compile("Demo-[A-Za-z]{2,18}");
+    private static final java.util.regex.Pattern NIN = java.util.regex.Pattern.compile("ZK-NIN-[0-9]{4}");
+    private static final java.util.regex.Pattern DOCUMENT = java.util.regex.Pattern.compile("ZK-ID-[0-9]{4}");
+    private static final java.util.regex.Pattern BILL = java.util.regex.Pattern.compile("ZK-BILL-[0-9]{4}");
+    private static final java.util.regex.Pattern UNIT = java.util.regex.Pattern.compile("[1-9][0-9]{0,2}");
+    private static final java.util.regex.Pattern STREET = java.util.regex.Pattern.compile("[A-Za-z]{3,18}");
+    // Eleven digits look like a real NIN; nine to twelve bare digits like a real ID or phone number.
+    private static final java.util.regex.Pattern REAL_LOOKING = java.util.regex.Pattern.compile("[0-9 ]{9,}");
+    static final java.util.Map<String, java.util.Set<String>> TYPED_FIELDS = java.util.Map.of(
+            "TIER_1", java.util.Set.of("alias", "practiceCode"),
+            "TIER_2", java.util.Set.of("documentType", "documentCode", "selfie"),
+            "TIER_3", java.util.Set.of("unit", "street", "proofType", "billCode"));
+
+    /** Thrown for a value outside its practice format. Carries only the field name. */
+    static TransactionSecurity.Refused format(String field, String value) {
+        String code = value != null && REAL_LOOKING.matcher(value).matches() ? "REAL_ID_REFUSED" : "PRACTICE_FORMAT";
+        return new TransactionSecurity.Refused(422, code, java.util.Map.of("field", field));
+    }
+
+    private static String checked(java.util.Map<String, String> facts, String field, java.util.regex.Pattern pattern) {
+        String value = facts.get(field);
+        if (value == null || !pattern.matcher(value).matches()) throw format(field, value);
+        return value;
+    }
+
+    private static String choice(java.util.Map<String, String> facts, String field, java.util.Set<String> allowed) {
+        String value = facts.get(field);
+        if (value == null || !allowed.contains(value)) throw format(field, null);
+        return value;
+    }
+
+    /** The allowlisted codes for one typed entry: {fixture, extra or null}. Pure, so it is unit-tested. */
+    static String[] typedCodes(String target, java.util.Map<String, String> facts) {
+        var expected = TYPED_FIELDS.get(target);
+        if (expected == null) throw new IllegalArgumentException("Unknown tier");
+        if (!facts.keySet().equals(expected)) throw new CustomerApi.Malformed();
+        return switch (target) {
+            case "TIER_1" -> {
+                checked(facts, "alias", ALIAS);
+                String code = checked(facts, "practiceCode", NIN);
+                yield new String[] {code.endsWith("0000") ? "DEMO-TYPEDID-02" : "DEMO-TYPEDID-01", null};
+            }
+            case "TIER_2" -> {
+                choice(facts, "documentType", java.util.Set.of("PRACTICE_PASSPORT", "PRACTICE_LICENCE"));
+                String code = checked(facts, "documentCode", DOCUMENT);
+                String selfie = choice(facts, "selfie", java.util.Set.of("CAMERA", "PORTRAIT_A", "PORTRAIT_B"));
+                if (code.endsWith("0000")) yield new String[] {"DEMO-TYPEDSELFIE-04", null};
+                yield new String[] {switch (selfie) {
+                    case "CAMERA" -> "DEMO-TYPEDSELFIE-01";
+                    case "PORTRAIT_A" -> "DEMO-TYPEDSELFIE-02";
+                    default -> "DEMO-TYPEDSELFIE-03";
+                }, null};
+            }
+            default -> {
+                checked(facts, "unit", UNIT);
+                checked(facts, "street", STREET);
+                String proof = choice(facts, "proofType", java.util.Set.of("ELECTRICITY", "WATER"));
+                String code = checked(facts, "billCode", BILL);
+                yield new String[] {"DEMO-TYPEDADDR-01", code.endsWith("0000") ? "DEMO-TYPEDBILL-03"
+                        : "ELECTRICITY".equals(proof) ? "DEMO-TYPEDBILL-01" : "DEMO-TYPEDBILL-02"};
+            }
+        };
+    }
+
+    Result applyTyped(String token, UUID key, String target, java.util.Map<String, String> facts) {
+        String[] codes = typedCodes(target, facts);
+        return submit(token, key, target, codes[0], codes[1]);
+    }
+
+    private Result submit(String token, UUID key, String target, String fixture, String extra) {
         // Commit the submission first. A lost decision is completed by replaying the same key.
         var submitted = db.sql.queryForObject("SELECT * FROM verify.submit2(?,?,?,?,?)", (row, n) -> new Submitted(
                 row.getObject("r_customer", UUID.class),

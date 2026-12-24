@@ -94,6 +94,7 @@ async function run() {
     await ada.waitForSelector('[data-testid=unverified]');
     assert.ok(await ada.isDisabled('[data-testid=bill-form] button[type=submit]'));
     await ada.click('[data-testid=unverified] a[href="/verify"]');
+    await ada.click('[data-testid=path-sample]');
     await ada.click('[data-testid=verify-submit]');
     await ada.waitForFunction(() => document.querySelector('[data-testid=tier]')?.textContent === 'Tier 1 · Basic');
     await ada.goto(app + '/bills');

@@ -116,7 +116,7 @@ export default function SecurityCentre() {
     <AppShell session={session} current="security" title="Security">
       <div className="animate-rise">
         <h1 className="m-0 text-[clamp(30px,4vw,42px)] font-extrabold">Security</h1>
-        <p className="m-0 mt-2 text-lg text-muted">Approve payments, freeze them in an emergency and see who is signed in.</p>
+        <p className="m-0 mt-2 text-lg text-muted">Choose how you approve payments, freeze them in an emergency and see who is signed in.</p>
       </div>
       <Status ref={status.ref} message={status.message} tone={status.tone} />
 

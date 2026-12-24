@@ -200,6 +200,7 @@ async function run() {
     y4m(path.join(tmp, 'mine.y4m'), mine.isDark, mine.count);
     // Bisi scans Ada's code. Verify Tier 1 first so Bisi can send.
     await bisi.page.goto(app + '/verify');
+    await bisi.page.click('[data-testid=path-sample]');
     await bisi.page.click('[data-testid=verify-submit]');
     await bisi.page.waitForFunction(() => document.querySelector('[data-testid=tier]')?.textContent === 'Tier 1 · Basic');
     await scanWith(path.join(tmp, 'mine.y4m'), {username: 'bisin_' + tag, password: bisi.password}, adaMe.wallet.accountNumber);

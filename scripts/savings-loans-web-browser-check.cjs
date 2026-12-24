@@ -80,12 +80,14 @@ async function run() {
 
     // ---- the loan tier gate, then Tier 1 and Tier 2 with samples
     await page.goto(app + '/verify');
+    await page.click('[data-testid=path-sample]');
     await page.click('[data-testid=verify-submit]');
     await page.waitForFunction(() => document.querySelector('[data-testid=tier]')?.textContent === 'Tier 1 · Basic');
     await page.click('aside a[href="/loans"]');
     await page.waitForSelector('[data-testid=loan-tier]');
     assert.ok(await page.isDisabled('[data-testid=quote-form] button[type=submit]'));
     await page.click('[data-testid=loan-tier] a[href="/verify"]');
+    await page.click('[data-testid=path-sample]');
     await page.waitForSelector('input[value="DEMO-SELFIE-01"]');
     await page.click('[data-testid=verify-submit]');
     await page.waitForFunction(() => document.querySelector('[data-testid=tier]')?.textContent === 'Tier 2 · Plus');

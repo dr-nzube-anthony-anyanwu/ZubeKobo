@@ -84,7 +84,8 @@ export default function InboxPage() {
         <div>
           <h1 className="m-0 text-[clamp(30px,4vw,42px)] font-extrabold">Inbox</h1>
           <p className="m-0 mt-2 text-lg text-muted">
-            {inbox ? (inbox.unread ? `${inbox.unread} unread ${inbox.unread === 1 ? "message" : "messages"}` : "You’re all caught up.") : " "}
+            {inbox ? (inbox.unread ? `${inbox.unread} unread ${inbox.unread === 1 ? "message" : "messages"}` : "You’re all caught up.") : " "}{" "}
+            Follow each payment from review to receipt.
           </p>
         </div>
         {inbox?.unread ? (

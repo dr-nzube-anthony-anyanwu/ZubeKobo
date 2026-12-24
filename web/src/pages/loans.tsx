@@ -244,6 +244,7 @@ export default function LoansPage() {
             ))}
           </dl>
           <h3 className="m-0 mt-5 text-lg">Repayment schedule</h3>
+          <p className="m-0 mt-1 text-[15px] text-muted">See every repayment before you decide. Due dates are Lagos dates.</p>
           <ol className="m-0 mt-2 list-none p-0" data-testid="quote-schedule">
             {quote.installments.map((i) => (
               <li key={i.number} className="flex justify-between gap-3 border-t border-line py-3 text-[15px] first:border-t-0">

@@ -6,7 +6,7 @@ import { LinkButton, PlainLinkButton } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { CopyFeedback, ReceiveDialog, useCopy } from "@/components/Receive";
 import { Status } from "@/components/Status";
-import { call, type Goals, type Limits, type Loans, type Me, type Statement, type StatementLine } from "@/lib/api";
+import { call, type Goals, type Hold, type Limits, type Loans, type Me, type Statement, type StatementLine } from "@/lib/api";
 import { formatAccountNumber } from "@/lib/accountNumber";
 import { formatDate, formatDateTime, formatDelta, formatKobo } from "@/lib/money";
 import { useSession } from "@/lib/useSession";
@@ -30,20 +30,22 @@ type Data = {
   goals: Goals["goals"] | null;
   loans: Loans | null;
   lines: StatementLine[] | null;
+  reviewKobo: number;
 };
 
 export default function Dashboard() {
   const status = useStatus();
-  const [data, setData] = useState<Data>({ limits: null, goals: null, loans: null, lines: null });
+  const [data, setData] = useState<Data>({ limits: null, goals: null, loans: null, lines: null, reviewKobo: 0 });
   const [hidden, setHidden] = useState(false);
 
   // Everything on this screen is a Java reply, re-read whenever /me is (load, return to the tab).
   const loadCards = useCallback(async (_me: Me, isCurrent: () => boolean) => {
-    const [limits, savings, loans, statement] = await Promise.all([
+    const [limits, savings, loans, statement, holds] = await Promise.all([
       call<Limits>("limits"),
       call<Goals>("savings"),
       call<Loans>("loans"),
       call<Statement>("statement?limit=5"),
+      call<{ items: Hold[] }>("holds").catch(() => null),
     ]);
     if (!isCurrent()) return;
     setData({
@@ -51,6 +53,7 @@ export default function Dashboard() {
       goals: savings.status === 200 && savings.data ? savings.data.goals.filter((g) => g.status === "OPEN") : null,
       loans: loans.status === 200 ? loans.data : null,
       lines: statement.status === 200 && statement.data ? statement.data.items : null,
+      reviewKobo: holds?.status === 200 && holds.data ? holds.data.items.filter((h) => h.state === "HELD").reduce((a, h) => a + h.amountKobo, 0) : 0,
     });
   }, []);
   const session = useSession(loadCards);
@@ -59,7 +62,12 @@ export default function Dashboard() {
   const copier = useCopy();
   const [receiving, setReceiving] = useState(false);
 
+  // Three distinct figures, each counted once: available already excludes every hold; held for review
+  // comes from Shield's pending holds; the rest of the held money belongs to pending bills.
   const held = me ? me.wallet.postedKobo - me.wallet.availableKobo : 0;
+  const review = Math.min(data.reviewKobo, held);
+  const billHolds = held - review;
+  const setAside = data.goals ? data.goals.reduce((a, g) => a + g.balanceKobo, 0) : 0;
 
   return (
     <AppShell session={session} current="home" title="Home">
@@ -80,7 +88,7 @@ export default function Dashboard() {
                   <Weave className="pointer-events-none absolute -bottom-[30%] -right-[20%] -z-10 w-[80%] opacity-35" />
                   <div className="flex items-start justify-between gap-3">
                     <h2 id="wallet-title" className="m-0 font-body text-[15px] font-medium tracking-normal text-mist">
-                      Available balance
+                      Available now
                     </h2>
                     <button
                       type="button"
@@ -94,10 +102,18 @@ export default function Dashboard() {
                   <p className="amount m-0 mt-2 font-body text-[clamp(34px,5vw,48px)] font-bold tracking-[-0.035em]" data-testid="balance">
                     {hidden ? "₦ • • • • • •" : formatKobo(me.wallet.availableKobo)}
                   </p>
-                  {held > 0 && !hidden ? (
-                    <p className="m-0 mt-1 text-sm text-mist" data-testid="held">
-                      <span className="amount">{formatKobo(held)}</span> on hold for pending bills
-                    </p>
+                  {!hidden && (setAside > 0 || held > 0) ? (
+                    <dl className="m-0 mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-mist" data-testid="balance-parts">
+                      {setAside > 0 ? (
+                        <div className="flex gap-1.5"><dt>Set aside</dt><dd className="amount m-0 font-semibold text-white" data-testid="set-aside">{formatKobo(setAside)}</dd></div>
+                      ) : null}
+                      {review > 0 ? (
+                        <div className="flex gap-1.5"><dt>Held for review</dt><dd className="amount m-0 font-semibold text-white" data-testid="held-review">{formatKobo(review)}</dd></div>
+                      ) : null}
+                      {billHolds > 0 ? (
+                        <div className="flex gap-1.5" data-testid="held"><dt>On hold for pending bills</dt><dd className="amount m-0 font-semibold text-white">{formatKobo(billHolds)}</dd></div>
+                      ) : null}
+                    </dl>
                   ) : null}
                   <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                     <span className="text-mist">Account number</span>
@@ -195,7 +211,7 @@ function LimitsCard({ limits }: { limits: Limits | null }) {
         <Pending />
       ) : limits.tier === "UNVERIFIED" ? (
         <>
-          <p className="m-0 text-ink">Finish setup to start sending money. It takes a minute with sample details.</p>
+          <p className="m-0 text-ink">Your account number is ready. Finish Tier 1 to send. It takes a minute with fictional practice details or a sample.</p>
           <LinkButton href="/verify" size="sm" className="mt-4 self-start">
             <Icon name="shield" /> Finish setup
           </LinkButton>

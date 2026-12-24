@@ -58,7 +58,7 @@ The scanners run from an ignored tools folder (`build/m6-tools`: pip-audit 2.10.
 | T23 connected scenario and AI evidence | Partial | Insights tests, Python fixed cases | The full connected-scenario script |
 | T24 mobile | Open (M8) | None | Waits for the app |
 | T25 tier limits | Pass | TransferLimitsTests, RegisteredTransfersHttpTests | None |
-| T26 verification | Pass | VerifyUpgradeHttpTests, verify checks | Native testing waits for M8 |
+| T26 verification | Pass | VerifyUpgradeHttpTests, TypedVerifyHttpTests (story v2: all eight typed/sample sequences, formats, retries, limits), verify and story checks | Native testing waits for M8 |
 | T27 verification oversight | Pass | CommandHttpTests | None |
 
 ## Operations (document 08)

@@ -73,6 +73,7 @@ async function review(page, origin, number, naira) {
 }
 async function tier1(page, origin) {
   await page.goto(origin + '/verify');
+  await page.click('[data-testid=path-sample]');
   await page.click('[data-testid=verify-submit]');
   await page.waitForFunction(() => document.querySelector('[data-testid=tier]')?.textContent === 'Tier 1 · Basic');
 }

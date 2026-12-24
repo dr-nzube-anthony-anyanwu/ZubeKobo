@@ -472,11 +472,25 @@ class CustomerApi {
     @PostMapping(APPLICATIONS)
     VerifyService.Result apply(HttpServletRequest request) {
         String token = authorizedWrite(request);
-        // Only these fields. An image, document or tier field is refused as malformed.
-        var data = body(request, Set.of("requestId", "targetTier", "fixture"), Set.of("extraFixture"));
+        // Only these fields. An image, document or tier field is refused as malformed. Either sample codes
+        // (fixture, extraFixture) or typed practice details (practice), never both.
+        var data = body(request, Set.of("requestId", "targetTier"), Set.of("fixture", "extraFixture", "practice"));
+        UUID key = uuid(text(data, "requestId"));
+        String target = text(data, "targetTier");
+        if (data.has("practice")) {
+            if (data.has("fixture") || data.has("extraFixture")) throw new Malformed();
+            var practice = data.get("practice");
+            if (!practice.isObject() || practice.size() > 4) throw new Malformed();
+            var facts = new java.util.HashMap<String, String>();
+            for (var field : practice.properties()) {
+                if (!field.getValue().isString() || field.getValue().asString().length() > 40) throw new Malformed();
+                facts.put(field.getKey(), field.getValue().asString());
+            }
+            return verify.applyTyped(token, key, target, facts);
+        }
+        if (!data.has("fixture")) throw new Malformed();
         String extra = data.has("extraFixture") ? text(data, "extraFixture") : null;
-        return verify.apply(token, uuid(text(data, "requestId")), text(data, "targetTier"), text(data, "fixture"),
-                extra);
+        return verify.apply(token, key, target, text(data, "fixture"), extra);
     }
 
     @GetMapping(HISTORY)

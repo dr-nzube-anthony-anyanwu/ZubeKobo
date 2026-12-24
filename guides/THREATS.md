@@ -216,6 +216,16 @@ Open: passkeys tested only with Chrome's virtual authenticator, not physical dev
 
 Open: the model is trained on synthetic data only, and real fraud differs. Holds cover transfers, not bills, savings or loans. Held transfers do not expire on their own. Explanations are checked for facts, not for tone.
 
+## Story v2 · typed practice entry and the public homepage
+
+| Threat | Control | Evidence |
+|---|---|---|
+| A customer types a real NIN, BVN, phone number or address | Only fixed fictional formats are accepted; long digit runs are refused as `REAL_ID_REFUSED` without echoing them; a warning sits at every entry point | TypedVerifyHttpTests, practice-format unit tests, story check |
+| Typed values retained or leaked | Java maps them to an allowlisted code and drops them; never logged, stored, echoed in errors, put in URLs or browser storage | A sentinel searched across every table of every schema; the story check's URL, storage, cookie and reply checks |
+| Forging approval with a typed code | `DEMO-TYPED*` codes are refused on the sample path; tier, approval, limits and reviewer stay server-side | `typedFormatsAreCheckedOnTheServerAndNameOnlyTheField` |
+| Duplicate cases from retries or two tabs | One request key per reviewed draft, replay returns the original decision, one open application, five a day | `failedTypedAttemptsNeverRaiseLimitsAndRetriesAreSafe` |
+| The public page leaking customer data or collecting credentials | Static export with example figures only; no forms for credentials, no AI call; a signed-in visitor only changes link labels from a plain `/me` read | Story check: no personal data in the public HTML, practice walkthrough sends nothing |
+
 ## M6 · release checks (T10, T12)
 
 | Threat | Control | Evidence |

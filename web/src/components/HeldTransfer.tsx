@@ -52,7 +52,7 @@ export function HeldTransfer({ hold, csrf, onChanged, headingId }: { hold: Hold;
         <span className="amount text-lg font-bold">{formatKobo(hold.amountKobo)}</span>
       </div>
       {waiting ? (
-        <p className="m-0 mt-3 text-[15px]">Nothing has left your account. The money is set aside until a person checks the transfer.</p>
+        <p className="m-0 mt-3 text-[15px]">Your recipient hasn’t been paid. This amount is reserved until a person checks the transfer. Nothing has left your account.</p>
       ) : null}
       {hold.explanation ? (
         <div className="mt-3 rounded-xl bg-soft p-3">

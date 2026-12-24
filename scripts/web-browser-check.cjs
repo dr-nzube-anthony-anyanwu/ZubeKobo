@@ -98,32 +98,31 @@ async function run() {
     const home = pages[2];
 
     // Fonts: self-hosted Inter and Plus Jakarta Sans render text and the ₦ sign (no fallback).
-    assert.ok(await home.evaluate(() => document.fonts.check('700 16px "Plus Jakarta Sans Variable"', '₦')), 'Jakarta loaded');
+    assert.ok(await home.evaluate(() => document.fonts.check('700 16px "Plus Jakarta Sans Variable"', 'Every kobo')), 'Jakarta loaded');
     assert.ok(await home.evaluate(() => document.fonts.check('16px "Inter Variable"', '₦')), 'Inter loaded');
     const heading = await fontsFor(home, '#story-title');
-    assert.ok(heading.length && heading.every(f => /^Plus Jakarta Sans/.test(f)), 'story heading with ₦ uses only Plus Jakarta Sans: ' + heading);
-    const amount = await fontsFor(home, '[data-testid=story-sum]');
+    assert.ok(heading.length && heading.every(f => /^Plus Jakarta Sans/.test(f)), 'story heading uses only Plus Jakarta Sans: ' + heading);
+    const amount = await fontsFor(home, '[data-testid=story-available]');
     assert.ok(amount.length && amount.every(f => /^Inter/.test(f)), 'amount with ₦ uses only Inter: ' + amount);
     console.log('fonts: Plus Jakarta Sans and Inter render headings, amounts and ₦ without fallback');
 
-    // Story maths and the selectable amounts, by mouse and keyboard.
-    const story = async () => [await home.textContent('[data-testid=story-title]'), await home.textContent('[data-testid=story-sum]'), await home.textContent('[data-testid=story-detail]')];
-    assert.deepEqual((await story()).slice(0, 2), ['Available to spend', '₦75,000']);
-    await home.click('button[aria-pressed]:has-text("Saved")');
-    let [, sum, detail] = await story();
-    assert.equal(sum, '₦20,000'); assert.ok(detail.includes('20%') && detail.includes('₦80,000'), detail);
-    await home.focus('button[aria-pressed]:has-text("Spent")');
+    // Story v2: five moments by mouse and keyboard. 100,000 → 90,000 → 65,000 → 45,000 + 20,000 held → 65,000.
+    const story = async () => [await home.textContent('[data-testid=story-available]'), await home.textContent('[data-testid=story-held]')];
+    assert.deepEqual(await story(), ['₦100,000', 'Nothing held for review']);
+    await home.click('button[aria-pressed]:has-text("Pay electricity")');
+    assert.equal((await story())[0], '₦90,000');
+    await home.focus('button[aria-pressed]:has-text("Save")');
     await home.keyboard.press('Space');
-    [, sum, detail] = await story();
-    assert.equal(sum, '₦5,000'); assert.ok(detail.includes('₦95,000'), detail);
-    assert.equal(await home.getAttribute('button[aria-pressed]:has-text("Spent")', 'aria-pressed'), 'true');
-    assert.equal(await home.getAttribute('button[aria-pressed]:has-text("Available")', 'aria-pressed'), 'false');
-    await home.focus('button[aria-pressed]:has-text("Available")');
+    assert.equal((await story())[0], '₦65,000');
+    await home.focus('button[aria-pressed]:has-text("Send")');
     await home.keyboard.press('Enter');
-    assert.equal(await home.textContent('[data-testid=story-sum]'), '₦75,000');
-    const text = await home.textContent('#story');
-    assert.ok(text.includes('₦25,000 left your wallet') && text.includes('from ₦100,000 to ₦75,000'), 'story text adds up');
-    console.log('story: 100,000 − 5,000 − 20,000 = 75,000; saved 20% with 80,000 to go; 95,000 still yours');
+    let [sum, held] = await story();
+    assert.equal(sum, '₦45,000'); assert.ok(held.includes('₦20,000') && held.includes('not spent'), held);
+    assert.equal(await home.evaluate(() => document.activeElement.textContent), 'Send', 'focus stays on the chosen moment');
+    await home.click('button[aria-pressed]:has-text("Cancel the hold")');
+    assert.deepEqual(await story(), ['₦65,000', 'Nothing held for review']);
+    assert.equal(await home.getAttribute('button[aria-pressed]:has-text("Payday")', 'aria-pressed'), 'false');
+    console.log('story: 100,000 → 90,000 → 65,000 → 45,000 with 20,000 held → 65,000');
 
     // Keyboard: skip link first, visible focus, then the logo.
     await home.goto(app);
@@ -135,8 +134,8 @@ async function run() {
     const outline = await home.evaluate(() => getComputedStyle(document.activeElement).outlineWidth);
     assert.equal(outline, '3px', 'visible focus ring');
     const order = [];
-    for (let i = 0; i < 6; i++) { await home.keyboard.press('Tab'); order.push(await home.evaluate(() => document.activeElement.textContent.trim())); }
-    assert.deepEqual(order, ['Payments', 'Savings', 'Loans', 'Sign in', 'Create account', 'Create account']);
+    for (let i = 0; i < 8; i++) { await home.keyboard.press('Tab'); order.push(await home.evaluate(() => document.activeElement.textContent.trim())); }
+    assert.deepEqual(order, ['Payday', 'Payments', 'Savings & loans', 'AI Insights', 'Security', 'Verify', 'Sign in', 'Create account']);
     console.log('keyboard: skip link, logo, ' + order.join(', '));
 
     // Every link on the homepage goes somewhere real.
@@ -157,7 +156,8 @@ async function run() {
     assert.ok(await small.isHidden('#site-menu'));
     await small.click('button[aria-controls=site-menu]');
     assert.equal(await small.getAttribute('button[aria-controls=site-menu]', 'aria-expanded'), 'true');
-    assert.ok(await small.isVisible('#site-menu a:has-text("Sign in")'));
+    assert.ok(await small.isVisible('#site-menu a:has-text("Payday")'));
+    assert.ok(await small.isVisible('[data-testid=site-header] [data-testid=account-actions] a:has-text("Sign in")'), 'account entry stays outside the menu');
     await noOverflow(small, 'menu 360');
     await shot(small, 'home-360-menu');
     await small.keyboard.press('Escape');
@@ -167,7 +167,7 @@ async function run() {
 
     // Reduced motion shortens animations to nothing.
     await small.emulateMedia({reducedMotion: 'reduce'});
-    const duration = await small.evaluate(() => getComputedStyle(document.querySelector('.animate-rise')).animationDuration);
+    const duration = await small.evaluate(() => getComputedStyle(document.querySelector('.hero-phone')).transitionDuration);
     assert.ok(parseFloat(duration) < 0.001, 'reduced motion: ' + duration);
     console.log('motion: animations stop with prefers-reduced-motion');
 

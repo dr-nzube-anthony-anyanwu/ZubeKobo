@@ -233,6 +233,23 @@ class CommandHttpTests extends CustomerHttpTest {
         assertThat(staffPost(decision, reviewer.cookie(), reviewer.csrf(),
                 "{\"decision\":\"REJECT\",\"reason\":\"STALE_DOCUMENT\"}").statusCode()).isEqualTo(409);
         assertThat(read(get("/api/v1/customer/verification", bisi.cookie())).get("tier").asString()).isEqualTo("TIER_3");
+
+        // ---- story v2: a typed Tier 3 entry reaches the same staff queue, labelled, with no typed value
+        var tolu = customer("c_cmd_typed", "Typed C");
+        assertThat(applyTyped(tolu, "TIER_1", "{\"alias\":\"Demo-Tolusent\",\"practiceCode\":\"ZK-NIN-4826\"}",
+                UUID.randomUUID())).isEqualTo("APPROVED");
+        assertThat(applyTyped(tolu, "TIER_2", "{\"documentType\":\"PRACTICE_LICENCE\",\"documentCode\":\"ZK-ID-3159\","
+                + "\"selfie\":\"CAMERA\"}", UUID.randomUUID())).isEqualTo("APPROVED");
+        UUID typedKey = UUID.randomUUID();
+        assertThat(applyTyped(tolu, "TIER_3", "{\"unit\":\"14\",\"street\":\"Tolusent\",\"proofType\":\"ELECTRICITY\","
+                + "\"billCode\":\"ZK-BILL-8041\"}", typedKey)).isEqualTo("IN_REVIEW");
+        var typedQueue = read(staffGet(C + "/reviews", reviewer.cookie())).get("items");
+        assertThat(typedQueue.size()).isOne();
+        assertThat(typedQueue.toString()).contains("Typed").doesNotContain("Tolusent").doesNotContain("ZK-BILL");
+        var typedRejected = staffPost(C + "/reviews/" + typedKey + "/decision", reviewer.cookie(), reviewer.csrf(),
+                "{\"decision\":\"REJECT\",\"reason\":\"STALE_DOCUMENT\"}");
+        assertThat(typedRejected.statusCode()).as(typedRejected.body()).isEqualTo(200);
+        assertThat(read(get("/api/v1/customer/verification", tolu.cookie())).get("tier").asString()).isEqualTo("TIER_2");
         assertThat(adminLong("SELECT count(*) FROM verify.event WHERE kind='APPROVED' AND actor='STAFF' "
                 + "AND decided_by IS NOT NULL")).isOne();
         assertThat(read(staffGet(C + "/reviews", reviewer.cookie())).get("items").size()).isZero();
@@ -373,6 +390,13 @@ class CommandHttpTests extends CustomerHttpTest {
         assertThat(locked.headers().firstValue("retry-after")).isPresent();
         assertThat(password("GHOST_NAME ", PASSWORD).statusCode()).as("normalized").isEqualTo(429);
         assertThat(password("owner_ada", PASSWORD).statusCode()).as("other names unaffected").isEqualTo(200);
+    }
+
+    String applyTyped(Session s, String target, String practice, UUID key) throws Exception {
+        var r = post("/api/v1/customer/verification-applications", s, "{\"requestId\":\"" + key + "\",\"targetTier\":\""
+                + target + "\",\"practice\":" + practice + "}", null);
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
+        return read(r).get("outcome").asString();
     }
 
     String applyTier(Session s, String target, String fixture, String extra, UUID key) throws Exception {

@@ -182,6 +182,7 @@ export default function Send() {
     <AppShell session={session} current="send" title="Send money">
       <div className="animate-rise">
         <h1 className="m-0 text-[clamp(30px,4vw,42px)] font-extrabold">Send money</h1>
+        <p className="m-0 mt-1 text-[15px] font-semibold text-ink" data-testid="send-hint">Check the name before you send.</p>
         <p className="m-0 mt-2 text-lg text-muted">
           {session.me ? (
             <>

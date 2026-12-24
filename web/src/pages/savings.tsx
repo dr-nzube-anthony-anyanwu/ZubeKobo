@@ -209,6 +209,9 @@ function GoalCard({
         <div className="min-w-0">
           <h3 className="m-0 truncate text-xl">{goal.name}</h3>
           {goal.targetDate ? <p className="m-0 mt-1 text-sm text-muted">By {formatDate(goal.targetDate)}</p> : null}
+          <p className="m-0 mt-1 text-[15px] font-semibold" data-testid="goal-story">
+            {goal.reached ? <>Target reached for {goal.name}.</> : <><span className="amount">{formatKobo(toGo)}</span> to go for {goal.name}.</>}
+          </p>
         </div>
         <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${goal.reached ? "bg-accent text-on-accent" : "bg-soft"}`} data-testid="goal-percent">
           {goal.reached ? "Target reached" : `${goal.progressPercent}%`}

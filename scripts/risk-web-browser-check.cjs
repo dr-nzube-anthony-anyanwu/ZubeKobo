@@ -65,6 +65,7 @@ async function run() {
     const chidiNo = (await api(chidi.page, 'me')).wallet.accountNumber;
     await setUpPin(ada.page, ada.password, app);
     await ada.page.goto(app + '/verify');
+    await ada.page.click('[data-testid=path-sample]');
     await ada.page.click('[data-testid=verify-submit]');
     await ada.page.waitForFunction(() => document.querySelector('[data-testid=tier]')?.textContent === 'Tier 1 · Basic');
 

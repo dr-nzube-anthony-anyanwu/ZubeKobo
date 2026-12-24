@@ -88,6 +88,7 @@ export function ReceiveDialog({ open, onClose, name, number }: { open: boolean; 
             <Icon name="close" />
           </button>
         </div>
+        <p className="m-0 mt-1 text-[15px] text-muted">Share your number or QR.</p>
         <section aria-label="Your account details" className="relative isolate mt-4 overflow-hidden rounded-[24px] bg-emerald p-5 text-ivory" data-testid="share-card">
           <Weave className="pointer-events-none absolute -right-[18%] -top-[30%] -z-10 w-[70%] opacity-25" />
           <div className="flex items-center gap-2 font-heading text-lg font-extrabold tracking-[-0.04em]">

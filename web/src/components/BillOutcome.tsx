@@ -62,7 +62,7 @@ export function BillOutcome({ bill, why, children }: { bill: Bill; why?: string;
         </p>
         <p className="m-0 mt-2 text-[15px] font-semibold text-muted" data-testid="bill-explain">
           {bill.state === "PENDING"
-            ? `${formatKobo(bill.amountKobo)} is on hold until the provider answers. It will never be paid twice. This updates by itself.`
+            ? `We’re waiting for confirmation. Don’t pay again. ${formatKobo(bill.amountKobo)} is on hold until the provider answers. It will never be paid twice. This updates by itself.`
             : bill.state === "FAILED"
               ? "Your hold was released and no money left your wallet."
               : bill.state === "DECLINED"

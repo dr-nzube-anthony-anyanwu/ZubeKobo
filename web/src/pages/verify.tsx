@@ -4,7 +4,8 @@ import { Button } from "@/components/Button";
 import { Camera, type CameraHandle } from "@/components/Camera";
 import { Icon } from "@/components/Icon";
 import { Status } from "@/components/Status";
-import { call, explain, type Fixture, type Limits, type Me, type Verification, type VerifyDecision, type VerifyHistory } from "@/lib/api";
+import { VerifyTyped } from "@/components/VerifyTyped";
+import { call, explain, type Fixture, type Limits, type Me, type Result, type Verification, type VerifyDecision, type VerifyHistory } from "@/lib/api";
 import { formatDateTime, formatKobo } from "@/lib/money";
 import { useSession } from "@/lib/useSession";
 import { useStatus } from "@/lib/useStatus";
@@ -16,22 +17,28 @@ const short: Record<Tier, string> = { UNVERIFIED: "Joined", TIER_1: "Tier 1", TI
 
 // The same words as the current pages. Figures are the documented Verify policy (docs/KYC.md).
 const nextCopy: Record<string, [string, string]> = {
-  TIER_1: ["Finish setup to start sending", "Complete a simulated identity check with a sample identity. No real ID, BVN or NIN is used or stored. You can already receive money."],
-  TIER_2: ["Upgrade to Tier 2 · Plus", "Raise your limits to ₦100,000 per payment and ₦200,000 per day. Take a picture with your camera, which stays on this device, or use a sample selfie. This is a simulated check and no face matching takes place."],
-  TIER_3: ["Upgrade to Tier 3 · Enhanced", "Raise your limits to ₦500,000 per payment and ₦1,000,000 per day. Choose a fictional address and a sample electricity bill. A reviewer checks the sample documents, usually within minutes. Everything here is simulated."],
+  TIER_1: ["Finish setup to start sending", "Complete a simulated identity check with fictional practice details or a sample identity. No real ID, BVN or NIN is used or stored. You can already receive money."],
+  TIER_2: ["Upgrade to Tier 2 · Plus", "Raise your limits to ₦100,000 per payment and ₦200,000 per day. Use a practice ID code or a sample, then take a picture with your camera, which stays on this device, or use a sample portrait. This is a simulated check and no face matching takes place."],
+  TIER_3: ["Upgrade to Tier 3 · Enhanced", "Raise your limits to ₦500,000 per payment and ₦1,000,000 per day. Use a fictional address and a practice bill, typed or from the samples. A reviewer checks it, usually within minutes, and your Tier 2 limits apply until then. Everything here is simulated."],
 };
 const legends: Record<string, string> = { IDENTITY: "Choose a sample identity", SELFIE: "Choose how to do the selfie step", ADDRESS: "Choose a fictional address", BILL: "Choose a sample bill" };
 const kinds = ["IDENTITY", "SELFIE", "ADDRESS", "BILL"] as const;
 const reasonText: Record<string, string> = {
   NAME_MISMATCH: "the sample name does not match your profile",
-  DOCUMENT_EXPIRED: "the sample document has expired",
-  POOR_QUALITY: "the sample selfie is too dark",
-  STALE_DOCUMENT: "the sample bill is more than three months old",
+  DOCUMENT_EXPIRED: "the document has expired (simulated)",
+  POOR_QUALITY: "the selfie is too dark (simulated)",
+  STALE_DOCUMENT: "the bill is more than three months old (simulated)",
   ADDRESS_MISMATCH: "the bill is for a different address",
   STALE_APPLICATION: "your tier changed while it was waiting",
 };
 const historyWords: Record<string, string> = { CREATED: "Account created", SUBMITTED: "Submitted", IN_REVIEW: "In review (simulated)", APPROVED: "Approved", REJECTED: "Not approved" };
 const CAMERA = "DEMO-SELFIE-00";
+const typedHint: Record<Tier, string> = {
+  UNVERIFIED: "",
+  TIER_1: "An invented alias like Demo-Amara and a practice NIN code like ZK-NIN-4826.",
+  TIER_2: "A practice ID code like ZK-ID-3159, then your camera or a sample portrait.",
+  TIER_3: "An address like Unit 14, Demo Crescent, a bill type and a code like ZK-BILL-8041.",
+};
 
 export default function Verify() {
   const status = useStatus();
@@ -40,6 +47,8 @@ export default function Verify() {
   const [history, setHistory] = useState<VerifyHistory["items"] | null>(null);
   const [choice, setChoice] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  // Story v2: the chosen path for this tier, explicit every time. Typed drafts live inside VerifyTyped.
+  const [path, setPath] = useState<"typed" | "sample" | null>(null);
   const camera = useRef<CameraHandle>(null);
 
   const load = useCallback(async (_me: Me, isCurrent: () => boolean) => {
@@ -63,6 +72,7 @@ export default function Verify() {
       if (pick) preferred[kind] = pick.code;
     }
     setChoice(preferred);
+    setPath(null);
     camera.current?.erase();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature]);
@@ -125,14 +135,24 @@ export default function Verify() {
       if (extraFixture) body.extraFixture = extraFixture;
       const result = await call<VerifyDecision>("verification-applications", { method: "POST", csrf: session.csrf.current, body }).catch(() => null);
       if (result?.status === 401) return session.ended();
+      await decided(result, next as Tier, false);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** One handler for both paths. The server decided; this only explains it and refreshes. */
+  async function decided(result: Result<VerifyDecision> | null, next: Tier, practised: boolean) {
+    {
       if (!result || result.status !== 200 || !result.data) {
         status.say(explain(result, "The simulated check could not run. Please try again."));
         return;
       }
       const { outcome, reason } = result.data;
-      if (outcome === "IN_REVIEW") status.say("Submitted. A reviewer (simulated) will decide shortly. You keep your current limits until then.", "ok");
+      if (outcome === "IN_REVIEW") status.say("Submitted. A reviewer will decide shortly. You keep your current limits until then.", "ok");
       else if (outcome === "APPROVED") status.say(`Simulated check approved. You are now ${tierNames[next as Tier]}.`, "ok");
-      else if (outcome === "REJECTED") status.say(`Simulated check not approved: ${reasonText[reason ?? ""] ?? "please try another sample"}. Choose another option.`);
+      else if (outcome === "REJECTED")
+        status.say(`Simulated check not approved: ${reasonText[reason ?? ""] ?? "please try another option"}. ${practised ? "You chose a practice failure case. " : ""}Your limits have not changed. Choose an option and try again.`);
       // An instant decision was just shown here, so its notice is already seen (as the current pages do).
       if (outcome === "APPROVED" || outcome === "REJECTED") {
         const fresh = await call<Verification>("verification").catch(() => null);
@@ -140,9 +160,8 @@ export default function Verify() {
           await call(`verification/notices/${n.id}/read`, { method: "POST", csrf: session.csrf.current }).catch(() => null);
         }
       }
+      setPath(null);
       await session.refresh();
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -153,7 +172,7 @@ export default function Verify() {
     <AppShell session={session} current="verify" title="Verification">
       <div className="animate-rise">
         <h1 className="m-0 text-[clamp(30px,4vw,42px)] font-extrabold">Verification</h1>
-        <p className="m-0 mt-2 text-lg text-muted">Higher tiers raise how much you can send. Every step uses sample details, never real documents.</p>
+        <p className="m-0 mt-2 text-lg text-muted">Higher tiers raise how much you can send. Every step uses fictional practice details or samples, never real documents.</p>
       </div>
 
       {!verification ? (
@@ -243,6 +262,30 @@ export default function Verify() {
                 {nextCopy[next]?.[0]}
               </h2>
               <p className="m-0 mt-2 max-w-[62ch] text-muted">{nextCopy[next]?.[1]}</p>
+              <p className="m-0 mt-4 rounded-2xl border border-warning/50 bg-card p-4 font-semibold" data-testid="practice-warning">
+                Practice details only. Never use your real NIN or documents.
+              </p>
+              {path === null ? (
+                <fieldset className="m-0 mt-6 grid gap-3 border-0 p-0 sm:grid-cols-2" data-testid="path-choice">
+                  <legend className="mb-2 p-0 text-[15px] font-semibold">How do you want to complete {short[next as Tier]}?</legend>
+                  <button type="button" onClick={() => setPath("typed")} className="rounded-2xl border border-line bg-card p-4 text-left hover:border-brand" data-testid="path-typed">
+                    <span className="block font-semibold">Enter fictional details</span>
+                    <span className="mt-1 block text-sm text-muted">{typedHint[next as Tier]}</span>
+                  </button>
+                  <button type="button" onClick={() => setPath("sample")} className="rounded-2xl border border-line bg-card p-4 text-left hover:border-brand" data-testid="path-sample">
+                    <span className="block font-semibold">Use a sample</span>
+                    <span className="mt-1 block text-sm text-muted">Pick one of the ready-made samples, including ones that are meant to fail.</span>
+                  </button>
+                </fieldset>
+              ) : path === "typed" ? (
+                <VerifyTyped
+                  tier={next as "TIER_1" | "TIER_2" | "TIER_3"}
+                  csrf={() => session.csrf.current}
+                  onDecision={(result, practised) => decided(result, next as Tier, practised)}
+                  onBack={() => setPath(null)}
+                  onEnded={() => session.ended()}
+                />
+              ) : (
               <form method="post" onSubmit={submit} noValidate className="mt-6 grid gap-6">
                 {kinds
                   .filter((kind) => fixtures.some((f) => f.kind === kind))
@@ -259,10 +302,14 @@ export default function Verify() {
                     </fieldset>
                   ))}
                 <p className="m-0 text-sm text-muted">Simulated check: sample details only. Nothing here is a real identity check.</p>
-                <Button type="submit" disabled={busy} className="justify-self-start" data-testid="verify-submit">
-                  {busy ? "Checking…" : next === "TIER_3" ? "Submit for review" : "Run the simulated check"}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" disabled={busy} data-testid="verify-submit">
+                    {busy ? "Checking…" : next === "TIER_3" ? "Submit for review" : "Run the simulated check"}
+                  </Button>
+                  <Button variant="outline" disabled={busy} onClick={() => { camera.current?.erase(); setPath(null); }}>Back</Button>
+                </div>
               </form>
+              )}
             </section>
           )}
 

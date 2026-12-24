@@ -190,6 +190,7 @@ async function run() {
     };
     const meOf = p => p.evaluate(async () => (await fetch('/api/v1/customer/me', {cache: 'no-store'})).json());
     await femi.goto(origin + '/verify');
+    await femi.click('[data-testid=path-sample]');
     await femi.click('[data-testid=verify-submit]');
     await femi.waitForFunction(() => document.querySelector('[data-testid=tier]')?.textContent === 'Tier 1 · Basic');
     const kemiNumber = (await meOf(shopper)).wallet.accountNumber;
@@ -259,6 +260,6 @@ async function run() {
 }
 
 run().catch(failure => {
-  console.error('FAIL |', failure.message);
+  console.error('FAIL |', failure.message, (failure.stack || '').split('\n').find(l => l.includes('command-browser-check.cjs:')) || '');
   process.exitCode = 1;
 });

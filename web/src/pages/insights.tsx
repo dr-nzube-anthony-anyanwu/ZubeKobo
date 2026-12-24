@@ -64,7 +64,7 @@ export default function InsightsPage() {
     <AppShell session={session} current="insights" title="Insights">
       <div>
         <h1 className="m-0 text-[clamp(30px,4vw,42px)] font-extrabold">Insights</h1>
-        <p className="m-0 mt-2 text-lg text-muted">Where your money went, from your own statement.</p>
+        <p className="m-0 mt-2 text-lg text-muted">What changed since last month? Your money in and out, from your own statement.</p>
       </div>
       {failed ? <p className="m-0 rounded-2xl border border-error/40 bg-card p-4 text-error" role="status">We couldn’t load your insights. Please try again.</p> : null}
       {!data ? (
@@ -87,7 +87,7 @@ export default function InsightsPage() {
               label="Money out"
               value={formatKobo(data.moneyOutKobo)}
               testid="money-out"
-              note={data.previousOutKobo > 0 ? compare(data.moneyOutKobo, data.previousOutKobo) : "Nothing went out last month."}
+              note={data.previousOutKobo > 0 ? compare(data.moneyOutKobo, data.previousOutKobo) : "Nothing went out last month, so there is no comparison yet."}
             />
           </div>
 

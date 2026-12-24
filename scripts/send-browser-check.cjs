@@ -102,6 +102,7 @@ async function run() {
     await ada.screenshot({path: path.join(shots, 'send-unverified-1440.png'), fullPage: true});
     await ada.click('[data-testid=unverified] a[href="/verify"]');
     await ada.waitForURL(app + '/verify');
+    await ada.click('[data-testid=path-sample]');
     await ada.check('input[value="DEMO-ID-01"]');
     await ada.click('[data-testid=verify-submit]');
     await ada.waitForFunction(() => document.querySelector('[data-testid=tier]')?.textContent === 'Tier 1 · Basic');

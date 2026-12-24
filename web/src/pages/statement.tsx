@@ -142,7 +142,7 @@ export default function StatementPage() {
     <AppShell session={session} current="statement" title="Statement">
       <div className="no-print animate-rise">
         <h1 className="m-0 text-[clamp(30px,4vw,42px)] font-extrabold">Statement</h1>
-        <p className="m-0 mt-2 text-lg text-muted">Every movement in your wallet, newest first. Follow each payment to its receipt.</p>
+        <p className="m-0 mt-2 text-lg text-muted">Every movement in your wallet, newest first. Follow this payment from review to receipt: open any line.</p>
       </div>
       <Status ref={status.ref} message={status.message} tone={status.tone} />
 

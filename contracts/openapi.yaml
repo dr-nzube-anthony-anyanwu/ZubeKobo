@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZubeKobo local banking simulation
-  version: 1.11.0
+  version: 1.12.0
   description: All operations use no-store and return X-Trace-Id. Only history, the customer statements and the Command overview, activity and audit reads accept query parameters. Only transfer submission, customer registration and customer login accept a body. Customer operations need zubekobo.customers.enabled and a provisioned database. Command operations need zubekobo.command.enabled.
 servers:
   - url: http://127.0.0.1:8080/api/v1
@@ -357,10 +357,14 @@ paths:
       operationId: applyForTier
       tags: [customer, verify]
       description: >-
-        Request the next tier with one allowlisted sample fixture. A server-side simulated verifier decides.
-        Replaying a requestId returns its original outcome. TIER_1 takes an IDENTITY fixture, TIER_2 a SELFIE
-        fixture (DEMO-SELFIE-00 is the on-device camera step: no image is ever sent), TIER_3 an ADDRESS fixture plus
-        an extraFixture BILL and waits IN_REVIEW for the labelled simulated reviewer.
+        Request the next tier with either one allowlisted sample fixture or typed practice details (story v2),
+        never both. A server-side simulated verifier decides. Replaying a requestId returns its original outcome.
+        TIER_1 takes an IDENTITY fixture, TIER_2 a SELFIE fixture (DEMO-SELFIE-00 is the on-device camera step: no
+        image is ever sent), TIER_3 an ADDRESS fixture plus an extraFixture BILL and waits IN_REVIEW for a Command
+        reviewer or the labelled simulated reviewer. Typed details must match the practice formats exactly. The
+        server maps them to an allowlisted DEMO-TYPED* code and keeps no raw value. A practice code ending in 0000
+        simulates a failed check. A refusal is 422 PRACTICE_FORMAT, or REAL_ID_REFUSED for a long run of digits,
+        with only the field name.
       security:
         - customerSession: []
       parameters:
@@ -373,12 +377,29 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [requestId, targetTier, fixture]
+              required: [requestId, targetTier]
               properties:
                 requestId: {$ref: '#/components/schemas/Id'}
                 targetTier: {type: string, enum: [TIER_1, TIER_2, TIER_3]}
-                fixture: {type: string, pattern: '^DEMO-[A-Z]+-[0-9]{2}$'}
-                extraFixture: {type: string, pattern: '^DEMO-BILL-[0-9]{2}$', description: TIER_3 only}
+                fixture: {type: string, pattern: '^DEMO-[A-Z]+-[0-9]{2}$', description: Sample path. DEMO-TYPED* codes are refused here}
+                extraFixture: {type: string, pattern: '^DEMO-BILL-[0-9]{2}$', description: Sample path, TIER_3 only}
+                practice:
+                  description: >-
+                    Typed path. Exactly the fields for the target tier. TIER_1 alias and practiceCode. TIER_2
+                    documentType, documentCode and selfie. TIER_3 unit, street, proofType and billCode.
+                  type: object
+                  additionalProperties: false
+                  maxProperties: 4
+                  properties:
+                    alias: {type: string, pattern: '^Demo-[A-Za-z]{2,18}$', examples: [Demo-Amara]}
+                    practiceCode: {type: string, pattern: '^ZK-NIN-[0-9]{4}$', examples: [ZK-NIN-4826]}
+                    documentType: {type: string, enum: [PRACTICE_PASSPORT, PRACTICE_LICENCE]}
+                    documentCode: {type: string, pattern: '^ZK-ID-[0-9]{4}$', examples: [ZK-ID-3159]}
+                    selfie: {type: string, enum: [CAMERA, PORTRAIT_A, PORTRAIT_B], description: CAMERA sends no image}
+                    unit: {type: string, pattern: '^[1-9][0-9]{0,2}$', description: 'Shown as "Unit 14, Demo Crescent"'}
+                    street: {type: string, pattern: '^[A-Za-z]{3,18}$', description: Follows the fixed Demo prefix}
+                    proofType: {type: string, enum: [ELECTRICITY, WATER]}
+                    billCode: {type: string, pattern: '^ZK-BILL-[0-9]{4}$', examples: [ZK-BILL-8041]}
       responses:
         '200':
           description: Decision

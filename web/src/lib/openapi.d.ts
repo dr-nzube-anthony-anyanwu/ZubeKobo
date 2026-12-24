@@ -296,7 +296,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Request the next tier with one allowlisted sample fixture. A server-side simulated verifier decides. Replaying a requestId returns its original outcome. TIER_1 takes an IDENTITY fixture, TIER_2 a SELFIE fixture (DEMO-SELFIE-00 is the on-device camera step: no image is ever sent), TIER_3 an ADDRESS fixture plus an extraFixture BILL and waits IN_REVIEW for the labelled simulated reviewer. */
+        /** @description Request the next tier with either one allowlisted sample fixture or typed practice details (story v2), never both. A server-side simulated verifier decides. Replaying a requestId returns its original outcome. TIER_1 takes an IDENTITY fixture, TIER_2 a SELFIE fixture (DEMO-SELFIE-00 is the on-device camera step: no image is ever sent), TIER_3 an ADDRESS fixture plus an extraFixture BILL and waits IN_REVIEW for a Command reviewer or the labelled simulated reviewer. Typed details must match the practice formats exactly. The server maps them to an allowlisted DEMO-TYPED* code and keeps no raw value. A practice code ending in 0000 simulates a failed check. A refusal is 422 PRACTICE_FORMAT, or REAL_ID_REFUSED for a long run of digits, with only the field name. */
         post: operations["applyForTier"];
         delete?: never;
         options?: never;
@@ -2427,9 +2427,34 @@ export interface operations {
                     requestId: components["schemas"]["Id"];
                     /** @enum {string} */
                     targetTier: "TIER_1" | "TIER_2" | "TIER_3";
-                    fixture: string;
-                    /** @description TIER_3 only */
+                    /** @description Sample path. DEMO-TYPED* codes are refused here */
+                    fixture?: string;
+                    /** @description Sample path */
                     extraFixture?: string;
+                    /** @description Typed path. Exactly the fields for the target tier. TIER_1 alias and practiceCode. TIER_2 documentType, documentCode and selfie. TIER_3 unit, street, proofType and billCode. */
+                    practice?: {
+                        /** @example Demo-Amara */
+                        alias?: string;
+                        /** @example ZK-NIN-4826 */
+                        practiceCode?: string;
+                        /** @enum {string} */
+                        documentType?: "PRACTICE_PASSPORT" | "PRACTICE_LICENCE";
+                        /** @example ZK-ID-3159 */
+                        documentCode?: string;
+                        /**
+                         * @description CAMERA sends no image
+                         * @enum {string}
+                         */
+                        selfie?: "CAMERA" | "PORTRAIT_A" | "PORTRAIT_B";
+                        /** @description Shown as "Unit 14, Demo Crescent" */
+                        unit?: string;
+                        /** @description Follows the fixed Demo prefix */
+                        street?: string;
+                        /** @enum {string} */
+                        proofType?: "ELECTRICITY" | "WATER";
+                        /** @example ZK-BILL-8041 */
+                        billCode?: string;
+                    };
                 };
             };
         };
