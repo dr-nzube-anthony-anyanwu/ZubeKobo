@@ -24,6 +24,10 @@ export function PaymentsScreen() {
   if (session?.mode === "native") {
     return (
       <Screen>
+        <View style={styles.moneyActions}>
+          <Button label="Send money" icon="send" onPress={() => router.push("/send")} />
+          <Button label="Pay bills" icon="bolt" tone="secondary" onPress={() => router.push("/bills")} />
+        </View>
         <ConnectedActivity />
         <Button label="How Shield reviews a transfer" icon="shield" tone="quiet" onPress={() => router.push("/shield")} />
       </Screen>
@@ -107,6 +111,7 @@ function Total({ label, value, tone }: { label: string; value: string; tone?: "w
 }
 
 const styles = StyleSheet.create({
+  moneyActions: { gap: space.sm },
   totals: {
     flexDirection: "row",
     flexWrap: "wrap",

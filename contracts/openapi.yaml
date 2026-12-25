@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZubeKobo local banking simulation
-  version: 1.14.0
+  version: 1.15.0
   description: All operations use no-store and return X-Trace-Id. Only history, the customer statements and the Command overview, activity and audit reads accept query parameters. Only transfer submission, customer registration and customer login accept a body. Customer operations need zubekobo.customers.enabled and a provisioned database. Command operations need zubekobo.command.enabled.
 servers:
   - url: http://127.0.0.1:8080/api/v1
@@ -328,6 +328,157 @@ paths:
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+  /app/beneficiaries:
+    get:
+      operationId: listAppBeneficiaries
+      tags: [app]
+      description: 'M8.4: the same saved recipients as GET /customer/beneficiaries (read-only on the phone).'
+      security:
+        - appBearer: []
+      responses:
+        '200': {description: Saved recipients, content: {application/json: {schema: {$ref: '#/components/schemas/BeneficiaryList'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /app/transfer-intents:
+    post:
+      operationId: reviewAppTransfer
+      tags: [app]
+      description: 'M8.4: the same server-held review as POST /customer/transfer-intents, with the same checks, budgets and answers.'
+      security:
+        - appBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TransferIntentRequest'}
+      responses:
+        '201': {description: Review to confirm, content: {application/json: {schema: {$ref: '#/components/schemas/TransferReview'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /app/transfer-intents/{id}/confirm:
+    post:
+      operationId: confirmAppTransfer
+      tags: [app]
+      description: >-
+        M8.4: confirm one review exactly once, approved with the transaction PIN (passkeys stay on the website). The
+        same approval, Shield, limits and ledger code and the same answers as POST /customer/transfer-intents/{id}/confirm:
+        201 posted, 202 held by Shield, 422 declined or expired, 200 replay of the same key and review, 409 for a key
+        or review already used otherwise. Approval refusals (403 INVALID_PIN, 423 TEMPORARILY_LOCKED or FROZEN,
+        428 PIN_SETUP_REQUIRED) send nothing. After a lost reply the app sends the same key with the PIN again.
+      security:
+        - appBearer: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {$ref: '#/components/schemas/Id'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AppPinProof'}
+      responses:
+        '200': {description: Replay of the original decision, content: {application/json: {schema: {$ref: '#/components/schemas/RegisteredReceipt'}}}}
+        '201': {description: Posted, content: {application/json: {schema: {$ref: '#/components/schemas/RegisteredReceipt'}}}}
+        '202': {description: Held by Shield for a review; nothing posted yet, content: {application/json: {schema: {$ref: '#/components/schemas/RegisteredReceipt'}}}}
+        '422':
+          description: Declined (state DECLINED with reason), expired review (code INTENT_EXPIRED) or invalid input
+          content: {application/json: {schema: {oneOf: [{$ref: '#/components/schemas/RegisteredReceipt'}, {$ref: '#/components/schemas/Problem'}]}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '423': {$ref: '#/components/responses/Error'}
+        '428': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /app/billers:
+    get:
+      operationId: listAppBillMeters
+      tags: [app]
+      description: 'M8.4: the same fictional meters as GET /customer/billers. 404 when bills are switched off.'
+      security:
+        - appBearer: []
+      responses:
+        '200': {description: Catalogue, content: {application/json: {schema: {$ref: '#/components/schemas/BillCatalogue'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /app/bill-intents:
+    post:
+      operationId: reviewAppBill
+      tags: [app]
+      description: 'M8.4: the same five-minute review as POST /customer/bill-intents. Moves no money.'
+      security:
+        - appBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BillIntentRequest'}
+      responses:
+        '201': {description: Review to confirm, content: {application/json: {schema: {$ref: '#/components/schemas/BillReview'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /app/bill-intents/{id}/confirm:
+    post:
+      operationId: confirmAppBill
+      tags: [app]
+      description: >-
+        M8.4: the same reservation and single provider call as POST /customer/bill-intents/{id}/confirm, approved with
+        the transaction PIN. 201 paid, 202 pending with the hold kept, 200 failed with the hold released or a replay,
+        422 declined or expired. A lost reply never pays twice.
+      security:
+        - appBearer: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {$ref: '#/components/schemas/Id'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AppPinProof'}
+      responses:
+        '200': {description: Failed with hold released, or replay, content: {application/json: {schema: {$ref: '#/components/schemas/BillReceipt'}}}}
+        '201': {description: Paid, content: {application/json: {schema: {$ref: '#/components/schemas/BillReceipt'}}}}
+        '202': {description: Pending with funds on hold, content: {application/json: {schema: {$ref: '#/components/schemas/BillReceipt'}}}}
+        '422':
+          description: Declined (state DECLINED with reason) or expired review (code INTENT_EXPIRED)
+          content: {application/json: {schema: {oneOf: [{$ref: '#/components/schemas/BillReceipt'}, {$ref: '#/components/schemas/Problem'}]}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '423': {$ref: '#/components/responses/Error'}
+        '428': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /app/bills/{id}:
+    get:
+      operationId: getAppBill
+      tags: [app]
+      description: 'M8.4: the owner''s bill receipt, as GET /customer/bills/{id}; the app polls it while a bill is pending.'
+      security:
+        - appBearer: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200': {description: Bill, content: {application/json: {schema: {$ref: '#/components/schemas/BillReceipt'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
   /app/devices:
     get:
       operationId: listAppDevices
@@ -666,15 +817,7 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [amountKobo]
-              description: Exactly one of recipientReference or recipientAccountNumber.
-              properties:
-                recipientReference: {type: string, pattern: '^ZK-[0-9A-F]{32}$'}
-                recipientAccountNumber: {$ref: '#/components/schemas/AccountNumber'}
-                amountKobo: {type: integer, format: int64, minimum: 1, maximum: 100000000000}
+            schema: {$ref: '#/components/schemas/TransferIntentRequest'}
       responses:
         '201':
           description: Review to confirm
@@ -785,20 +928,7 @@ paths:
           description: Catalogue
           content:
             application/json:
-              schema:
-                type: object
-                required: [meters]
-                properties:
-                  meters:
-                    type: array
-                    items:
-                      type: object
-                      required: [meterNumber, billerName, holder, address]
-                      properties:
-                        meterNumber: {type: string, pattern: '^ZKM-[0-9]{4}-[0-9]{4}$'}
-                        billerName: {type: string}
-                        holder: {type: string}
-                        address: {type: string}
+              schema: {$ref: '#/components/schemas/BillCatalogue'}
         '401': {$ref: '#/components/responses/Error'}
         '404': {description: Bills are not enabled}
   /customer/bill-intents:
@@ -815,30 +945,13 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [meterNumber, amountKobo]
-              properties:
-                meterNumber: {type: string}
-                amountKobo: {type: integer, format: int64, minimum: 1, maximum: 100000000}
+            schema: {$ref: '#/components/schemas/BillIntentRequest'}
       responses:
         '201':
           description: Review to confirm
           content:
             application/json:
-              schema:
-                type: object
-                required: [intentId, billerName, meterNumber, holder, address, amountKobo, feeKobo, expiresAt]
-                properties:
-                  intentId: {$ref: '#/components/schemas/Id'}
-                  billerName: {type: string}
-                  meterNumber: {type: string}
-                  holder: {type: string}
-                  address: {type: string}
-                  amountKobo: {type: integer, format: int64}
-                  feeKobo: {type: integer, const: 0}
-                  expiresAt: {type: string, format: date-time}
+              schema: {$ref: '#/components/schemas/BillReview'}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
@@ -1165,7 +1278,7 @@ paths:
       security:
         - customerSession: []
       responses:
-        '200': {description: Saved recipients, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {type: object, required: [id, nickname, name, reference, accountNumber], properties: {id: {$ref: '#/components/schemas/Id'}, nickname: {type: string}, name: {type: string}, reference: {type: string}, accountNumber: {oneOf: [{$ref: '#/components/schemas/AccountNumber'}, {type: 'null'}]}}}}}}}}}
+        '200': {description: Saved recipients, content: {application/json: {schema: {$ref: '#/components/schemas/BeneficiaryList'}}}}
         '401': {$ref: '#/components/responses/Error'}
     post:
       operationId: saveBeneficiary
@@ -1938,6 +2051,70 @@ components:
       properties:
         pin: {$ref: '#/components/schemas/Pin'}
         passkey: {$ref: '#/components/schemas/PasskeyAssertion'}
+    AppPinProof:
+      type: object
+      additionalProperties: false
+      required: [pin]
+      description: 'M8.4: the phone approves with the transaction PIN only. Sent once with the request it approves; never stored by the app.'
+      properties:
+        pin: {$ref: '#/components/schemas/Pin'}
+    TransferIntentRequest:
+      type: object
+      additionalProperties: false
+      required: [amountKobo]
+      description: Exactly one of recipientReference or recipientAccountNumber.
+      properties:
+        recipientReference: {type: string, pattern: '^ZK-[0-9A-F]{32}$'}
+        recipientAccountNumber: {$ref: '#/components/schemas/AccountNumber'}
+        amountKobo: {type: integer, format: int64, minimum: 1, maximum: 100000000000}
+    BillIntentRequest:
+      type: object
+      additionalProperties: false
+      required: [meterNumber, amountKobo]
+      properties:
+        meterNumber: {type: string}
+        amountKobo: {type: integer, format: int64, minimum: 1, maximum: 100000000}
+    BillCatalogue:
+      type: object
+      required: [meters]
+      properties:
+        meters:
+          type: array
+          items:
+            type: object
+            required: [meterNumber, billerName, holder, address]
+            properties:
+              meterNumber: {type: string, pattern: '^ZKM-[0-9]{4}-[0-9]{4}$'}
+              billerName: {type: string}
+              holder: {type: string}
+              address: {type: string}
+    BillReview:
+      type: object
+      required: [intentId, billerName, meterNumber, holder, address, amountKobo, feeKobo, expiresAt]
+      properties:
+        intentId: {$ref: '#/components/schemas/Id'}
+        billerName: {type: string}
+        meterNumber: {type: string}
+        holder: {type: string}
+        address: {type: string}
+        amountKobo: {type: integer, format: int64}
+        feeKobo: {type: integer, const: 0}
+        expiresAt: {type: string, format: date-time}
+    BeneficiaryList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, nickname, name, reference, accountNumber]
+            properties:
+              id: {$ref: '#/components/schemas/Id'}
+              nickname: {type: string}
+              name: {type: string}
+              reference: {type: string}
+              accountNumber: {oneOf: [{$ref: '#/components/schemas/AccountNumber'}, {type: 'null'}]}
     SecurityCentre:
       type: object
       required: [pinSet, frozen, recoveryRequired, failures, reauthenticated, resetAllowed, pinAvailable, passkeysAvailable, passkeys, sessions, events]

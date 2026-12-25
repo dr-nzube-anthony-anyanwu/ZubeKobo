@@ -40,9 +40,10 @@ export function HomeScreen() {
         <>
           <ConnectedWallet />
           <View style={styles.actions}>
+            <ActionTile label="Send money" icon="send" onPress={() => router.push("/send")} />
+            <ActionTile label="Pay bills" icon="bolt" onPress={() => router.push("/bills")} />
             <ActionTile label="Activity" icon="receipt" onPress={() => router.navigate("/payments")} />
             <ActionTile label="Savings" icon="save" onPress={() => router.navigate("/savings")} />
-            <ActionTile label="Insights" icon="chart" onPress={() => router.navigate("/insights")} />
           </View>
           <ConnectedActivity compact />
         </>

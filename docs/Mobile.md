@@ -211,3 +211,30 @@ This changes the backend and its security setup, so each step needs your approva
 | Savings shows the same goals and percentages as the web | Untested |
 | Insights shows the same month as the web; Earlier month works | Untested |
 
+
+## M8.4 · money with the PIN (built 25 December 2026)
+
+**Decisions taken while building (tell me if you want any changed).** The phone approves with the **transaction PIN only**: passkeys are bound to the website's origin and wait for a hosted domain. Creating, changing or resetting the PIN, freezing and unfreezing stay on the website (the app says where). M8.4 covers **transfers to ZubeKobo account numbers and electricity bills**; saved recipients are shown (read-only) to fill in a number. Savings deposits and withdrawals, loans and saving a recipient are not in the app yet.
+
+**Java (no database change).** Seven app routes, each calling the same Java method as its web twin, which the web routes now call too, so no rule exists twice: `POST /app/transfer-intents` and `/app/transfer-intents/{id}/confirm`, `GET /app/billers`, `POST /app/bill-intents` and `/app/bill-intents/{id}/confirm`, `GET /app/bills/{id}` and `GET /app/beneficiaries`. A confirmation needs one `Idempotency-Key` and a body of exactly `{"pin": "......"}`: no key, no body, a passkey or an extra field is refused before the PIN is checked. Then the same order as the web: approval (wrong-PIN count, the 15-minute lock, freeze), Shield, limits and funds, the ledger. A repeated key answers with the first outcome (200) and moves nothing; a new key on a used review is 409. Two small hardenings for both web and app: a malformed key and switched-off bills are now refused before the PIN is checked, so they can never cost a PIN attempt. OpenAPI 1.15.0 names the shared shapes (`TransferIntentRequest`, `BillIntentRequest`, `BillCatalogue`, `BillReview`, `BeneficiaryList`, `AppPinProof`); the web's types are unchanged in meaning.
+
+**App (connected mode).** Home gains **Send money** and **Pay bills**; the Activity tab shows both buttons above the statement. Send: saved recipients as buttons, the account number and amount, a server review showing the recipient's name and masked account, fee and total, then the PIN. Pay bills: the fictional meters, the amount, a review with holder, biller, meter and address, then the PIN; a pending bill updates itself every 3 seconds for a minute. Results use the web's words: successful, held for a quick check by Shield (money reserved, not sent), declined with the reason and "No money moved", pending or failed with the hold released. Refusals say "Nothing was sent", with the tries left, the lock time in Lagos time, or "Create your transaction PIN first, in Security on the website".
+
+**Never paying twice.** Before a confirmation leaves the phone, its review and a fresh random key (from `expo-crypto`) are saved in secure storage (`zubekobo.pending`). Only a definite answer from Java removes them. If no answer arrives (no connection, a 30-second timeout, a server error) the screen says "Checking your payment. Please don't send again" and offers **Retry with my PIN**, which sends the same key: Java answers with the first outcome if the payment went through, or with "review expired" if it never did. If the app is closed, Send and Pay bills open on **Check your last payment** instead of a new form, with Retry, Check Activity and "I've checked. Forget this reminder". The PIN is never stored: it lives in the form until Approve, is cleared at once, and screenshots are blocked while it can be typed (`expo-screen-capture`, Android).
+
+**Results (25 December 2026, throwaway databases and a browser only).** NativeMoneyHttpTests 4/4 (new): a phone transfer needs exactly one key and a PIN body, a wrong PIN counts and sends nothing, the right PIN posts once and a replay returns the same receipt, the web sees the same receipt and statement, a new key on a used review is 409; unknown and own account numbers, an over-balance decline and a frozen account behave as on the web; a customer without a PIN gets 428; a phone bill pays once with the PIN, its receipt and the catalogue and saved recipients equal the web's. NativeAppHttpTests 10/10 unchanged. Mobile `npm run check` with 43 unit tests (10 new: amounts in naira to kobo, account numbers, the refusal and decline wording, which answers settle a confirmation, the stored reminder, version 4 keys, and the client's key, PIN body, lost reply, timeout, token renewal and ended session). Web check passed with the regenerated types. Android export (2.9 MB) and the practice journey in Chrome at 412 × 915 and 360 × 740 pass. PostgreSQL suite 169/0.
+
+**On your laptop.** The core was restarted on the M8.4 build with the same settings (no database change). Read-only checks only: the new routes answer 401 without a token and 403 with a browser cookie; the homepage answers 200. No payment was made.
+
+**Not done.** No payment has been made from the phone yet. Savings, loans and recipients in the app, biometric unlock, push, app registration and per-device limits remain.
+
+### M8.4 acceptance log (phone)
+
+| Check | Result |
+|---|---|
+| Send money: review shows the right name; a wrong PIN says how many tries are left and sends nothing | Untested |
+| Send money: the right PIN shows "Transfer successful"; Activity and the web show it once | Untested |
+| Pay bills: a meter, an amount and the PIN show "Bill paid" with the simulated token | Untested |
+| Cut the link before Approve (`adb reverse --remove tcp:8080`; airplane mode does not cut USB): "Checking your payment"; restore it (`adb reverse tcp:8080 tcp:8080`) and Retry: one answer, paid once | Untested |
+| Close the app while "Checking your payment" shows: reopening Send shows "Check your last payment" | Untested |
+| A screenshot is blocked while the PIN field is on screen | Untested |

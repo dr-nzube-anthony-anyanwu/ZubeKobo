@@ -1,4 +1,5 @@
-// The M8.3 native client for the Java app routes (/api/v1/app, contracts/openapi.yaml 1.13.0).
+// The native client for the Java app routes (/api/v1/app, contracts/openapi.yaml 1.15.0): M8.3 sign-in and
+// reads, M8.4 transfers and bills.
 // The access token (15 minutes) lives only in memory; the refresh token (30 days, single use) is kept in
 // the phone's secure storage so the app can resume. Refreshes are serialized: two at once would present
 // the same refresh token twice, which the server treats as theft and ends the device.
@@ -13,7 +14,12 @@ export type StatementPage = components["schemas"]["StatementPage"];
 export type Goals = components["schemas"]["Goals"];
 export type Insights = components["schemas"]["Insights"];
 
-export type AppReadPath = "/me" | "/limits" | "/devices" | "/statement" | "/savings" | "/insights";
+export type AppReadPath = "/me" | "/limits" | "/devices" | "/statement" | "/savings" | "/insights" | "/beneficiaries" | "/billers"
+  | `/bills/${string}`;
+export type AppWritePath = "/transfer-intents" | `/transfer-intents/${string}/confirm` | "/bill-intents" | `/bill-intents/${string}/confirm`;
+
+/** The status and parsed body of a write. Status 0: no answer arrived (offline, timed out or cut off). */
+export type Answer = { status: number; body: unknown };
 
 /** "?a=1&b=2" from defined values only, each encoded. */
 export function queryString(query: Record<string, string | undefined> = {}): string {
@@ -45,6 +51,11 @@ export type NativeAuth = AuthClient & {
   get<T>(path: AppReadPath, query?: Record<string, string | undefined>): Promise<T>;
   /** Signs another of the customer's phones out. False when it is not theirs or already ended. */
   revokeDevice(id: string): Promise<boolean>;
+  /**
+   * M8.4: an authorized JSON POST. Never throws for an HTTP answer or a lost connection (status 0), only
+   * SessionEnded. A confirmation sends its Idempotency-Key; a retry must send the same key.
+   */
+  post(path: AppWritePath, body: unknown, options?: { key?: string; timeoutMs?: number }): Promise<Answer>;
 };
 
 async function problem(response: Response): Promise<AuthError> {
@@ -180,6 +191,27 @@ export function createNativeAuth({ base, fetch, store, deviceName }: { base: str
       }
     },
     get,
+    async post(path, body, options = {}) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 30_000);
+      try {
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        if (options.key) headers["Idempotency-Key"] = options.key;
+        const response = await authorized(path, { method: "POST", headers, body: JSON.stringify(body), signal: controller.signal });
+        let parsed: unknown = null;
+        try {
+          parsed = await response.json();
+        } catch {
+          // An empty body is still a definite answer by its status.
+        }
+        return { status: response.status, body: parsed };
+      } catch (error) {
+        if (error instanceof SessionEnded) throw error;
+        return { status: 0, body: null };
+      } finally {
+        clearTimeout(timer);
+      }
+    },
     async revokeDevice(id) {
       const response = await authorized(`/devices/${encodeURIComponent(id)}/revoke`, { method: "POST" });
       return response.status === 200;

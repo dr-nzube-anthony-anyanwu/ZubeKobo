@@ -287,6 +287,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app/beneficiaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description M8.4: the same saved recipients as GET /customer/beneficiaries (read-only on the phone). */
+        get: operations["listAppBeneficiaries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app/transfer-intents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description M8.4: the same server-held review as POST /customer/transfer-intents, with the same checks, budgets and answers. */
+        post: operations["reviewAppTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app/transfer-intents/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description M8.4: confirm one review exactly once, approved with the transaction PIN (passkeys stay on the website). The same approval, Shield, limits and ledger code and the same answers as POST /customer/transfer-intents/{id}/confirm: 201 posted, 202 held by Shield, 422 declined or expired, 200 replay of the same key and review, 409 for a key or review already used otherwise. Approval refusals (403 INVALID_PIN, 423 TEMPORARILY_LOCKED or FROZEN, 428 PIN_SETUP_REQUIRED) send nothing. After a lost reply the app sends the same key with the PIN again. */
+        post: operations["confirmAppTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app/billers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description M8.4: the same fictional meters as GET /customer/billers. 404 when bills are switched off. */
+        get: operations["listAppBillMeters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app/bill-intents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description M8.4: the same five-minute review as POST /customer/bill-intents. Moves no money. */
+        post: operations["reviewAppBill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app/bill-intents/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description M8.4: the same reservation and single provider call as POST /customer/bill-intents/{id}/confirm, approved with the transaction PIN. 201 paid, 202 pending with the hold kept, 200 failed with the hold released or a replay, 422 declined or expired. A lost reply never pays twice. */
+        post: operations["confirmAppBill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app/bills/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description M8.4: the owner's bill receipt, as GET /customer/bills/{id}; the app polls it while a bill is pending. */
+        get: operations["getAppBill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app/devices": {
         parameters: {
             query?: never;
@@ -1582,6 +1701,52 @@ export interface components {
             pin?: components["schemas"]["Pin"];
             passkey?: components["schemas"]["PasskeyAssertion"];
         };
+        /** @description M8.4: the phone approves with the transaction PIN only. Sent once with the request it approves; never stored by the app. */
+        AppPinProof: {
+            pin: components["schemas"]["Pin"];
+        };
+        /** @description Exactly one of recipientReference or recipientAccountNumber. */
+        TransferIntentRequest: {
+            recipientReference?: string;
+            recipientAccountNumber?: components["schemas"]["AccountNumber"];
+            /** Format: int64 */
+            amountKobo: number;
+        };
+        BillIntentRequest: {
+            meterNumber: string;
+            /** Format: int64 */
+            amountKobo: number;
+        };
+        BillCatalogue: {
+            meters: {
+                meterNumber: string;
+                billerName: string;
+                holder: string;
+                address: string;
+            }[];
+        };
+        BillReview: {
+            intentId: components["schemas"]["Id"];
+            billerName: string;
+            meterNumber: string;
+            holder: string;
+            address: string;
+            /** Format: int64 */
+            amountKobo: number;
+            /** @constant */
+            feeKobo: 0;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        BeneficiaryList: {
+            items: {
+                id: components["schemas"]["Id"];
+                nickname: string;
+                name: string;
+                reference: string;
+                accountNumber: components["schemas"]["AccountNumber"] | null;
+            }[];
+        };
         SecurityCentre: {
             pinSet: boolean;
             credentialVersion?: number;
@@ -2606,6 +2771,262 @@ export interface operations {
             403: components["responses"]["Error"];
         };
     };
+    listAppBeneficiaries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved recipients */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BeneficiaryList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    reviewAppTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferIntentRequest"];
+            };
+        };
+        responses: {
+            /** @description Review to confirm */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferReview"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    confirmAppTransfer: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["schemas"]["Id"];
+            };
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppPinProof"];
+            };
+        };
+        responses: {
+            /** @description Replay of the original decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredReceipt"];
+                };
+            };
+            /** @description Posted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredReceipt"];
+                };
+            };
+            /** @description Held by Shield for a review; nothing posted yet */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredReceipt"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            /** @description Declined (state DECLINED with reason), expired review (code INTENT_EXPIRED) or invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredReceipt"] | components["schemas"]["Problem"];
+                };
+            };
+            423: components["responses"]["Error"];
+            428: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listAppBillMeters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catalogue */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillCatalogue"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    reviewAppBill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillIntentRequest"];
+            };
+        };
+        responses: {
+            /** @description Review to confirm */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillReview"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    confirmAppBill: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["schemas"]["Id"];
+            };
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppPinProof"];
+            };
+        };
+        responses: {
+            /** @description Failed with hold released */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillReceipt"];
+                };
+            };
+            /** @description Paid */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillReceipt"];
+                };
+            };
+            /** @description Pending with funds on hold */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillReceipt"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            /** @description Declined (state DECLINED with reason) or expired review (code INTENT_EXPIRED) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillReceipt"] | components["schemas"]["Problem"];
+                };
+            };
+            423: components["responses"]["Error"];
+            428: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAppBill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bill */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillReceipt"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
     listAppDevices: {
         parameters: {
             query?: never;
@@ -3040,12 +3461,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    recipientReference?: string;
-                    recipientAccountNumber?: components["schemas"]["AccountNumber"];
-                    /** Format: int64 */
-                    amountKobo: number;
-                };
+                "application/json": components["schemas"]["TransferIntentRequest"];
             };
         };
         responses: {
@@ -3198,14 +3614,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        meters: {
-                            meterNumber: string;
-                            billerName: string;
-                            holder: string;
-                            address: string;
-                        }[];
-                    };
+                    "application/json": components["schemas"]["BillCatalogue"];
                 };
             };
             401: components["responses"]["Error"];
@@ -3231,11 +3640,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    meterNumber: string;
-                    /** Format: int64 */
-                    amountKobo: number;
-                };
+                "application/json": components["schemas"]["BillIntentRequest"];
             };
         };
         responses: {
@@ -3245,19 +3650,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        intentId: components["schemas"]["Id"];
-                        billerName: string;
-                        meterNumber: string;
-                        holder: string;
-                        address: string;
-                        /** Format: int64 */
-                        amountKobo: number;
-                        /** @constant */
-                        feeKobo: 0;
-                        /** Format: date-time */
-                        expiresAt: string;
-                    };
+                    "application/json": components["schemas"]["BillReview"];
                 };
             };
             400: components["responses"]["Error"];
@@ -3813,15 +4206,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        items: {
-                            id: components["schemas"]["Id"];
-                            nickname: string;
-                            name: string;
-                            reference: string;
-                            accountNumber: components["schemas"]["AccountNumber"] | null;
-                        }[];
-                    };
+                    "application/json": components["schemas"]["BeneficiaryList"];
                 };
             };
             401: components["responses"]["Error"];

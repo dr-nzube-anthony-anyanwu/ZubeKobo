@@ -2,9 +2,9 @@
 
 Read the root [AGENTS.md](../AGENTS.md) and [CLAUDE.md](../CLAUDE.md) first; they apply here too. Then [docs/Mobile.md](../docs/Mobile.md) (requirements and the M8 progress), [the M8 kit](../docs/m8-claude/) and [PHASES.md](../PHASES.md) (the milestone checklist). This folder is the Expo app only. It is part of the main repository: never run `git init` here.
 
-## Current scope: M8.0–M8.3
+## Current scope: M8.0–M8.4
 
-A native Expo Go preview of "One payday in Abuja", from Welcome to a fictional five-tab wallet, with practice Create account and Sign in screens (M8.2). **Everything is fixture data.** `src/fixtures/` holds the wallet state (a pure reducer behind one provider) and `src/lib/auth/` the sign-in boundary: screens use the `AuthClient` interface, and the only client is the practice one, with no network and no storage. Passwords stay in the form until sent, then are cleared; never log or store them. There is no network call, no PIN, no payment engine, no AI and no staff screen. M8.3 adds connected mode: `src/lib/auth/native.ts` talks to the Java `/api/v1/app` routes, only when Metro starts with `EXPO_PUBLIC_ZUBEKOBO_API` set to a loopback address (`src/lib/api/config.ts`). The access token stays in memory, the refresh token in `expo-secure-store`, and refreshes are serialized. Call only routes in [contracts/openapi.yaml](../contracts/openapi.yaml) and regenerate `src/lib/api/openapi.d.ts` with `npm run types` after a contract change. Nothing moves money yet (M8.4).
+A native Expo Go preview of "One payday in Abuja", from Welcome to a fictional five-tab wallet, with practice Create account and Sign in screens (M8.2). **Practice mode (the default) is fixture data only**: `src/fixtures/` holds the wallet state (a pure reducer behind one provider) and `src/lib/auth/` the sign-in boundary; screens use the `AuthClient` interface, and the practice client has no network and no storage. Passwords stay in the form until sent, then are cleared; never log or store them. Practice mode has no network call, no PIN, no payment engine and no AI; there is no staff screen in any mode. M8.3 adds connected mode: `src/lib/auth/native.ts` talks to the Java `/api/v1/app` routes, only when Metro starts with `EXPO_PUBLIC_ZUBEKOBO_API` set to a loopback address (`src/lib/api/config.ts`). The access token stays in memory, the refresh token in `expo-secure-store`, and refreshes are serialized. Call only routes in [contracts/openapi.yaml](../contracts/openapi.yaml) and regenerate `src/lib/api/openapi.d.ts` with `npm run types` after a contract change. M8.4 adds transfers and bills (`src/lib/pay.ts`, `src/lib/usePayment.ts`, `src/screens/SendScreen.tsx`, `src/screens/BillsScreen.tsx`): approval by the transaction PIN only, held in the form until sent and never stored or logged; before a confirmation is sent its review and a random `Idempotency-Key` are saved in secure storage (`src/lib/pending.ts`) and only a definite answer from Java removes them; a retry always reuses the key. Never decide a payment in the app: show what Java answered.
 
 ## Commands (in this folder, PowerShell)
 
@@ -12,7 +12,7 @@ A native Expo Go preview of "One payday in Abuja", from Welcome to a fictional f
 |---|---|
 | `npm ci` | Install the exact versions in package-lock.json |
 | `npm run check` | Type-check (no output files), unit tests, lint and Expo's dependency check |
-| `npm test` | Unit tests for money formatting, the preview state, the sign-in rules, the practice client and the native client (Node's built-in runner) |
+| `npm test` | Unit tests for money formatting, the preview state, the sign-in rules, the practice and native clients, the records helpers and the payment rules (Node's built-in runner) |
 | `npm run types` | Regenerate the API types from contracts/openapi.yaml |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | `expo lint` |

@@ -172,3 +172,61 @@ test("reads send their query to the app route", async () => {
   assert.deepEqual(await client.get("/statement", { cursor: "abc", limit: "20" }), { path: "/statement?cursor=abc&limit=20" });
   assert.deepEqual(await client.get("/insights", { month: "2026-11" }), { path: "/insights?month=2026-11" });
 });
+
+test("M8.4: a confirmation carries the bearer token, its key and the PIN, and a lost reply is status 0", async () => {
+  const store = memoryStore(TOKEN("R"));
+  let confirms = 0;
+  const api = server((path, init) => {
+    if (path === "/sessions/refresh") return json(200, issued(confirms));
+    if (path === "/transfer-intents/00000000-0000-4000-8000-0000000000aa/confirm") {
+      confirms++;
+      const headers = init?.headers as Record<string, string>;
+      assert.equal(headers["Idempotency-Key"], "00000000-0000-4000-8000-0000000000bb");
+      assert.equal(headers["Content-Type"], "application/json");
+      assert.deepEqual(JSON.parse(String(init?.body)), { pin: "284716" });
+      assert.equal(headers.Cookie, undefined);
+      // The first answer is lost; the second, with the same key, arrives.
+      if (confirms === 1) throw new TypeError("Network request failed");
+      return json(201, { id: "p1", state: "POSTED" });
+    }
+    return json(404, {});
+  });
+  const client = createNativeAuth({ base: "http://127.0.0.1:8080", fetch: api.fetch, store, deviceName: "Phone" });
+  const path = "/transfer-intents/00000000-0000-4000-8000-0000000000aa/confirm" as const;
+  const options = { key: "00000000-0000-4000-8000-0000000000bb" };
+  assert.deepEqual(await client.post(path, { pin: "284716" }, options), { status: 0, body: null });
+  assert.deepEqual(await client.post(path, { pin: "284716" }, options), { status: 201, body: { id: "p1", state: "POSTED" } });
+  assert.equal(confirms, 2);
+});
+
+test("M8.4: an expired access token is renewed once and the same request is sent again; an ended session throws", async () => {
+  const store = memoryStore(TOKEN("R"));
+  let refreshes = 0;
+  const keys: string[] = [];
+  const api = server((path, init) => {
+    if (path === "/sessions/refresh") {
+      refreshes++;
+      return refreshes <= 2 ? json(200, issued(refreshes)) : json(401, { code: "UNAUTHENTICATED" });
+    }
+    keys.push((init?.headers as Record<string, string>)["Idempotency-Key"] ?? "");
+    // The first access token has expired; the renewed one works.
+    return auth(init) === `Bearer ${issued(1).accessToken}` ? json(401, {}) : json(202, { state: "PENDING" });
+  });
+  const client = createNativeAuth({ base: "http://127.0.0.1:8080", fetch: api.fetch, store, deviceName: "Phone" });
+  const answer = await client.post("/bill-intents/x/confirm", { pin: "284716" }, { key: "k1" });
+  assert.equal(answer.status, 202);
+  assert.deepEqual(keys, ["k1", "k1"]);
+
+  const ended = server((path) => (path === "/sessions/refresh" ? json(401, {}) : json(401, {})));
+  const gone = createNativeAuth({ base: "http://127.0.0.1:8080", fetch: ended.fetch, store: memoryStore(TOKEN("Q")), deviceName: "Phone" });
+  await assert.rejects(gone.post("/transfer-intents", { amountKobo: 1 }), SessionEnded);
+});
+
+test("M8.4: a request that never answers times out as status 0", async () => {
+  const api = server((path, init) => {
+    if (path === "/sessions/refresh") return json(200, issued(0));
+    return new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(new Error("aborted"))));
+  });
+  const client = createNativeAuth({ base: "http://127.0.0.1:8080", fetch: api.fetch, store: memoryStore(TOKEN("R")), deviceName: "Phone" });
+  assert.deepEqual(await client.post("/transfer-intents", { amountKobo: 1 }, { timeoutMs: 20 }), { status: 0, body: null });
+});

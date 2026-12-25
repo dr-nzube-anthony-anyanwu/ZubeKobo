@@ -251,3 +251,14 @@ Open: the model is trained on synthetic data only, and real fraud differs. Holds
 | Guessing passwords through the app | The same password check and the same per-address and per-username limits as the web login | Shared `CustomerLogin`; wrong and unknown usernames give the same 401 |
 | Reaching the laptop's service from the network | The service stays on 127.0.0.1; the phone reaches it over USB with `adb reverse`; the app accepts only a loopback address | `apiBase` unit test |
 
+## M8.4 · money from the phone (T24, second part)
+
+| Threat | Control | Evidence |
+|---|---|---|
+| A stolen access token used to move money | Every confirmation also needs the transaction PIN, checked by the same `TransactionSecurity` as the web: five wrong tries lock approvals for 15 minutes, and a frozen account refuses outgoing payments | `aPhoneTransferNeedsThePinAndMovesMoneyOnce`, `phoneMoneyKeepsTheWebsLimitsAndRefusals` |
+| A lost reply leading to a double payment | One `Idempotency-Key` per confirmation, saved in secure storage before sending and reused by every retry, even after the app is closed; Java answers a repeated key with the first outcome, and a new key on a used review is 409 | Replay and 409 assertions in the same test; `only a definite answer settles a confirmation` unit test |
+| The app deciding or inventing an outcome | The app shows only what Java answered; no answer is shown as "Checking your payment", never as success or failure | `readConfirm` unit tests |
+| The PIN leaking from the phone | Held only in the form until Approve, cleared at once, never stored or logged; screenshots and the recent-apps preview are blocked while it can be typed; the reminder in secure storage holds the review and key, never the PIN or a token | Code review of `PinApproval` and `pending.ts`; `parsePending` unit test |
+| A malformed request costing a PIN attempt or bypassing a check | The body must be exactly `{"pin"}` with one well-formed key, checked before the PIN; switched-off bills are refused before the PIN on web and app | Malformed-request assertions in `aPhoneTransferNeedsThePinAndMovesMoneyOnce` |
+| Phone and web disagreeing about money | The app routes call the same Java methods as the web routes (review, approval, Shield, limits, ledger) | Receipts, statements, catalogue and saved recipients equal the web's in NativeMoneyHttpTests |
+

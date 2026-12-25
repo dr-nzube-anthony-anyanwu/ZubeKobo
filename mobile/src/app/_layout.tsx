@@ -71,6 +71,8 @@ function Navigator() {
           <Stack.Screen name="(preview)" options={{ headerShown: false }} />
           <Stack.Screen name="receipt" options={{ title: "Receipt" }} />
           <Stack.Screen name="shield" options={{ title: "Shield" }} />
+          <Stack.Screen name="send" options={{ title: "Send money" }} />
+          <Stack.Screen name="bills" options={{ title: "Pay bills" }} />
           <Stack.Screen name="sign-in" options={{ title: "Sign in" }} />
           <Stack.Screen name="create-account" options={{ title: "Create account" }} />
           <Stack.Screen name="session-ended" options={{ headerShown: false, gestureEnabled: false }} />

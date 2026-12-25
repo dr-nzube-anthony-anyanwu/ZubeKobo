@@ -542,7 +542,11 @@ class CustomerApi {
 
     @PostMapping(INTENTS)
     ResponseEntity<RegisteredTransfers.Review> review(HttpServletRequest request) {
-        String token = authorizedWrite(request);
+        return reviewTransferFor(authorizedWrite(request), request);
+    }
+
+    /** Transfer review for any customer session, browser or app (M8.4): the same checks for both. */
+    ResponseEntity<RegisteredTransfers.Review> reviewTransferFor(String token, HttpServletRequest request) {
         // Exactly one destination: the full wallet reference (current pages) or an account number (phase H).
         var data = body(request, Set.of("amountKobo"), Set.of("recipientReference", "recipientAccountNumber"));
         var amount = data.get("amountKobo");
@@ -561,13 +565,22 @@ class CustomerApi {
                                                         HttpServletResponse response) {
         var proof = proofOf(request);
         String token = authorizedWrite(request);
-        var keys = Collections.list(request.getHeaders("Idempotency-Key"));
-        if (keys.size() != 1) throw new Malformed();
+        return confirmTransferFor(token, id, preAuth.expectedOrigin(request), proof, request, response);
+    }
+
+    /**
+     * Confirms a reviewed transfer with exactly one proof and one Idempotency-Key, for browser and app
+     * sessions alike. The approval comes first, then Shield, then the ledger; a repeated key answers
+     * with the first outcome (200) and never pays twice.
+     */
+    ResponseEntity<RegisteredTransfers.Receipt> confirmTransferFor(String token, String id, String origin,
+            Map<String, Object> proof, HttpServletRequest request, HttpServletResponse response) {
+        UUID requestKey = key(request);
         UUID intent = uuid(id);
-        approve(token, request, TransactionSecurity.Operation.TRANSFER, intent.toString(), proof);
+        security.approve(token, origin, TransactionSecurity.Operation.TRANSFER, intent.toString(), proof);
         // M4 Shield: decide ALLOW or REVIEW from earlier activity before any money moves.
         var assessment = risk.assess(token, intent);
-        var decision = transfers.confirm(token, intent, uuid(keys.getFirst()),
+        var decision = transfers.confirm(token, intent, requestKey,
                 UUID.fromString(response.getHeader("X-Trace-Id")), assessment);
         String state = decision.receipt().state();
         int status = decision.replay() ? 200 : "POSTED".equals(state) ? 201 : "HELD".equals(state) ? 202 : 422;
@@ -607,9 +620,17 @@ class CustomerApi {
         return billService().catalogue();
     }
 
+    /** The fictional meters, for any signed-in session (the caller checks the session). */
+    BillService.Catalogue billersFor() {
+        return billService().catalogue();
+    }
+
     @PostMapping(BILL_INTENTS)
     ResponseEntity<BillService.Review> reviewBill(HttpServletRequest request) {
-        String token = authorizedWrite(request);
+        return reviewBillFor(authorizedWrite(request), request);
+    }
+
+    ResponseEntity<BillService.Review> reviewBillFor(String token, HttpServletRequest request) {
         var data = body(request, Set.of("meterNumber", "amountKobo"));
         var amount = data.get("amountKobo");
         if (!amount.isIntegralNumber() || !amount.canConvertToLong()) throw new Malformed();
@@ -621,12 +642,16 @@ class CustomerApi {
                                                     HttpServletResponse response) {
         var proof = proofOf(request);
         String token = authorizedWrite(request);
-        var keys = Collections.list(request.getHeaders("Idempotency-Key"));
-        if (keys.size() != 1) throw new Malformed();
+        return confirmBillFor(token, id, preAuth.expectedOrigin(request), proof, request, response);
+    }
+
+    ResponseEntity<BillService.Receipt> confirmBillFor(String token, String id, String origin, Map<String, Object> proof,
+                                                       HttpServletRequest request, HttpServletResponse response) {
+        var service = billService();
+        UUID requestKey = key(request);
         UUID intent = uuid(id);
-        approve(token, request, TransactionSecurity.Operation.BILL, intent.toString(), proof);
-        var decision = billService().confirm(token, intent, uuid(keys.getFirst()),
-                UUID.fromString(response.getHeader("X-Trace-Id")));
+        security.approve(token, origin, TransactionSecurity.Operation.BILL, intent.toString(), proof);
+        var decision = service.confirm(token, intent, requestKey, UUID.fromString(response.getHeader("X-Trace-Id")));
         if (!decision.replay()) {
             security.observe(token, TransactionSecurity.Operation.BILL, decision.receipt().amountKobo(), decision.receipt().meterNumber());
         }
@@ -648,7 +673,11 @@ class CustomerApi {
     @GetMapping(BILL)
     BillService.Receipt bill(@PathVariable String id, HttpServletRequest request) {
         noBody(request);
-        return billService().receipt(signedIn(token(request)), uuid(id));
+        return billFor(signedIn(token(request)), id);
+    }
+
+    BillService.Receipt billFor(String token, String id) {
+        return billService().receipt(token, uuid(id));
     }
 
     // ---- savings and loans (phase E) -----------------------------------------------------------------
@@ -1053,7 +1082,11 @@ class CustomerApi {
     @GetMapping(RECIPIENTS)
     Map<String, Object> recipients(HttpServletRequest request) {
         noBody(request);
-        return Map.of("items", records.recipients(signedIn(token(request))));
+        return recipientsFor(signedIn(token(request)));
+    }
+
+    Map<String, Object> recipientsFor(String token) {
+        return Map.of("items", records.recipients(token));
     }
 
     @PostMapping(RECIPIENTS)

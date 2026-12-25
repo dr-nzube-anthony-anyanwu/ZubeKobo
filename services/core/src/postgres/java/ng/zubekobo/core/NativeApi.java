@@ -35,7 +35,8 @@ import org.springframework.web.bind.annotation.RestController;
  * refresh token. These routes refuse cookies, Origin headers and CSRF proofs, so a browser cannot use
  * them, and the browser routes refuse bearer tokens. An access token is an ordinary customer session,
  * so every read reuses the web's Java logic and every session control (sign out everywhere, revoke,
- * password change) applies to phones too. Off unless zubekobo.app.enabled=true.
+ * password change) applies to phones too. Off unless zubekobo.app.enabled=true. M8.4 adds transfers and
+ * bills, confirmed with the transaction PIN through the same approval, Shield, limits and ledger code.
  */
 @RestController
 @ConditionalOnProperty(name = {"zubekobo.customers.enabled", "zubekobo.app.enabled"}, havingValue = "true")
@@ -50,6 +51,12 @@ class NativeApi {
     private static final String STATEMENT = BASE + "/statement";
     private static final String SAVINGS = BASE + "/savings";
     private static final String INSIGHTS = BASE + "/insights";
+    // M8.4: money with the PIN. Each confirm carries an Idempotency-Key and {"pin"} and nothing else.
+    private static final String RECIPIENTS = BASE + "/beneficiaries";
+    private static final String INTENTS = BASE + "/transfer-intents";
+    private static final String BILLERS = BASE + "/billers";
+    private static final String BILL_INTENTS = BASE + "/bill-intents";
+    private static final String BILLS = BASE + "/bills";
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
@@ -83,8 +90,10 @@ class NativeApi {
                 // Bearer tokens only and cookies are refused below, so there is no ambient credential to forge.
                 .csrf(c -> c.disable())
                 .authorizeHttpRequests(r -> r
-                        .requestMatchers(HttpMethod.POST, SESSIONS, REFRESH, LOGOUT, DEVICES + "/*/revoke").permitAll()
-                        .requestMatchers(HttpMethod.GET, ME, LIMITS, DEVICES, STATEMENT, SAVINGS, INSIGHTS).permitAll()
+                        .requestMatchers(HttpMethod.POST, SESSIONS, REFRESH, LOGOUT, DEVICES + "/*/revoke", INTENTS,
+                                INTENTS + "/*/confirm", BILL_INTENTS, BILL_INTENTS + "/*/confirm").permitAll()
+                        .requestMatchers(HttpMethod.GET, ME, LIMITS, DEVICES, STATEMENT, SAVINGS, INSIGHTS, RECIPIENTS,
+                                BILLERS, BILLS + "/*").permitAll()
                         .anyRequest().denyAll())
                 .build();
     }
@@ -226,6 +235,61 @@ class NativeApi {
         return customer.insightsFor(session(request), request);
     }
 
+    @GetMapping(RECIPIENTS)
+    Map<String, Object> recipients(HttpServletRequest request) {
+        CustomerApi.noBody(request);
+        return customer.recipientsFor(session(request));
+    }
+
+    // ---- money with the PIN (M8.4): the same Java code as the web's send and bill pages ------------
+
+    /**
+     * The phone approves with its six-digit PIN only: passkeys are bound to the website's origin and wait
+     * for a hosted domain. Exactly {"pin": "..."}; the PIN is checked by TransactionSecurity, never logged.
+     */
+    private static Map<String, Object> pin(HttpServletRequest request) {
+        return TransactionSecurity.proof(CustomerApi.body(request, Set.of("pin")));
+    }
+
+    @PostMapping(INTENTS)
+    ResponseEntity<RegisteredTransfers.Review> reviewTransfer(HttpServletRequest request) {
+        return customer.reviewTransferFor(session(request), request);
+    }
+
+    @PostMapping(INTENTS + "/{id}/confirm")
+    ResponseEntity<RegisteredTransfers.Receipt> confirmTransfer(@PathVariable String id, HttpServletRequest request,
+                                                                HttpServletResponse response) {
+        String token = session(request);
+        var proof = pin(request);
+        return customer.confirmTransferFor(token, id, null, proof, request, response);
+    }
+
+    @GetMapping(BILLERS)
+    BillService.Catalogue billers(HttpServletRequest request) {
+        CustomerApi.noBody(request);
+        session(request);
+        return customer.billersFor();
+    }
+
+    @PostMapping(BILL_INTENTS)
+    ResponseEntity<BillService.Review> reviewBill(HttpServletRequest request) {
+        return customer.reviewBillFor(session(request), request);
+    }
+
+    @PostMapping(BILL_INTENTS + "/{id}/confirm")
+    ResponseEntity<BillService.Receipt> confirmBill(@PathVariable String id, HttpServletRequest request,
+                                                    HttpServletResponse response) {
+        String token = session(request);
+        var proof = pin(request);
+        return customer.confirmBillFor(token, id, null, proof, request, response);
+    }
+
+    @GetMapping(BILLS + "/{id}")
+    BillService.Receipt bill(@PathVariable String id, HttpServletRequest request) {
+        CustomerApi.noBody(request);
+        return customer.billFor(session(request), id);
+    }
+
     // ---- devices -------------------------------------------------------------------------------
 
     @GetMapping(DEVICES)
@@ -257,7 +321,7 @@ class NativeApi {
 
     @ExceptionHandler({CustomerApi.Unauthenticated.class, CustomerApi.NotFound.class, CustomerApi.Forbidden.class,
             CustomerApi.Malformed.class, CustomerApi.TooLarge.class, CustomerApi.Limited.class, CustomerApi.LoginFailed.class,
-            IllegalArgumentException.class, IllegalStateException.class, PasswordWork.Busy.class,
+            RegisteredTransfers.IntentExpired.class, IllegalArgumentException.class, IllegalStateException.class, PasswordWork.Busy.class,
             org.springframework.dao.DataAccessException.class, org.springframework.transaction.TransactionException.class})
     ResponseEntity<Map<String, Object>> error(RuntimeException error, HttpServletResponse response) {
         return customer.error(error, response);
