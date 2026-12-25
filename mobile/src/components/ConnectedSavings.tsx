@@ -13,7 +13,7 @@ import type { Goals, NativeAuth } from "@/lib/auth/native";
 import { useConnectedRead } from "@/lib/auth/useConnectedRead";
 import { formatKobo, spokenKobo } from "@/lib/money";
 import { toKobo } from "@/lib/pay";
-import { lagosTime } from "@/lib/records";
+import { dayLabel, lagosTime } from "@/lib/records";
 import { UNCERTAIN_TEXT, useAction } from "@/lib/useAction";
 import { radius, space, useColors, useStyles, type Palette } from "@/theme";
 
@@ -197,7 +197,7 @@ function GoalCard({ goal: g, busy, onMove, onClose }: {
           {formatKobo(g.balanceKobo)}
         </AppText>
         <AppText variant="small">
-          saved of {formatKobo(g.targetKobo)} · {g.progressPercent}%{g.targetDate ? ` · by ${g.targetDate}` : ""}
+          saved of {formatKobo(g.targetKobo)} · {g.progressPercent}%{g.targetDate ? ` · by ${dayLabel(g.targetDate)}` : ""}
         </AppText>
         <View style={styles.track}>
           <View style={[styles.fill, { width: `${g.progressPercent}%` }]} />

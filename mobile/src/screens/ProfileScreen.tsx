@@ -91,7 +91,8 @@ export function ProfileScreen() {
       </Card>
       )}
 
-      {__DEV__ ? (
+      {/* They change the practice story only, so connected mode never shows them. */}
+      {__DEV__ && session?.mode !== "native" ? (
         <Card>
           <AppText variant="heading" accessibilityRole="header">
             Screen states (development)

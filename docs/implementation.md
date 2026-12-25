@@ -1053,5 +1053,5 @@ The owner ran connected mode on the Galaxy Note 10+ over USB (`adb devices` list
 
 ### 2026-12-25 · M8.7 · dark mode on the owner's phone
 
-The owner chose Dark in Profile › Appearance on the Galaxy Note 10+ (Expo Go, connected mode) and sent screenshots of Home, Payments, Savings, Insights and Profile: all readable and as approved ("they are working well"). Two small findings, not yet changed: the development screen-state controls still show in connected mode, and the savings target date shows as `2027-08-31`. Send with PIN, Bills, Loans, Verify, Inbox, Security, the lock screen and large text in dark remain to be seen.
+The owner chose Dark in Profile › Appearance on the Galaxy Note 10+ (Expo Go, connected mode) and sent screenshots of Home, Payments, Savings, Insights and Profile: all readable and as approved ("they are working well"). Two small findings, fixed at the owner's request: the development screen-state controls now show only in practice mode, and calendar dates read "31 Aug 2027" (`dayLabel` in `lib/records.ts`, with a test) on savings goals and loan schedules. Mobile check (47 tests), lint and the practice journey pass. Send with PIN, Bills, Loans, Verify, Inbox, Security, the lock screen and large text in dark remain to be seen.
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { lagosMonth, lagosTime, lineView, monthLabel, shiftMonth, type StatementLine } from "./records.ts";
+import { dayLabel, lagosMonth, lagosTime, lineView, monthLabel, shiftMonth, type StatementLine } from "./records.ts";
 
 const line = (over: Partial<StatementLine>): StatementLine => ({
   id: "00000000-0000-4000-8000-000000000001",
@@ -40,4 +40,11 @@ test("months are labelled and shifted across years", () => {
   assert.equal(shiftMonth("2026-12", 1), "2027-01");
   assert.equal(shiftMonth("2026-12", -12), "2025-12");
   assert.equal(lagosMonth(new Date("2026-12-31T23:30:00Z")), "2027-01");
+});
+
+test("calendar dates read as day, month and year", () => {
+  assert.equal(dayLabel("2027-08-31"), "31 Aug 2027");
+  assert.equal(dayLabel("2026-01-05"), "5 Jan 2026");
+  assert.equal(dayLabel("2026-13-01"), "2026-13-01");
+  assert.equal(dayLabel("soon"), "soon");
 });

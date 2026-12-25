@@ -13,6 +13,7 @@ import type { NativeAuth } from "@/lib/auth/native";
 import { useConnectedRead } from "@/lib/auth/useConnectedRead";
 import { formatKobo, spokenKobo } from "@/lib/money";
 import { toKobo } from "@/lib/pay";
+import { dayLabel } from "@/lib/records";
 import { UNCERTAIN_TEXT, useAction } from "@/lib/useAction";
 import { radius, space, TOUCH, useColors, useStyles, type Palette } from "@/theme";
 
@@ -139,12 +140,12 @@ export function LoansScreen() {
           </View>
           {active.nextDue ? (
             <AppText style={{ color: active.nextDue.state === "OVERDUE" ? colors.error : colors.ink }}>
-              Next: {formatKobo(active.nextDue.amountKobo ?? 0)} on {active.nextDue.dueDate} · {stateWords[active.nextDue.state ?? ""] ?? active.nextDue.state}
+              Next: {formatKobo(active.nextDue.amountKobo ?? 0)} on {dayLabel(active.nextDue.dueDate ?? "")} · {stateWords[active.nextDue.state ?? ""] ?? active.nextDue.state}
             </AppText>
           ) : null}
           <View style={styles.rows}>
             {active.installments.map((i) => (
-              <DetailRow key={i.number} label={`${i.number}. ${i.dueDate} · ${stateWords[i.state] ?? i.state}`} value={formatKobo(i.amountKobo)} spoken={spokenKobo(i.amountKobo)} />
+              <DetailRow key={i.number} label={`${i.number}. ${dayLabel(i.dueDate)} · ${stateWords[i.state] ?? i.state}`} value={formatKobo(i.amountKobo)} spoken={spokenKobo(i.amountKobo)} />
             ))}
           </View>
           <Field label="Repay (₦)" value={repay} onChangeText={setRepay} error={error} keyboardType="decimal-pad" inputMode="decimal" maxLength={16} placeholder={formatKobo(active.nextDue?.amountKobo ?? active.outstandingKobo)} />
@@ -172,7 +173,7 @@ export function LoansScreen() {
             <DetailRow label="Fee" value={formatKobo(quote.feeKobo)} spoken={spokenKobo(quote.feeKobo)} />
             <DetailRow label="You repay" value={formatKobo(quote.totalKobo)} spoken={spokenKobo(quote.totalKobo)} />
             {quote.installments.map((i) => (
-              <DetailRow key={i.number} label={`Instalment ${i.number} · ${i.dueDate}`} value={formatKobo(i.amountKobo)} spoken={spokenKobo(i.amountKobo)} />
+              <DetailRow key={i.number} label={`Instalment ${i.number} · ${dayLabel(i.dueDate)}`} value={formatKobo(i.amountKobo)} spoken={spokenKobo(i.amountKobo)} />
             ))}
           </View>
           <AppText variant="small">This quote lasts a few minutes. Accepting pays the money into your wallet.</AppText>
@@ -206,7 +207,7 @@ export function LoansScreen() {
         <Card style={styles.gap}>
           <AppText variant="heading">Past loans</AppText>
           {read.data.past.map((l) => (
-            <DetailRow key={l.id} label={`Closed ${l.closedAt ? l.closedAt.slice(0, 10) : ""}`} value={`${formatKobo(l.principalKobo)} over ${l.months} months`} />
+            <DetailRow key={l.id} label={l.closedAt ? `Closed ${dayLabel(l.closedAt.slice(0, 10))}` : "Closed"} value={`${formatKobo(l.principalKobo)} over ${l.months} months`} />
           ))}
         </Card>
       ) : null}

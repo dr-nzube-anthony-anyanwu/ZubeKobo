@@ -52,6 +52,13 @@ export function lineView(line: StatementLine): LineView {
 }
 
 /** "2026-12" → "December 2026". */
+/** "2027-08-31" → "31 Aug 2027" (a calendar date, no time zone). Anything else is returned as it came. */
+export function dayLabel(date: string): string {
+  const m = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(date);
+  const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
+  return m && month ? `${Number(m[3])} ${month} ${m[1]}` : date;
+}
+
 export function monthLabel(month: string): string {
   const [y, m] = month.split("-").map(Number);
   return y && m && m >= 1 && m <= 12 ? `${MONTH_NAMES[m - 1]} ${y}` : month;
