@@ -4,6 +4,7 @@ import type { TextInput } from "react-native";
 
 import { FormAlert } from "@/components/FormAlert";
 import { OutcomePicker } from "@/components/OutcomePicker";
+import { ConnectedNotice } from "@/components/ConnectedNotice";
 import { PracticeNotice } from "@/components/PracticeNotice";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
@@ -62,7 +63,7 @@ export function SignInScreen() {
         Welcome back
       </AppText>
       <AppText variant="small">Sign in to see your wallet, savings and activity.</AppText>
-      <PracticeNotice />
+      {client.mode === "native" ? <ConnectedNotice /> : <PracticeNotice />}
       <Field
         label="Username"
         value={username}
@@ -92,8 +93,10 @@ export function SignInScreen() {
       />
       <FormAlert message={alert} />
       <Button label={busy ? "Signing in…" : "Sign in"} icon="arrowRight" disabled={busy} onPress={submit} />
-      <Button label="New here? Create account" tone="quiet" onPress={() => router.replace("/create-account")} />
-      <OutcomePicker />
+      {client.canRegister ? (
+        <Button label="New here? Create account" tone="quiet" onPress={() => router.replace("/create-account")} />
+      ) : null}
+      {client.mode === "practice" ? <OutcomePicker /> : null}
     </Screen>
   );
 }

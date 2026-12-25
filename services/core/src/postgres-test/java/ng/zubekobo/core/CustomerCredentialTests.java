@@ -32,7 +32,7 @@ class CustomerCredentialTests {
                 sql.execute("SELECT identity.create_profile('" + b + "','kite_02','Red Kite')");
                 sql.execute("RESET ROLE");
                 var latest = config.target("latest").load();
-                assertThat(latest.migrate().migrationsExecuted).isEqualTo(4);
+                assertThat(latest.migrate().migrationsExecuted).isEqualTo(5); // V3–V7
                 latest.validate();
                 assertThat(latest.migrate().migrationsExecuted).isZero();
                 sql.execute(Files.readString(Path.of("../../infra/credential-roles.sql")));

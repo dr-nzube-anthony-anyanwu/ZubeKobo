@@ -37,7 +37,7 @@ class IdentityBoundaryTests {
                 var identity = Flyway.configure().dataSource(db.getJdbcUrl(), db.getUsername(), db.getPassword())
                         .initSql("SET ROLE zk_identity_owner").defaultSchema("identity").createSchemas(false)
                         .locations("classpath:db/identity").cleanDisabled(true).load();
-                assertThat(identity.migrate().migrationsExecuted).isEqualTo(6);
+                assertThat(identity.migrate().migrationsExecuted).isEqualTo(7); // V1–V7 (V7: app devices, M8.3)
                 identity.validate();
                 assertThat(identity.migrate().migrationsExecuted).isZero();
                 if (!populatedV5) demo.migrate();

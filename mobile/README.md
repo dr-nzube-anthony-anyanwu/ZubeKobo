@@ -1,6 +1,6 @@
-# ZubeKobo Mobile · M8.2 preview
+# ZubeKobo Mobile · M8.3
 
-A native Android preview of "One payday in Abuja", built with Expo SDK 58, React Native and TypeScript. It opens in **Expo Go** on your phone and uses **fictional sample data only**: sign-in is practice only (nothing is sent, no account is created), there are no network calls and no real money. The web app, Java backend and database are untouched.
+A native Android preview of "One payday in Abuja", built with Expo SDK 58, React Native and TypeScript. It opens in **Expo Go** on your phone. By default it runs in **practice mode**: fictional sample data, practice sign-in, no network calls. In **connected mode** (M8.3) it signs in to the ZubeKobo running on your own laptop, over the USB cable, and shows your real wallet read-only. Money is always fictional.
 
 ## Run it on your Android phone
 
@@ -27,5 +27,32 @@ A native Android preview of "One payday in Abuja", built with Expo SDK 58, React
 | Savings | New laptop, ₦25,000 of ₦100,000, 25% |
 | Insights | "You set aside 25% of payday", a bar and a list of the split |
 | Profile | The sample-data notice, development screen states (loading, empty, error, restore), and **Sign out** when signed in (with **Simulate the session ending** in development) or **Exit preview** when exploring |
+
+## Connected mode: sign in to your own ZubeKobo
+
+This needs the core started with the app routes switched on (`--zubekobo.app.enabled=true`, which needs identity V7 on its database), Android platform tools (see the [installation guide](../guides/INSTALLATION.md#android-platform-tools-m83-connected-mode)) and USB debugging on the phone. Everything travels over the cable; nothing listens on Wi-Fi.
+
+1. Connect the phone by USB and accept "Allow USB debugging?". In PowerShell:
+
+   ```powershell
+   $adb = "D:\technologies\ZubeKobo\build\android-tools\platform-tools\adb.exe"
+   & $adb devices                      # the phone should show as "device"
+   & $adb reverse tcp:8080 tcp:8080    # the phone's 127.0.0.1:8080 reaches the laptop's core
+   & $adb reverse tcp:8081 tcp:8081    # and its 127.0.0.1:8081 reaches Metro
+   ```
+
+2. Start Metro in connected mode, from the repository root:
+
+   ```powershell
+   Set-Location .\mobile
+   $env:EXPO_PUBLIC_ZUBEKOBO_API = "http://127.0.0.1:8080"
+   npx.cmd expo start --go --localhost
+   ```
+
+   Only a loopback address is accepted; anything else leaves the app in practice mode.
+3. In Expo Go, scan the QR code (it reads `exp://127.0.0.1:8081`). Welcome now offers **Sign in** (create accounts in the web app). Sign in with an account you made on the web: Home shows your real available balance, what is left to send today, your tier and account number. Profile lists the phones signed in, with **Sign out** for each other phone.
+4. Closing and reopening the app keeps you signed in (the refresh token is in the phone's secure storage). Signing out, revoking the phone from another phone or the web Security Centre, or "sign out everywhere" on the web ends it.
+
+To go back to practice mode, start Metro without `EXPO_PUBLIC_ZUBEKOBO_API` (close the terminal or run `Remove-Item Env:EXPO_PUBLIC_ZUBEKOBO_API`).
 
 Checks, layout and design rules: [CLAUDE.md](CLAUDE.md). Requirements and progress: [docs/Mobile.md](../docs/Mobile.md).

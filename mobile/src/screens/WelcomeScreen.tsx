@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from "expo-router";
 import { setStatusBarStyle } from "expo-status-bar";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -8,11 +8,19 @@ import { AppText } from "@/components/ui/AppText";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Button } from "@/components/ui/Button";
 import { usePreview } from "@/fixtures/PreviewProvider";
+import { useAuth } from "@/lib/auth/AuthProvider";
+import { enterWallet } from "@/lib/auth/navigation";
 import { colors, space } from "@/theme";
 
 // The first screen: create an account, sign in (practice only until M8.3) or explore the sample payday.
 export function WelcomeScreen() {
   const { dispatch } = usePreview();
+  const { client, session } = useAuth();
+  const connected = client.mode === "native";
+  // A connected sign-in restored on launch goes straight to the wallet.
+  useEffect(() => {
+    if (session) enterWallet();
+  }, [session]);
   // Light status bar icons on emerald while Welcome is showing; dark again everywhere else.
   useFocusEffect(
     useCallback(() => {
@@ -45,11 +53,19 @@ export function WelcomeScreen() {
         </View>
       </View>
       <View style={styles.actions}>
-        <Button label="Create account" icon="arrowRight" onPress={() => router.push("/create-account")} />
-        <Button label="Sign in" tone="onDark" onPress={() => router.push("/sign-in")} />
+        {connected ? (
+          <Button label="Sign in" icon="arrowRight" onPress={() => router.push("/sign-in")} />
+        ) : (
+          <>
+            <Button label="Create account" icon="arrowRight" onPress={() => router.push("/create-account")} />
+            <Button label="Sign in" tone="onDark" onPress={() => router.push("/sign-in")} />
+          </>
+        )}
         <Button label="Explore a payday" tone="onDarkQuiet" onPress={explore} hint="Opens a sample wallet without signing in" />
         <AppText variant="small" style={styles.note}>
-          Sample funds. No real money moves. Sign-in is practice only in this version.
+          {connected
+            ? "Connected to ZubeKobo on your computer. New here? Create your account in the web app first. Fictional money only."
+            : "Sample funds. No real money moves. Sign-in is practice only in this version."}
         </AppText>
       </View>
       </ScrollView>

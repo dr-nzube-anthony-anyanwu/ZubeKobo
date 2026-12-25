@@ -40,6 +40,7 @@ export function createPracticeAuth({ delayMs = 450, outcome = () => "success" }:
 
   return {
     mode: "practice",
+    canRegister: true,
     async register(input): Promise<AuthResult> {
       await wait();
       if (hasErrors(checkRegistration(input))) return { ok: false, error: { kind: "invalid" } };

@@ -237,3 +237,17 @@ Open: the model is trained on synthetic data only, and real fraud differs. Holds
 | Other windows or origins reaching the pages (cross-origin leaks) | Pages send COOP `same-origin`, COEP `require-corp` and CORP `same-origin` | WebPagesTests, `everyPageIsIsolatedFromOtherOrigins` |
 | Anonymous requests filling server memory with sessions | Read-only page chains keep no CSRF token, so a refused write creates no session. Found by ZAP | `aRefusedPageWriteCreatesNoSession` |
 | Secrets written to logs or the database | Canary markers in password, PIN, cookie, CSRF token, query and Authorization header | None found in logs, `pg_dump` or reports ([M6 register](../docs/M6-Release-Checks.md#zap-baseline--24-december-2026)) |
+
+## M8.3 · app sign-in and devices (T24, first part)
+
+| Threat | Control | Evidence |
+|---|---|---|
+| A browser page uses the app routes with the customer's cookie | `/api/v1/app` refuses any Cookie, Origin or X-CSRF-Token header and accepts only `Authorization: Bearer` | NativeAppHttpTests: browser credentials refused |
+| A stolen app token used on browser routes | Every `/api/v1/customer` request carrying an `Authorization` header is refused (403) | Same test: bearer refused on read and write browser routes |
+| A copied refresh token | Single use: each refresh replaces it, and presenting a used one ends the whole device; it also carries the customer's credential version | `refreshRotatesOnceAndAReusedTokenEndsTheDevice` |
+| A lost or sold phone | Revoke it from another phone, or end its session in the web Security Centre (a trigger ends the device with it); "sign out everywhere" and a password change end every phone; at most five active phones | `revokingAPhoneDeniesItsNextCallWhileTheWebLoginContinues`, `signingOutEverywhereOrOnThePhoneEndsIt`, `aSixthPhoneSignsOutTheOneUnusedLongest` |
+| Tokens readable in the database or logs | Only SHA-256 digests are stored; responses redact in `toString`; the app keeps the access token in memory and the refresh token in Android's secure storage | `tokensAreNeverStoredAsTheyWereIssued`, native client unit tests |
+| Two refreshes at once ending the device by mistake | The app runs one refresh at a time and every caller waits for it | `parallel reads share one refresh` unit test |
+| Guessing passwords through the app | The same password check and the same per-address and per-username limits as the web login | Shared `CustomerLogin`; wrong and unknown usernames give the same 401 |
+| Reaching the laptop's service from the network | The service stays on 127.0.0.1; the phone reaches it over USB with `adb reverse`; the app accepts only a loopback address | `apiBase` unit test |
+

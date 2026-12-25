@@ -60,6 +60,18 @@ export function CreateAccountScreen() {
     }
   };
 
+  if (!client.canRegister) {
+    return (
+      <Screen>
+        <AppText variant="title" accessibilityRole="header">
+          Create your account on the web
+        </AppText>
+        <AppText>In connected mode, accounts are created in the ZubeKobo web app. Then sign in here with the same username and password.</AppText>
+        <Button label="Sign in" icon="arrowRight" onPress={() => router.replace("/sign-in")} />
+      </Screen>
+    );
+  }
+
   return (
     <Screen>
       <AppText variant="title" accessibilityRole="header">

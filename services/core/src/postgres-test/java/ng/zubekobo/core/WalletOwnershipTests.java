@@ -24,7 +24,7 @@ class WalletOwnershipTests {
                             .initSql("SET ROLE zk_" + schema + "_owner").defaultSchema(schema)
                             .target(schema.equals("finance") ? "1" : "latest")
                             .createSchemas(false).locations("classpath:db/" + schema).cleanDisabled(true).load();
-                    assertThat(migrations.migrate().migrationsExecuted).isEqualTo(schema.equals("finance") ? 1 : 6);
+                    assertThat(migrations.migrate().migrationsExecuted).isEqualTo(schema.equals("finance") ? 1 : 7); // identity V1–V7
                     migrations.validate();
                     assertThat(migrations.migrate().migrationsExecuted).isZero();
                 }

@@ -275,3 +275,18 @@ docker compose -f infra/compose.yaml exec -T db psql -U postgres -d zubekobo -At
 The result on 24 December 2026: verify at V5, 10 typed fixtures, no ledger issues, 198 customers with their tiers unchanged.
 
 **If something goes wrong.** For a clean return, restore the backup above into a separate volume, as described in [Recovery](#customer-accounts). Running the previous build on the upgraded database was not rehearsed this time, so do not rely on it. As before, never run an older version's setup script on an upgraded database.
+
+## M8.3 · app devices (not applied yet)
+
+**What it changes.** Identity V7 adds `identity.customer_device` and `identity.device_refresh`, a nullable `device_id` on `identity.login_session`, six functions and one trigger; `infra/native-session-grants.sql` lets the session issuer run five of them. Nothing existing is edited or deleted, and web sessions are untouched. The app routes stay off until the core is started with `--zubekobo.app.enabled=true`.
+
+**Upgrade, once approved.** Stop the core and run `.\scripts\Enable-CustomerAccounts.ps1` without `2>&1`. It backs up first and should end with `1 migrations applied`. Verify, expecting `7`, then `0`, then `0`:
+
+```powershell
+docker compose -f infra/compose.yaml exec -T db psql -U postgres -d zubekobo -At -c "SELECT max(version) FROM identity.flyway_schema_history" -c "SELECT count(*) FROM identity.customer_device" -c "SELECT count(*) FROM payments.ledger_issue"
+```
+
+Then start the core as usual and add `--zubekobo.app.enabled=true`.
+
+**If something goes wrong.** The migration is one transaction. A build from before M8.3 ignores the new tables and column, but running it on the upgraded database has not been rehearsed. For a clean return, restore the backup into a separate volume as described in [Recovery](#customer-accounts).
+

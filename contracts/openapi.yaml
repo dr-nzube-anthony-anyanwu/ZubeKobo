@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZubeKobo local banking simulation
-  version: 1.12.0
+  version: 1.13.0
   description: All operations use no-store and return X-Trace-Id. Only history, the customer statements and the Command overview, activity and audit reads accept query parameters. Only transfer submission, customer registration and customer login accept a body. Customer operations need zubekobo.customers.enabled and a provisioned database. Command operations need zubekobo.command.enabled.
 servers:
   - url: http://127.0.0.1:8080/api/v1
@@ -181,6 +181,144 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Page'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /app/sessions:
+    post:
+      operationId: signInApp
+      tags: [app]
+      description: >-
+        M8.3, mobile app only (zubekobo.app.enabled). Signs a phone in with username and password and registers it as
+        a device. Returns a 15-minute access token for Authorization Bearer and a single-use 30-day refresh token. The
+        same password check, limits and 401 as the web login. A sixth active phone signs out the one unused longest.
+        App routes refuse any Cookie, Origin or X-CSRF-Token header (403) and query strings (400).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AppSignIn'}
+      responses:
+        '201':
+          description: Signed in
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AppSession'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Limited'}
+        '503': {$ref: '#/components/responses/Error'}
+  /app/sessions/refresh:
+    post:
+      operationId: refreshAppSession
+      tags: [app]
+      description: >-
+        Exchanges a refresh token once for a new access token and a new refresh token. An unknown, expired or ended token
+        answers 401; presenting an already used one also signs the whole device out. A password change, "sign out
+        everywhere" or revoking the device ends its refresh token.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [refreshToken]
+              properties:
+                refreshToken: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+      responses:
+        '200':
+          description: Renewed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AppSession'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /app/sessions/logout:
+    post:
+      operationId: signOutApp
+      tags: [app]
+      description: Signs this phone out (its sessions and refresh token end). No body. Always 204.
+      security:
+        - appBearer: []
+      responses:
+        '204': {description: Signed out}
+        '403': {$ref: '#/components/responses/Error'}
+  /app/me:
+    get:
+      operationId: getAppSelf
+      tags: [app]
+      description: The same profile and wallet as GET /customer/me, from the same Java logic, without a CSRF proof.
+      security:
+        - appBearer: []
+      responses:
+        '200':
+          description: Own profile and wallet
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AppSelf'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /app/limits:
+    get:
+      operationId: getAppLimits
+      tags: [app]
+      description: The same Verify tier and daily allowance as GET /customer/limits.
+      security:
+        - appBearer: []
+      responses:
+        '200':
+          description: Tier and allowance
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Limits'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /app/devices:
+    get:
+      operationId: listAppDevices
+      tags: [app]
+      description: The customer's active phones, most recently used first, marking the one asking.
+      security:
+        - appBearer: []
+      responses:
+        '200':
+          description: Devices
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, maxItems: 5, items: {$ref: '#/components/schemas/AppDevice'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /app/devices/{id}/revoke:
+    post:
+      operationId: revokeAppDevice
+      tags: [app]
+      description: Signs one of the customer's phones out. Its next call is refused. 404 when it is not theirs or already ended.
+      security:
+        - appBearer: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Revoked
+          content:
+            application/json:
+              schema: {type: object, required: [revoked], properties: {revoked: {type: boolean, const: true}}}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
@@ -1678,6 +1816,10 @@ components:
       description: Exactly one proof from the current session.
       schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   securitySchemes:
+    appBearer:
+      type: http
+      scheme: bearer
+      description: M8.3 mobile app access token (15 minutes) from POST /app/sessions or /app/sessions/refresh. Refused by every /customer route.
     session: {type: apiKey, in: cookie, name: zk_session}
     customerSession:
       type: apiKey
@@ -2021,6 +2163,39 @@ components:
         csrfToken: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
         idleUntil: {type: string, format: date-time}
         absoluteUntil: {type: string, format: date-time}
+    AppSignIn:
+      type: object
+      additionalProperties: false
+      required: [username, password, deviceName]
+      properties:
+        username: {type: string, maxLength: 128}
+        password: {type: string, maxLength: 256}
+        deviceName: {type: string, minLength: 1, maxLength: 40, description: "Letters, digits, spaces and . , ' ’ ( ) _ -"}
+    AppSession:
+      type: object
+      required: [accessToken, accessExpiresAt, refreshToken, refreshExpiresAt, deviceId]
+      properties:
+        accessToken: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        accessExpiresAt: {type: string, format: date-time}
+        refreshToken: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        refreshExpiresAt: {type: string, format: date-time}
+        deviceId: {$ref: '#/components/schemas/Id'}
+    AppSelf:
+      type: object
+      required: [displayName, username, wallet]
+      properties:
+        displayName: {type: string}
+        username: {type: string, pattern: '^[a-z0-9_]{3,32}$'}
+        wallet: {$ref: '#/components/schemas/CustomerSelf/properties/wallet'}
+    AppDevice:
+      type: object
+      required: [id, label, createdAt, lastSeenAt, current]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        label: {type: string}
+        createdAt: {type: string, format: date-time}
+        lastSeenAt: {type: string, format: date-time}
+        current: {type: boolean}
     CustomerSelf:
       type: object
       required: [displayName, username, wallet, csrfToken]

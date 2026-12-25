@@ -228,6 +228,8 @@ class CustomerApi {
     void checkRequest(HttpServletRequest request, HttpServletResponse response) {
         response.setHeader("X-Trace-Id", UUID.randomUUID().toString());
         response.setHeader("Cache-Control", "no-store");
+        // M8.3: browser routes never accept the app's bearer tokens (T24). The app uses /api/v1/app.
+        if (request.getHeader(HttpHeaders.AUTHORIZATION) != null) throw new Forbidden();
         String origin = preAuth.expectedOrigin(request);
         String host = origin.substring(origin.indexOf("://") + 3);
         if (!host.equals(request.getHeader("Host"))) throw new Forbidden();
@@ -424,19 +426,51 @@ class CustomerApi {
         noBody(request);
         String token = token(request);
         if (token == null) throw new Unauthenticated();
+        var me = selfFor(token);
+        if (me == null) throw new Unauthenticated();
+        return new Me(me.displayName(), me.username(), me.wallet(), csrf(token));
+    }
+
+    /** Profile and wallet for any valid customer session, browser or app; null when it is not valid. */
+    Me selfFor(String token) {
         var rows = db.sql.query("SELECT * FROM portal.customer_self(?)", (row, n) -> {
             long posted = row.getLong("posted_kobo");
             return new Me(row.getString("display_name"), row.getString("username"),
                     new Wallet(row.getString("wallet_reference"), null, row.getString("currency"), posted, posted), null);
         }, SessionStore.digest(token));
-        if (rows.isEmpty()) throw new Unauthenticated();
+        if (rows.isEmpty()) return null;
         var me = rows.getFirst();
         // Available excludes money held for pending bill payments.
         long holds = transfers.limits(token).activeHoldsKobo();
         String number = records.ownNumber(token);
         var wallet = new Wallet(me.wallet().reference(), number, me.wallet().currency(), me.wallet().postedKobo(),
                 Math.subtractExact(me.wallet().postedKobo(), holds));
-        return new Me(me.displayName(), me.username(), wallet, csrf(token));
+        return new Me(me.displayName(), me.username(), wallet, null);
+    }
+
+    // ---- shared with the app routes (NativeApi, M8.3) ------------------------------------------------
+
+    /** The one password check, so web and app sign-ins share each username's and address's limits. */
+    CustomerLogin credentials() {
+        return reauth;
+    }
+
+    RegisteredTransfers.Limits limitsFor(String token) {
+        return transfers.limits(token);
+    }
+
+    /** The host this service answers for (127.0.0.1:8080 on loopback). */
+    String expectedHost(HttpServletRequest request) {
+        String origin = preAuth.expectedOrigin(request);
+        return origin.substring(origin.indexOf("://") + 3);
+    }
+
+    void labelAs(String token, String label) {
+        try {
+            db.sql.queryForObject("SELECT security.label_session(?,?)::text", String.class, SessionStore.digest(token), label);
+        } catch (DataAccessException ignored) {
+            // A missing label only shows as "Unknown browser".
+        }
     }
 
     @PostMapping(ACTIVITY)

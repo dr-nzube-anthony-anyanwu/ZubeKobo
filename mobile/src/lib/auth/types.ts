@@ -1,5 +1,5 @@
 // The sign-in boundary for the app. Screens talk only to an AuthClient. M8.2 ships the practice client
-// (no network); M8.3 adds a native client for the Java routes behind the same interface.
+// (no network); M8.3 adds the native client for the Java app routes behind the same interface.
 
 export type PasswordReason = "TOO_SHORT" | "TOO_LONG" | "CONTAINS_NAME" | "COMMON" | "TOO_SIMPLE";
 
@@ -13,7 +13,7 @@ export type AuthError =
   | { kind: "offline" }; // no reply at all
 
 export type AuthSession = {
-  mode: "practice"; // M8.3 adds "native"
+  mode: "practice" | "native";
   username: string;
   displayName: string;
 };
@@ -25,6 +25,8 @@ export type AuthResult = { ok: true; session: AuthSession } | { ok: false; error
 
 export interface AuthClient {
   readonly mode: AuthSession["mode"];
+  /** False for the native client: accounts are created on the web until an app registration route exists. */
+  readonly canRegister: boolean;
   /** Creates the account and then signs in, as the web app does. */
   register(input: Registration): Promise<AuthResult>;
   signIn(input: Credentials): Promise<AuthResult>;

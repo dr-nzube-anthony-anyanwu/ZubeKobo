@@ -17,6 +17,7 @@ Start here whenever a project task needs a tool, extension, account or configura
 | Work on the wallets | [Java and database setup](#other-project-tools) | JDK 21, Git, Docker CLI, Node and Java extension pack detected |
 | Run the intelligence service | [M4 intelligence service](#m4-intelligence-service) | Python 3.13.6, environment in services/intelligence/.venv, key created |
 | Preview the mobile app on Android | [M8 mobile preview](#m8-mobile-preview-expo-go) | Node 24 and the packages in mobile/package-lock.json installed. Expo Go on the phone is yours to install |
+| Connect the app to your local ZubeKobo | [Android platform tools](#android-platform-tools-m83-connected-mode) | r37.0.4 unpacked in `build\android-tools` (checksum verified 25 December 2026) |
 
 This inventory describes one checkout. The portable SDK and generated caches are ignored by Git. A fresh clone or removal of build/ means you need Go again unless it is already installed on Windows.
 
@@ -217,6 +218,26 @@ This installs exactly the versions in mobile/package-lock.json into mobile/node_
 **Recovery.** Delete mobile/node_modules and run `npm ci` again. Stop Metro with Ctrl+C before unplugging the SSD.
 
 **Cost and system changes.** None, apart from the network category above if you choose to change it.
+
+### Android platform tools (M8.3, connected mode)
+
+**Why.** In connected mode the app signs in to the ZubeKobo running on your laptop. The core listens only on 127.0.0.1, so the phone reaches it through the USB cable with `adb reverse`: nothing listens on Wi-Fi and the firewall is unchanged. The same cable can also carry Metro, which avoids the Wi-Fi and Public-network problems.
+
+**What is installed.** Google's platform tools r37.0.4 for Windows, unpacked into `build\android-tools\platform-tools` (ignored by Git, about 17 MB). Nothing is installed system-wide, no administrator rights are needed and PATH is unchanged. Downloaded on 25 December 2026 from `https://dl.google.com/android/repository/platform-tools_r37.0.4-win.zip` and checked against the SHA-1 in Google's repository index (`1f41bf0a29e264e62226a9800c7e5b7c0f2b39e8`). Verify with:
+
+```powershell
+D:\technologies\ZubeKobo\build\android-tools\platform-tools\adb.exe version
+```
+
+Expected: `Android Debug Bridge version 1.0.41`, `Version 37.0.4-17106620`.
+
+**On the phone, once.** Settings → About phone → Software information → tap **Build number** seven times, then Settings → Developer options → switch on **USB debugging**. Connect the cable and accept "Allow USB debugging?" for this computer. `adb.exe devices` should then list the phone as `device` (not `unauthorized`).
+
+**Each session.** With the phone connected: `adb.exe reverse tcp:8080 tcp:8080` (the core) and `adb.exe reverse tcp:8081 tcp:8081` (Metro). The full steps are in [mobile/README.md](../mobile/README.md#connected-mode-sign-in-to-your-own-zubekobo). `adb` starts a small helper that listens only on 127.0.0.1:5037; `adb.exe kill-server` stops it.
+
+**Recovery.** Delete `build\android-tools` and unpack the zip again. On the phone, Developer options → **Revoke USB debugging authorisations** removes the laptop's permission; switching USB debugging off turns the whole feature off.
+
+**Cost and system changes.** Free. On the phone: Developer options and USB debugging, both reversible.
 
 ## Other project tools
 

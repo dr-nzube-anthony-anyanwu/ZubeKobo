@@ -4,6 +4,7 @@ import { StyleSheet, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { DeviceList } from "@/components/DeviceList";
 import { Screen } from "@/components/ui/Screen";
 import { usePreview } from "@/fixtures/PreviewProvider";
 import { useAuth } from "@/lib/auth/AuthProvider";
@@ -51,13 +52,21 @@ export function ProfileScreen() {
     <Screen>
       <Card>
         <AppText variant="heading" accessibilityRole="header">
-          {session ? `${session.displayName} · practice account` : `${sampleWallet.name} · sample profile`}
+          {session?.mode === "native"
+            ? session.displayName
+            : session
+              ? `${session.displayName} · practice account`
+              : `${sampleWallet.name} · sample profile`}
         </AppText>
         {session ? <AppText variant="small">Username: {session.username}</AppText> : null}
-        <AppText variant="small" style={{ color: colors.ink }}>
-          {sampleWallet.tier}. {sampleWallet.tierNote}
-        </AppText>
+        {session?.mode === "native" ? null : (
+          <AppText variant="small" style={{ color: colors.ink }}>
+            {sampleWallet.tier}. {sampleWallet.tierNote}
+          </AppText>
+        )}
       </Card>
+
+      {session?.mode === "native" ? <DeviceList /> : null}
 
       <Card>
         <AppText variant="heading" accessibilityRole="header">
@@ -86,7 +95,7 @@ export function ProfileScreen() {
                 onPress={() => dispatch({ type: "setStatus", status: c.status })}
               />
             ))}
-            {session ? <Button label="Simulate the session ending" tone="quiet" onPress={endSession} /> : null}
+            {session?.mode === "practice" ? <Button label="Simulate the session ending" tone="quiet" onPress={endSession} /> : null}
             <Button
               label="Restore sample data"
               tone="secondary"

@@ -107,7 +107,7 @@ class RegistrationTests {
     }
 
     static void provision(PostgreSQLContainer db, Statement sql) throws Exception {
-        migrate(db, sql, "identity", 6);
+        migrate(db, sql, "identity", 7); // V1–V7 (V7: app devices, M8.3)
         sql.execute(Files.readString(Path.of("../../infra/credential-roles.sql")));
         sql.execute(Files.readString(Path.of("../../infra/opening-role.sql")));
         migrate(db, sql, "finance", 5); // V1–V5 (V5: account numbers, phase H)

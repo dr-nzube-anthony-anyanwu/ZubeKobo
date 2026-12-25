@@ -1,0 +1,241 @@
+package ng.zubekobo.core;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.net.InetAddress;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Bean;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * M8.3: the mobile app's own routes (docs/Mobile.md). A phone signs in once and then sends
+ * {@code Authorization: Bearer} with a 15-minute access token, renewing it with a single-use 30-day
+ * refresh token. These routes refuse cookies, Origin headers and CSRF proofs, so a browser cannot use
+ * them, and the browser routes refuse bearer tokens. An access token is an ordinary customer session,
+ * so every read reuses the web's Java logic and every session control (sign out everywhere, revoke,
+ * password change) applies to phones too. Off unless zubekobo.app.enabled=true.
+ */
+@RestController
+@ConditionalOnProperty(name = {"zubekobo.customers.enabled", "zubekobo.app.enabled"}, havingValue = "true")
+class NativeApi {
+    static final String BASE = "/api/v1/app";
+    private static final String SESSIONS = BASE + "/sessions";
+    private static final String REFRESH = SESSIONS + "/refresh";
+    private static final String LOGOUT = SESSIONS + "/logout";
+    private static final String ME = BASE + "/me";
+    private static final String LIMITS = BASE + "/limits";
+    private static final String DEVICES = BASE + "/devices";
+
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
+    private static final Pattern BEARER = Pattern.compile("Bearer ([A-Za-z0-9_-]{43})");
+    /** Letters, digits, spaces and a little punctuation, as a phone names itself ("Tolu's Galaxy"). */
+    private static final Pattern DEVICE_NAME = Pattern.compile("[\\p{L}\\p{N} .,'’()_-]{1,40}");
+
+    record Issued(String accessToken, Instant accessExpiresAt, String refreshToken, Instant refreshExpiresAt,
+                  UUID deviceId) {
+        @Override public String toString() { return "App session [redacted]"; }
+    }
+
+    record Self(String displayName, String username, CustomerApi.Wallet wallet) {}
+
+    record Device(UUID id, String label, Instant createdAt, Instant lastSeenAt, boolean current) {}
+
+    private final CustomerDatabase db;
+    private final CustomerApi customer;
+
+    NativeApi(CustomerDatabase db, CustomerApi customer) {
+        this.db = db;
+        this.customer = customer;
+    }
+
+    @Bean
+    @Order(7)
+    static SecurityFilterChain appRoutes(HttpSecurity http) {
+        return http.securityMatcher(BASE + "/**")
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .logout(l -> l.disable())
+                // Bearer tokens only and cookies are refused below, so there is no ambient credential to forge.
+                .csrf(c -> c.disable())
+                .authorizeHttpRequests(r -> r
+                        .requestMatchers(HttpMethod.POST, SESSIONS, REFRESH, LOGOUT, DEVICES + "/*/revoke").permitAll()
+                        .requestMatchers(HttpMethod.GET, ME, LIMITS, DEVICES).permitAll()
+                        .anyRequest().denyAll())
+                .build();
+    }
+
+    // ---- request checks ------------------------------------------------------------------------
+
+    @ModelAttribute
+    void checkRequest(HttpServletRequest request, HttpServletResponse response) {
+        response.setHeader("X-Trace-Id", UUID.randomUUID().toString());
+        response.setHeader("Cache-Control", "no-store");
+        // Browser credentials and proofs have no place here (T24).
+        if (request.getHeader(HttpHeaders.COOKIE) != null || request.getHeader("Origin") != null
+                || request.getHeader("X-CSRF-Token") != null) {
+            throw new CustomerApi.Forbidden();
+        }
+        if (!customer.expectedHost(request).equals(request.getHeader(HttpHeaders.HOST))) throw new CustomerApi.Forbidden();
+        if (request.getQueryString() != null) throw new CustomerApi.Malformed();
+    }
+
+    private static String bearer(HttpServletRequest request) {
+        var values = Collections.list(request.getHeaders(HttpHeaders.AUTHORIZATION));
+        if (values.size() != 1) throw new CustomerApi.Unauthenticated();
+        var match = BEARER.matcher(values.getFirst());
+        if (!match.matches()) throw new CustomerApi.Unauthenticated();
+        return match.group(1);
+    }
+
+    /** A bearer token that is a live customer session, or 401. */
+    private String session(HttpServletRequest request) {
+        String token = bearer(request);
+        UUID actor = db.sql.queryForObject("SELECT identity.session_actor(?)", UUID.class, SessionStore.digest(token));
+        if (actor == null) throw new CustomerApi.Unauthenticated();
+        return token;
+    }
+
+    private static String newToken() {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private static InetAddress peer(HttpServletRequest request) {
+        try {
+            return InetAddress.getByName(request.getRemoteAddr());
+        } catch (java.io.IOException e) {
+            throw new CustomerApi.Forbidden();
+        }
+    }
+
+    // ---- sign-in and refresh -------------------------------------------------------------------
+
+    @PostMapping(SESSIONS)
+    ResponseEntity<Issued> signIn(HttpServletRequest request) {
+        var data = CustomerApi.body(request, Set.of("username", "password", "deviceName"));
+        String deviceName = CustomerApi.text(data, "deviceName").strip();
+        if (!DEVICE_NAME.matcher(deviceName).matches()) throw new IllegalArgumentException("device name");
+        var verified = customer.credentials().verify(peer(request), CustomerApi.text(data, "username"),
+                CustomerApi.text(data, "password"));
+        if (verified.customerId() == null) {
+            if (verified.retryAfterSeconds() > 0) throw new CustomerApi.Limited(verified.retryAfterSeconds());
+            throw new CustomerApi.LoginFailed();
+        }
+        String access = newToken();
+        String refresh = newToken();
+        var rows = db.sql.query("SELECT * FROM identity.issue_device(?,?,?,?,?)", (row, n) -> new Issued(access,
+                        row.getTimestamp("access_until").toInstant(), refresh, row.getTimestamp("refresh_until").toInstant(),
+                        row.getObject("device_id", UUID.class)),
+                verified.customerId(), verified.version(), deviceName, SessionStore.digest(access), SessionStore.digest(refresh));
+        // The account changed between the password check and issuance (disabled or new credentials).
+        if (rows.isEmpty()) throw new CustomerApi.LoginFailed();
+        customer.labelAs(access, "ZubeKobo app · " + deviceName);
+        return ResponseEntity.status(HttpStatus.CREATED).body(rows.getFirst());
+    }
+
+    @PostMapping(REFRESH)
+    Issued refresh(HttpServletRequest request) {
+        var data = CustomerApi.body(request, Set.of("refreshToken"));
+        String presented = CustomerApi.text(data, "refreshToken");
+        if (!TOKEN.matcher(presented).matches()) throw new CustomerApi.Unauthenticated();
+        String access = newToken();
+        String refresh = newToken();
+        record Outcome(String outcome, Issued issued) {}
+        var result = db.sql.queryForObject("SELECT * FROM identity.refresh_device(?,?,?)", (row, n) -> {
+            String outcome = row.getString("outcome");
+            if (!"ISSUED".equals(outcome)) return new Outcome(outcome, null);
+            return new Outcome(outcome, new Issued(access, row.getTimestamp("access_until").toInstant(), refresh,
+                    row.getTimestamp("refresh_until").toInstant(), row.getObject("device_id", UUID.class)));
+        }, SessionStore.digest(presented), SessionStore.digest(access), SessionStore.digest(refresh));
+        // Unknown, ended and reused tokens all answer the same: sign in again.
+        if (result == null || result.issued() == null) throw new CustomerApi.Unauthenticated();
+        String label = db.sql.query("SELECT label FROM identity.devices(?) WHERE current",
+                rows -> rows.next() ? rows.getString(1) : null, SessionStore.digest(access));
+        customer.labelAs(access, "ZubeKobo app · " + (label == null ? "phone" : label));
+        return result.issued();
+    }
+
+    /** Signs this phone out: its sessions and refresh token end. Always 204, like the web's sign-out. */
+    @PostMapping(LOGOUT)
+    ResponseEntity<Void> signOut(HttpServletRequest request) {
+        CustomerApi.noBody(request);
+        db.sql.queryForObject("SELECT identity.end_device_session(?)", Boolean.class, SessionStore.digest(bearer(request)));
+        return ResponseEntity.noContent().build();
+    }
+
+    // ---- reads (the same Java logic as the web routes) -------------------------------------------
+
+    @GetMapping(ME)
+    Self me(HttpServletRequest request) {
+        CustomerApi.noBody(request);
+        var me = customer.selfFor(bearer(request));
+        if (me == null) throw new CustomerApi.Unauthenticated();
+        return new Self(me.displayName(), me.username(), me.wallet());
+    }
+
+    @GetMapping(LIMITS)
+    RegisteredTransfers.Limits limits(HttpServletRequest request) {
+        CustomerApi.noBody(request);
+        return customer.limitsFor(session(request));
+    }
+
+    // ---- devices -------------------------------------------------------------------------------
+
+    @GetMapping(DEVICES)
+    Map<String, List<Device>> devices(HttpServletRequest request) {
+        CustomerApi.noBody(request);
+        String token = session(request);
+        var items = db.sql.query("SELECT * FROM identity.devices(?)", (row, n) -> new Device(row.getObject("id", UUID.class),
+                row.getString("label"), row.getTimestamp("created_at").toInstant(), row.getTimestamp("last_seen_at").toInstant(),
+                row.getBoolean("current")), SessionStore.digest(token));
+        return Map.of("items", items);
+    }
+
+    @PostMapping(DEVICES + "/{id}/revoke")
+    Map<String, Boolean> revoke(@PathVariable String id, HttpServletRequest request) {
+        CustomerApi.noBody(request);
+        String token = session(request);
+        Boolean done = db.sql.queryForObject("SELECT identity.revoke_device(?,?)", Boolean.class, SessionStore.digest(token),
+                CustomerApi.uuid(id));
+        if (!Boolean.TRUE.equals(done)) throw new CustomerApi.NotFound();
+        return Map.of("revoked", true);
+    }
+
+    // ---- errors: the same codes and wording as the customer routes --------------------------------
+
+    @ExceptionHandler(TransactionSecurity.Refused.class)
+    ResponseEntity<Map<String, Object>> refused(TransactionSecurity.Refused refused, HttpServletResponse response) {
+        return customer.refused(refused, response);
+    }
+
+    @ExceptionHandler({CustomerApi.Unauthenticated.class, CustomerApi.NotFound.class, CustomerApi.Forbidden.class,
+            CustomerApi.Malformed.class, CustomerApi.TooLarge.class, CustomerApi.Limited.class, CustomerApi.LoginFailed.class,
+            IllegalArgumentException.class, IllegalStateException.class, PasswordWork.Busy.class,
+            org.springframework.dao.DataAccessException.class, org.springframework.transaction.TransactionException.class})
+    ResponseEntity<Map<String, Object>> error(RuntimeException error, HttpServletResponse response) {
+        return customer.error(error, response);
+    }
+}

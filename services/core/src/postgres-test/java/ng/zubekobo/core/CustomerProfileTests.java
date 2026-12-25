@@ -38,7 +38,7 @@ class CustomerProfileTests {
                                now()+interval '12 hours' FROM identity.customer
                         """);
                 var latest = identity(db, "latest");
-                assertThat(latest.migrate().migrationsExecuted).isEqualTo(5);
+                assertThat(latest.migrate().migrationsExecuted).isEqualTo(6); // V2–V7
                 latest.validate();
                 assertThat(latest.migrate().migrationsExecuted).isZero();
 

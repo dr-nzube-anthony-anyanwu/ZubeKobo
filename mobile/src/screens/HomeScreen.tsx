@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { ActionTile } from "@/components/ActionTile";
 import { ActivityRow } from "@/components/ActivityRow";
 import { BalanceCard } from "@/components/BalanceCard";
+import { ConnectedWallet } from "@/components/ConnectedWallet";
 import { FixtureGate } from "@/components/FixtureGate";
 import { AppText } from "@/components/ui/AppText";
 import { Card } from "@/components/ui/Card";
@@ -26,12 +27,26 @@ export function HomeScreen() {
           Hi, {session ? session.displayName : sampleWallet.name}
         </AppText>
         <AppText variant="small">
-          {session ? "Practice sign-in · sample wallet. No real money moves." : "Sample funds. No real money moves."}
+          {session?.mode === "native"
+            ? "Your ZubeKobo wallet. Fictional money only."
+            : session
+              ? "Practice sign-in · sample wallet. No real money moves."
+              : "Sample funds. No real money moves."}
         </AppText>
       </View>
 
+      {session?.mode === "native" ? (
+        <>
+          <ConnectedWallet />
+          <AppText variant="small">
+            Below and in the other tabs is still the sample payday story. Your own activity, savings and insights come to
+            the app in the next step.
+          </AppText>
+        </>
+      ) : null}
+
       <FixtureGate>
-        <BalanceCard />
+        {session?.mode === "native" ? null : <BalanceCard />}
 
         <View style={styles.actions}>
           <ActionTile label="Send" icon="send" onPress={() => router.navigate("/payments")} />

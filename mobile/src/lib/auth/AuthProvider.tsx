@@ -1,14 +1,23 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Platform } from "react-native";
 
+import { API_BASE } from "@/lib/api/config";
+import { createNativeAuth, deviceLabel, type NativeAuth } from "@/lib/auth/native";
 import { createPracticeAuth, type PracticeOutcome } from "@/lib/auth/practice";
+import { secureTokenStore } from "@/lib/auth/secureStore";
 import type { AuthClient, AuthSession } from "@/lib/auth/types";
 
-// Holds who is signed in, in memory only (nothing is stored on the phone in M8.2). The client is the
-// practice one; M8.3 swaps in the native client here and nowhere else.
+// Who is signed in. Practice mode (the default) keeps everything in memory. Connected mode starts only
+// when Metro was started with EXPO_PUBLIC_ZUBEKOBO_API pointing at loopback; then the native client
+// talks to the Java app routes and the refresh token survives a restart in secure storage.
 
 type AuthValue = {
   client: AuthClient;
+  /** The native client in connected mode, for reads; null in practice mode. */
+  native: NativeAuth | null;
   session: AuthSession | null;
+  /** True until a stored sign-in has been checked on launch (connected mode only). */
+  restoring: boolean;
   setSession: (session: AuthSession | null) => void;
   /** Development only: which outcome the practice client gives next. */
   outcome: PracticeOutcome;
@@ -17,20 +26,47 @@ type AuthValue = {
 
 const AuthContext = createContext<AuthValue | null>(null);
 
-// One practice client for the app. Its development outcome lives beside it; release builds always succeed.
 const practice = { outcome: "success" as PracticeOutcome };
 const practiceClient = createPracticeAuth({ outcome: () => (__DEV__ ? practice.outcome : "success") });
 
+function model(): string | undefined {
+  const constants = Platform.constants as { Model?: string };
+  return typeof constants.Model === "string" ? constants.Model : undefined;
+}
+
+const nativeClient: NativeAuth | null = API_BASE
+  ? createNativeAuth({
+      base: API_BASE,
+      fetch: (url, init) => fetch(url, init),
+      store: secureTokenStore,
+      deviceName: deviceLabel(Platform.OS === "android" ? "Android" : Platform.OS === "ios" ? "iPhone" : "Web", model()),
+    })
+  : null;
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null);
+  const [restoring, setRestoring] = useState(nativeClient !== null);
   const [outcome, setOutcomeState] = useState<PracticeOutcome>("success");
   const setOutcome = useCallback((next: PracticeOutcome) => {
     practice.outcome = next;
     setOutcomeState(next);
   }, []);
+
+  useEffect(() => {
+    if (!nativeClient) return;
+    let live = true;
+    nativeClient
+      .restore()
+      .then((resumed) => live && setSession(resumed))
+      .finally(() => live && setRestoring(false));
+    return () => {
+      live = false;
+    };
+  }, []);
+
   const value = useMemo(
-    () => ({ client: practiceClient, session, setSession, outcome, setOutcome }),
-    [session, outcome, setOutcome],
+    () => ({ client: nativeClient ?? practiceClient, native: nativeClient, session, restoring, setSession, outcome, setOutcome }),
+    [session, restoring, outcome, setOutcome],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

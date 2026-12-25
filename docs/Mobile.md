@@ -168,3 +168,26 @@ This changes the backend and its security setup, so each step needs your approva
 | Sign out returns to Welcome and Back does not reopen the wallet; session-ended screen offers Sign in | | Untested on a phone |
 | TalkBack reads each field's label and error, and the alert when it appears | | Untested (with the M8.1 TalkBack check) |
 | Large-text retest of the M8.1 screens | | Untested on a phone |
+
+## M8.3 · app sign-in in Java and connected mode (built 25 December 2026, not yet on your database)
+
+**Decisions (owner, 25 December 2026).** App routes under `/api/v1/app`; 15-minute access tokens; single-use refresh tokens valid for 30 days from their last use; Android platform tools added for `adb reverse`.
+
+**Java.** A new `NativeApi` on its own Spring Security chain (order 7), off unless `zubekobo.app.enabled=true`: sign in (`POST /app/sessions`), refresh, sign out, `GET /app/me` and `/app/limits` (the same Java code as `/customer/me` and `/customer/limits`), and the device list with Revoke. It accepts only `Authorization: Bearer` and refuses Cookie, Origin and X-CSRF-Token headers; every browser route now refuses an `Authorization` header. Sign-in uses the same password check and limits as the web. [Identity V7](../services/core/src/main/resources/db/identity/V7__native_devices.sql) adds devices and refresh tokens additively; an access token is an ordinary `login_session` row linked to its device, so "sign out everywhere", password changes, Security Centre revocation and every read apply to phones. At most five active phones. OpenAPI 1.13.0.
+
+**App.** `src/lib/auth/native.ts` implements the same `AuthClient` interface as the practice client. It is used only when Metro starts with `EXPO_PUBLIC_ZUBEKOBO_API` set to a loopback address; otherwise the app stays in practice mode. The access token lives in memory and the refresh token in `expo-secure-store`; refreshes are serialized so the same refresh token is never sent twice; an ended session lands on "You have been signed out". In connected mode Welcome offers Sign in (accounts are created on the web), Home shows the real available balance, what is left to send today, the tier and the account number, and Profile lists the phones with Sign out for each other phone. The other tabs still show the sample story, labelled as such. Types come from the contract (`npm run types`, openapi-typescript 7.13.0 through npx, because it does not yet support TypeScript 6).
+
+**Results (25 December 2026, throwaway databases only).** NativeAppHttpTests (9, new) pass: the same wallet on web and phone, the token lifetimes, browser credentials refused on app routes and bearer tokens refused on browser routes, wrong passwords and odd device names, rotation with reuse ending the device, revocation from the app and from the web Security Centre while the web login continues, sign-out everywhere and on the phone, the five-phone limit, and no token stored as issued. The whole PostgreSQL suite: 164 tests; the 15 that hard-coded six identity migrations were updated for V7 and pass. Default build 15, web check (15 pages), mobile `npm run check` with 28 unit tests (8 new for the native client), the Android export in both modes and the practice journey in Chrome all pass. Platform tools r37.0.4 checksum verified.
+
+**Not done.** Identity V7 is not on your database and your core runs without the app routes, so connected mode has not been tried on the phone. App registration, the rest of the connected screens (activity, savings, insights), per-device sign-in limits, a device list in the web Security Centre (phones already appear in its session list) and money actions (M8.4) remain.
+
+### M8.3 acceptance log (phone)
+
+| Check | Result |
+|---|---|
+| `adb devices` lists the phone; both `adb reverse` commands succeed | Untested |
+| Connected Welcome offers Sign in; signing in with a web account shows the same balance and account number as the web | Untested |
+| Reopening the app stays signed in; Sign out returns to Welcome | Untested |
+| Revoking the phone from the web Security Centre or "sign out everywhere" sends the app to "You have been signed out" on its next screen | Untested |
+| A wrong password shows "That username and password did not match" | Untested |
+

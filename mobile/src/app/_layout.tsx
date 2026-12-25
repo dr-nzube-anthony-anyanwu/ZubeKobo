@@ -13,7 +13,7 @@ import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { PreviewProvider } from "@/fixtures/PreviewProvider";
-import { AuthProvider } from "@/lib/auth/AuthProvider";
+import { AuthProvider, useAuth } from "@/lib/auth/AuthProvider";
 import { useReducedMotion } from "@/lib/useReducedMotion";
 import { colors, fonts } from "@/theme";
 
@@ -30,18 +30,31 @@ export default function RootLayout() {
     PlusJakartaSans_800ExtraBold,
     JetBrainsMono_500Medium,
   });
-  const reduced = useReducedMotion();
-  const ready = loaded || !!error;
+  const fontsReady = loaded || !!error;
 
-  useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => {});
-  }, [ready]);
-
-  if (!ready) return null;
+  if (!fontsReady) return null;
 
   return (
     <SafeAreaProvider>
       <AuthProvider>
+        <Navigator />
+      </AuthProvider>
+    </SafeAreaProvider>
+  );
+}
+
+// Waits for a stored connected sign-in to be checked before the first screen shows.
+function Navigator() {
+  const reduced = useReducedMotion();
+  const { restoring } = useAuth();
+
+  useEffect(() => {
+    if (!restoring) SplashScreen.hideAsync().catch(() => {});
+  }, [restoring]);
+
+  if (restoring) return null;
+
+  return (
       <PreviewProvider>
         <StatusBar style="dark" />
         <Stack
@@ -63,7 +76,5 @@ export default function RootLayout() {
           <Stack.Screen name="session-ended" options={{ headerShown: false, gestureEnabled: false }} />
         </Stack>
       </PreviewProvider>
-      </AuthProvider>
-    </SafeAreaProvider>
   );
 }
