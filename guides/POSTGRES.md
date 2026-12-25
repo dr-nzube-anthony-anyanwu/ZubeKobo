@@ -276,7 +276,9 @@ The result on 24 December 2026: verify at V5, 10 typed fixtures, no ledger issue
 
 **If something goes wrong.** For a clean return, restore the backup above into a separate volume, as described in [Recovery](#customer-accounts). Running the previous build on the upgraded database was not rehearsed this time, so do not rely on it. As before, never run an older version's setup script on an upgraded database.
 
-## M8.3 · app devices (not applied yet)
+## M8.3 · app devices (done 25 December 2026)
+
+**Done on 25 December 2026** with your approval: backup `zubekobo-20261225-010757.dump` with its role file, 10 scripts run, 18 already present, 1 migration applied. Afterwards identity is at V7, no devices, no ledger issues, all 198 customers present and the session issuer can run the new functions. The core now runs the M8.3 build with `--zubekobo.app.enabled=true`; `build/preM83` keeps the previous build for rollback.
 
 **What it changes.** Identity V7 adds `identity.customer_device` and `identity.device_refresh`, a nullable `device_id` on `identity.login_session`, six functions and one trigger; `infra/native-session-grants.sql` lets the session issuer run five of them. Nothing existing is edited or deleted, and web sessions are untouched. The app routes stay off until the core is started with `--zubekobo.app.enabled=true`.
 

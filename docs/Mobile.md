@@ -169,7 +169,7 @@ This changes the backend and its security setup, so each step needs your approva
 | TalkBack reads each field's label and error, and the alert when it appears | | Untested (with the M8.1 TalkBack check) |
 | Large-text retest of the M8.1 screens | | Untested on a phone |
 
-## M8.3 · app sign-in in Java and connected mode (built 25 December 2026, not yet on your database)
+## M8.3 · app sign-in in Java and connected mode (built 25 December 2026, on your database the same day)
 
 **Decisions (owner, 25 December 2026).** App routes under `/api/v1/app`; 15-minute access tokens; single-use refresh tokens valid for 30 days from their last use; Android platform tools added for `adb reverse`.
 
@@ -179,7 +179,9 @@ This changes the backend and its security setup, so each step needs your approva
 
 **Results (25 December 2026, throwaway databases only).** NativeAppHttpTests (9, new) pass: the same wallet on web and phone, the token lifetimes, browser credentials refused on app routes and bearer tokens refused on browser routes, wrong passwords and odd device names, rotation with reuse ending the device, revocation from the app and from the web Security Centre while the web login continues, sign-out everywhere and on the phone, the five-phone limit, and no token stored as issued. The whole PostgreSQL suite: 164 tests; the 15 that hard-coded six identity migrations were updated for V7 and pass. Default build 15, web check (15 pages), mobile `npm run check` with 28 unit tests (8 new for the native client), the Android export in both modes and the practice journey in Chrome all pass. Platform tools r37.0.4 checksum verified.
 
-**Not done.** Identity V7 is not on your database and your core runs without the app routes, so connected mode has not been tried on the phone. App registration, the rest of the connected screens (activity, savings, insights), per-device sign-in limits, a device list in the web Security Centre (phones already appear in its session list) and money actions (M8.4) remain.
+**On your database (25 December 2026, with approval).** Backup `zubekobo-20261225-010757.dump` first; 1 migration applied; identity at V7, no ledger issues, 198 customers. The core runs the M8.3 build with `--zubekobo.app.enabled=true`. Read-only checks: app routes answer 401 without a valid token and 403 with a cookie, browser routes refuse a bearer token, the homepage and web sign-in behave as before.
+
+**Not done.** Connected mode has not been tried on the phone yet. App registration, the rest of the connected screens (activity, savings, insights), per-device sign-in limits, a device list in the web Security Centre (phones already appear in its session list) and money actions (M8.4) remain.
 
 ### M8.3 acceptance log (phone)
 
