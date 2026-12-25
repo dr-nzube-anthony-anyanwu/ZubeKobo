@@ -326,7 +326,7 @@ This changes the backend and its security setup, so each step needs your approva
 
 | Check on the phone | Result |
 |---|---|
-| Each meter shows what it does; Household A pays at once | Untested |
+| Each meter shows what it does; Household A pays at once | Pass (owner, Galaxy Note 10+, Expo Go, 25 Dec 2026: "bills work now") |
 | Type `zkm 1000 0001`: the review shows Sample Household A; `12345678901` says the meter wasn't found | Untested |
 | A first failed bill on Shop C no longer says "the answer to your earlier request" | Untested |
 | Starting the app: after Expo Go's own loading screen, an emerald screen with the ZK mark, then Home | Untested |
