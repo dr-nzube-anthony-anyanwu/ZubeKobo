@@ -3,10 +3,12 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { useLargeText } from "@/lib/useLargeText";
-import { colors, radius, space, TOUCH } from "@/theme";
+import { radius, space, TOUCH, useColors, useStyles, type Palette } from "@/theme";
 
 // A labelled shortcut on Home. Each one opens a real screen; there are no inert buttons.
 export function ActionTile({ label, icon, onPress }: { label: string; icon: IconName; onPress: () => void }) {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const large = useLargeText(); // two columns would split words at large text sizes
   return (
     <Pressable
@@ -26,7 +28,8 @@ export function ActionTile({ label, icon, onPress }: { label: string; icon: Icon
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   tile: {
     flexGrow: 1,
     flexBasis: "45%",
@@ -46,7 +49,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: radius.pill,
-    backgroundColor: "#EAF7C8",
+    backgroundColor: colors.mint,
     alignItems: "center",
     justifyContent: "center",
   },

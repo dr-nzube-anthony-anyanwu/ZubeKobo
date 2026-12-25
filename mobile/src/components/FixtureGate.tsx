@@ -5,10 +5,11 @@ import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { usePreview } from "@/fixtures/PreviewProvider";
-import { colors, space } from "@/theme";
+import { space, useColors } from "@/theme";
 
 // Shows the loading, empty or error fixture chosen in Profile (development only), or the screen itself.
 export function FixtureGate({ children }: { children: ReactNode }) {
+  const colors = useColors();
   const { state, dispatch } = usePreview();
   const retry = () => dispatch({ type: "retry" });
 

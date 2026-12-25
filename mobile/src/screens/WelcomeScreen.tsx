@@ -10,10 +10,11 @@ import { Button } from "@/components/ui/Button";
 import { usePreview } from "@/fixtures/PreviewProvider";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { enterWallet } from "@/lib/auth/navigation";
-import { colors, space } from "@/theme";
+import { space, useStyles, type Palette } from "@/theme";
 
 // The first screen: create an account, sign in (practice only until M8.3) or explore the sample payday.
 export function WelcomeScreen() {
+  const styles = useStyles(makeStyles);
   const { dispatch } = usePreview();
   const { client, session } = useAuth();
   const connected = client.mode === "native";
@@ -69,14 +70,15 @@ export function WelcomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.emerald },
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.wallet },
   scroll: { flexGrow: 1, paddingHorizontal: space.lg },
   body: { flexGrow: 1, justifyContent: "center", gap: space.xl, paddingVertical: space.lg },
   brand: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md },
-  wordmark: { color: colors.ivory, fontSize: 24, lineHeight: 30 },
+  wordmark: { color: colors.onWallet, fontSize: 24, lineHeight: 30 },
   copy: { gap: space.md },
-  title: { color: colors.ivory, fontSize: 40, lineHeight: 46 },
+  title: { color: colors.onWallet, fontSize: 40, lineHeight: 46 },
   lead: { color: colors.onEmeraldMuted, fontSize: 17, lineHeight: 26 },
   actions: { gap: space.md, paddingBottom: space.lg },
   note: { color: colors.onEmeraldMuted, textAlign: "center" },

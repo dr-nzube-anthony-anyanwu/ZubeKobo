@@ -6,13 +6,14 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { DeviceList } from "@/components/DeviceList";
 import { ProfileMenu } from "@/components/ProfileMenu";
+import { AppearanceSetting } from "@/components/AppearanceSetting";
 import { Screen } from "@/components/ui/Screen";
 import { usePreview } from "@/fixtures/PreviewProvider";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { returnToStart } from "@/lib/auth/navigation";
 import type { FixtureStatus } from "@/fixtures/preview";
 import { sampleWallet } from "@/fixtures/story";
-import { colors, space } from "@/theme";
+import { space, useColors } from "@/theme";
 
 // Development fixture controls are compiled in only for development builds (__DEV__), so a future
 // release or connected build never shows them.
@@ -23,6 +24,7 @@ const fixtureChoices: { status: FixtureStatus; label: string }[] = [
 ];
 
 export function ProfileScreen() {
+  const colors = useColors();
   const { state, dispatch } = usePreview();
   const { client, session, setSession } = useAuth();
   const [leaving, setLeaving] = useState(false);
@@ -73,6 +75,8 @@ export function ProfileScreen() {
           <DeviceList />
         </>
       ) : null}
+
+      <AppearanceSetting />
 
       {session?.mode === "native" ? null : (
       <Card>

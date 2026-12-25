@@ -9,7 +9,7 @@ import { useConnectedRead } from "@/lib/auth/useConnectedRead";
 import { formatKobo, spokenKobo } from "@/lib/money";
 import type { TransferReceipt } from "@/lib/pay";
 import { lagosTime } from "@/lib/records";
-import { colors, space, TOUCH } from "@/theme";
+import { space, TOUCH, useColors } from "@/theme";
 
 const loadTransfers = (client: NativeAuth) => client.get<{ items: TransferReceipt[]; nextCursor?: string | null }>("/payments", { limit: "8" });
 
@@ -17,6 +17,7 @@ const words: Record<string, string> = { POSTED: "Sent", HELD: "Held for a check"
 
 // M8.5: the latest transfers, each opening its receipt (as the web's Send page lists them).
 export function RecentTransfers() {
+  const colors = useColors();
   const read = useConnectedRead(loadTransfers);
   const items = read.data?.items ?? [];
   if (!items.length) return null;

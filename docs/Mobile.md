@@ -255,7 +255,7 @@ This changes the backend and its security setup, so each step needs your approva
 | Native QR payments: scan, resolve, confirm the name, amount, authorize | Built | `expo-camera` reads only the web's exact `ZK1:NGN:<number>` code; it fills the number, then the usual review shows the name and the PIN approves. Receive shows your own code (the web's generator, `qrcode-generator`) |
 | Push notifications (money received, reminders, alerts) | Not built as push | Expo Go on Android no longer receives remote push (since SDK 53), and a push service needs a server the internet can reach. Built instead: the same messages in the in-app **Inbox** with an unread badge on the bell |
 | Pull-to-refresh, haptic feedback, receipt sharing | Built | Pull down on Home, Payments, Verify, Inbox, Loans, Security and recipients; a short buzz on success, failure and taps (`expo-haptics`); Share a receipt or your account details as text that says it is simulated |
-| Dark mode | Not built yet | The website has none and the brand has no approved dark palette. It needs your design approval first (I can propose one) |
+| Dark mode | Not built at first; built in M8.7 | The palette was proposed and approved, then built: see [M8.7](#m87--dark-mode-built-25-december-2026) |
 | Animated balance visibility | Built | A short fade when hiding or showing |
 | Splash screen and app icon | Already made (M8.1) | Expo Go shows its own; yours appear in a standalone build, which needs a free local build setup or Expo's build service and your approval |
 | Offline and connection-error screens | Built | Every connected screen shows a clear "could not load" card with Retry, and pull-to-refresh; payments never guess (M8.4) |
@@ -279,3 +279,35 @@ This changes the backend and its security setup, so each step needs your approva
 | Inbox and bell count; a transfer receipt shares as text | Untested |
 | App lock: turn on in Profile, leave the app for a minute, come back: fingerprint asked; "Sign out instead" works | Untested |
 | Pull-to-refresh, haptics and the hide fade feel right; large text still fits | Untested |
+
+## M8.7 · dark mode (built 25 December 2026)
+
+**Decision (owner, 25 December 2026).** The proposed palette was approved: deep ink surfaces, ivory type and restrained lime, as the brand guide asks. Lime keeps its colour but appears only on primary buttons, progress and the tier pill, always with dark text.
+
+| Role | Light | Dark | Contrast in dark |
+|---|---|---|---|
+| Screen | `#FAF8F2` | `#071F1B` | — |
+| Card, tab bar | `#FFFFFF` | `#0D2A24` | — |
+| Inputs, review rows | `#FAF8F2` | `#143630` | — |
+| Text | `#082F29` | `#F3F0E8` | 13.4 : 1 on cards |
+| Muted text | `#49655D` | `#A8BCB4` | 7.7 : 1 |
+| Icons, links, quiet buttons | `#063F36` | `#B7E86A` | 10.8 : 1 |
+| Wallet card, Welcome, lock screen | `#063F36` | `#0B4A3F` | ivory text 8.9 : 1 |
+| Lime (dark text on it) | `#C1F446` | `#C1F446` | 11.3 : 1 |
+| Selected / success | `#EAF7C8` | `#22401D` | 10.1 : 1 |
+| Field outline | `#D4E1D9` | `#6B9185` | 4.4 : 1 |
+| Warning | `#854300` on `#FFF4E5` | `#F5B969` on `#3A2A12` | 7.9 : 1 |
+| Error | `#A52B33` on `#FCECEE` | `#F49A9F` on `#3E1C21` | 7.2 : 1 |
+| Focus | `#2069BE` | `#8CB8F2` | 7.5 : 1 |
+
+**How it works.** `src/theme/palettes.ts` holds both palettes by role (screen, card, raised, text, accent, wallet, on-lime and so on); `ThemeProvider` picks one from the phone's setting or the choice in **Profile › Appearance** (Phone setting, Light, Dark; kept on the phone). Every component builds its styles from the active palette (`useStyles(makeStyles)`, cached per palette), so switching is instant with no restart. The status bar, headers, tab bar and the window behind the app follow it; `app.json` now asks for `automatic`. The QR code stays dark on white in both modes so any scanner reads it, and the brand mark keeps its drawn colours. Places where one old colour served two roles were separated: text on lime now uses the always-dark `onLime`, and the wallet surface uses `wallet` and `onWallet`.
+
+**Results (25 December 2026, browser only).** Mobile `npm run check` (46 unit tests, lint) and the Android export (3.2 MB) pass. The practice journey passes in Chrome at 412 × 915 and 360 × 740 in light and in dark with no outside requests; the screenshots show light unchanged and dark as approved. Connected screens use the same tokens but cannot be opened in a browser (the app routes refuse browser requests), so they wait for the phone.
+
+### Dark mode acceptance log (phone)
+
+| Check | Result |
+|---|---|
+| With Android's dark theme on, the app opens dark; Profile › Appearance switches at once | Untested |
+| Every connected screen is readable in dark (Home, Payments, Send with PIN, Bills, Savings, Loans, Verify, Inbox, Security, lock screen) | Untested |
+| Large text still fits in dark | Untested |

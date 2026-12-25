@@ -13,13 +13,15 @@ import { useConnectedRead } from "@/lib/auth/useConnectedRead";
 import { groupAccountNumber } from "@/lib/money";
 import { accountQrPayload, shareText } from "@/lib/pay";
 import { buzz } from "@/lib/useAction";
-import { colors, fonts, space } from "@/theme";
+import { fonts, space, useColors, useStyles, type Palette } from "@/theme";
 
 const loadSelf = (client: NativeAuth) => client.get<AppSelf>("/me");
 
 // M8.5: receive money, as the web's Receive panel: the ten-digit account number, a QR code in the exact
 // ZK1 format (number only: no name, amount or link), copy and share. Nothing here moves money.
 export function ReceiveScreen() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const read = useConnectedRead(loadSelf);
   const [copied, setCopied] = useState(false);
   const self = read.data;
@@ -73,7 +75,8 @@ export function ReceiveScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   card: { alignItems: "center", gap: space.sm + 4 },
   number: { fontFamily: fonts.mono, fontSize: 24, lineHeight: 32, letterSpacing: 2, color: colors.ink },
   qr: { padding: space.sm, backgroundColor: colors.white, borderRadius: 16, borderWidth: 1, borderColor: colors.line },

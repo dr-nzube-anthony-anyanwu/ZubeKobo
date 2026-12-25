@@ -9,12 +9,14 @@ import { Card } from "@/components/ui/Card";
 import { Screen } from "@/components/ui/Screen";
 import { parseAccountQr } from "@/lib/pay";
 import { buzz } from "@/lib/useAction";
-import { colors, radius, space } from "@/theme";
+import { radius, space, useColors, useStyles, type Palette } from "@/theme";
 
 // M8.5: scan another customer's ZubeKobo code with the camera, on this phone. Only the exact ZK1 format is
 // accepted; a link or any other code is ignored. Scanning only fills in the number: the name is checked on
 // the review step and nothing is paid without the PIN.
 export function ScanScreen() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const [permission, requestPermission] = useCameraPermissions();
   const [note, setNote] = useState<string | null>(null);
   const done = useRef(false);
@@ -75,6 +77,7 @@ export function ScanScreen() {
 }
 
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   frame: { height: 320, borderRadius: radius.panel, overflow: "hidden", backgroundColor: colors.ink, marginVertical: space.sm },
 });

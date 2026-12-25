@@ -7,11 +7,12 @@ import { Button } from "@/components/ui/Button";
 import { useAppLock } from "@/lib/appLock";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { returnToStart } from "@/lib/auth/navigation";
-import { colors, space } from "@/theme";
+import { space, useStyles, type Palette } from "@/theme";
 
 // M8.6: covers the whole app while it is locked. It asks for the fingerprint at once; "Sign out instead"
 // is always there, so a failed sensor never traps anyone. Balances stay hidden underneath.
 export function LockOverlay() {
+  const styles = useStyles(makeStyles);
   const { locked, unlock } = useAppLock();
   const { client, session, setSession } = useAuth();
   const [failed, setFailed] = useState(false);
@@ -51,9 +52,10 @@ export function LockOverlay() {
   );
 }
 
-const styles = StyleSheet.create({
-  cover: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.emerald, alignItems: "center", justifyContent: "center", padding: space.lg, gap: space.md, zIndex: 100, elevation: 100 },
-  title: { color: colors.white, textAlign: "center" },
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
+  cover: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.wallet, alignItems: "center", justifyContent: "center", padding: space.lg, gap: space.md, zIndex: 100, elevation: 100 },
+  title: { color: colors.onWallet, textAlign: "center" },
   text: { color: colors.onEmeraldMuted, textAlign: "center" },
   buttons: { alignSelf: "stretch", gap: space.sm, marginTop: space.md },
 });

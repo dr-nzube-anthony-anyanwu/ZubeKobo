@@ -17,7 +17,7 @@ import { eventWords } from "@/lib/messages";
 import { PIN_SHAPE } from "@/lib/pay";
 import { lagosTime } from "@/lib/records";
 import { useAction } from "@/lib/useAction";
-import { colors, space } from "@/theme";
+import { space, useColors, useStyles, type Palette } from "@/theme";
 
 type Centre = components["schemas"]["SecurityCentre"];
 const loadCentre = (c: NativeAuth) => c.get<Centre>("/security");
@@ -31,6 +31,8 @@ type Task = "create" | "change" | "unfreeze";
 // the transaction PIN, freeze and unfreeze outgoing payments, ask for a PIN reset, end sessions and sign out
 // everywhere. Changing a setting needs the password again (five minutes), exactly as on the web; Java checks.
 export function SecurityScreen() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const { setSession, native } = useAuth();
   const read = useConnectedRead(loadCentre);
   const action = useAction();
@@ -251,7 +253,8 @@ export function SecurityScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   gap: { gap: space.sm + 4 },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   flex: { flex: 1 },

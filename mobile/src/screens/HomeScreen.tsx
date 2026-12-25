@@ -13,11 +13,13 @@ import { Screen } from "@/components/ui/Screen";
 import { usePreview } from "@/fixtures/PreviewProvider";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { allocationInsight, previewTransfer, sampleActivity, sampleWallet } from "@/fixtures/story";
-import { colors, space, TOUCH } from "@/theme";
+import { space, TOUCH, useColors, useStyles, type Palette } from "@/theme";
 
 const activityIcon = { credit: "arrowDown", bill: "bolt", saving: "laptop" } as const;
 
 export function HomeScreen() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const { state, totals } = usePreview();
   const { session } = useAuth();
   if (session?.mode === "native") return <ConnectedHome />;
@@ -88,7 +90,8 @@ export function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   actions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm + 4 },
   insight: {
     minHeight: TOUCH + 8,
@@ -97,7 +100,7 @@ const styles = StyleSheet.create({
     gap: space.sm + 4,
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
-    backgroundColor: "#EAF7C8",
+    backgroundColor: colors.mint,
     borderRadius: 18,
     overflow: "hidden",
   },

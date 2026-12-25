@@ -6,11 +6,13 @@ import { Icon } from "@/components/ui/Icon";
 import { usePreview } from "@/fixtures/PreviewProvider";
 import { sampleWallet } from "@/fixtures/story";
 import { formatKobo, groupAccountNumber, HIDDEN_AMOUNT, maskAccountNumber, spokenKobo } from "@/lib/money";
-import { colors, fonts, radius, space, TOUCH } from "@/theme";
+import { fonts, radius, space, TOUCH, useColors, useStyles, type Palette } from "@/theme";
 
 // The emerald wallet summary. When hidden, the amounts and account number are replaced in both the
 // visible text and the TalkBack label, so nothing is read aloud either.
 export function BalanceCard() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const { state, totals, dispatch } = usePreview();
   const hidden = state.hidden;
   const available = hidden ? HIDDEN_AMOUNT : formatKobo(totals.availableKobo);
@@ -24,7 +26,7 @@ export function BalanceCard() {
     <Card tone="emerald" style={styles.card}>
       <View style={styles.top}>
         <View style={styles.tier} accessible accessibilityLabel={`Verification: ${sampleWallet.tier}`}>
-          <Icon name="shield" size={16} color={colors.ink} />
+          <Icon name="shield" size={16} color={colors.onLime} />
           <AppText variant="label" style={styles.tierText}>
             {sampleWallet.tier}
           </AppText>
@@ -37,7 +39,7 @@ export function BalanceCard() {
           hitSlop={4}
           style={styles.eye}
         >
-          <Icon name={hidden ? "eyeOff" : "eye"} color={colors.ivory} />
+          <Icon name={hidden ? "eyeOff" : "eye"} color={colors.onWallet} />
           <AppText variant="label" style={styles.eyeText}>
             {hidden ? "Show" : "Hide"}
           </AppText>
@@ -94,7 +96,8 @@ export function BalanceCard() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   card: { gap: space.md },
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: space.sm, flexWrap: "wrap" },
   tier: {
@@ -106,7 +109,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.sm + 4,
     paddingVertical: space.xs,
   },
-  tierText: { color: colors.ink },
+  tierText: { color: colors.onLime },
   eye: {
     minHeight: TOUCH,
     minWidth: TOUCH,
@@ -116,12 +119,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.sm,
     borderRadius: radius.control,
   },
-  eyeText: { color: colors.ivory },
+  eyeText: { color: colors.onWallet },
   muted: { color: colors.onEmeraldMuted },
-  amount: { color: colors.white, fontSize: 38, lineHeight: 46 },
+  amount: { color: colors.onWallet, fontSize: 38, lineHeight: 46 },
   split: { flexDirection: "row", flexWrap: "wrap", gap: space.lg },
   splitItem: { minWidth: 120 },
-  small: { color: colors.white, fontSize: 18, lineHeight: 26 },
-  account: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#2F6A5F", paddingTop: space.sm + 4 },
-  accountText: { color: colors.ivory, fontFamily: fonts.mono, letterSpacing: 1 },
+  small: { color: colors.onWallet, fontSize: 18, lineHeight: 26 },
+  account: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.walletLine, paddingTop: space.sm + 4 },
+  accountText: { color: colors.onWallet, fontFamily: fonts.mono, letterSpacing: 1 },
 });

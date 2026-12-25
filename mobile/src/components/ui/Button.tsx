@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View, type PressableProps } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
 import { Icon, type IconName } from "@/components/ui/Icon";
-import { colors, radius, space, TOUCH } from "@/theme";
+import { radius, space, TOUCH, useStyles, type Palette } from "@/theme";
 
 type Tone = "primary" | "secondary" | "quiet" | "danger" | "onDark" | "onDarkQuiet";
 
@@ -16,7 +16,7 @@ type Props = Omit<PressableProps, "children" | "style"> & {
 
 // Every button is at least 48 dp tall and says what it does. Disabled buttons stay readable.
 export function Button({ label, tone = "primary", icon, hint, disabled, ...rest }: Props) {
-  const t = tones[tone];
+  const t = useStyles(makeTones)[tone];
   return (
     <Pressable
       accessibilityRole="button"
@@ -43,16 +43,16 @@ export function Button({ label, tone = "primary", icon, hint, disabled, ...rest 
   );
 }
 
-const tones: Record<Tone, { bg: string; fg: string; border: string; ripple: string }> = {
-  // Dark text on lime, always.
-  primary: { bg: colors.lime, fg: colors.ink, border: colors.lime, ripple: "#A9DB2E" },
+const makeTones = (colors: Palette): Record<Tone, { bg: string; fg: string; border: string; ripple: string }> => ({
+  // Dark text on lime, always, in both palettes.
+  primary: { bg: colors.lime, fg: colors.onLime, border: colors.lime, ripple: colors.limeRipple },
   secondary: { bg: colors.white, fg: colors.emerald, border: colors.emerald, ripple: colors.line },
   quiet: { bg: "transparent", fg: colors.emerald, border: colors.line, ripple: colors.line },
   danger: { bg: colors.white, fg: colors.error, border: colors.error, ripple: colors.errorBg },
-  // For emerald surfaces such as Welcome.
-  onDark: { bg: "transparent", fg: colors.ivory, border: colors.ivory, ripple: "#0B5A4D" },
-  onDarkQuiet: { bg: "transparent", fg: colors.lime, border: "transparent", ripple: "#0B5A4D" },
-};
+  // For the wallet surface (Welcome, the lock screen).
+  onDark: { bg: "transparent", fg: colors.onWallet, border: colors.onWallet, ripple: colors.walletRipple },
+  onDarkQuiet: { bg: "transparent", fg: colors.lime, border: "transparent", ripple: colors.walletRipple },
+});
 
 const styles = StyleSheet.create({
   base: {

@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import type { IconName } from "@/components/ui/iconNames";
 import { useAppLock } from "@/lib/appLock";
-import { colors, space, TOUCH } from "@/theme";
+import { space, TOUCH, useColors } from "@/theme";
 
 const links: { label: string; detail: string; icon: IconName; href: Href }[] = [
   { label: "Verify", detail: "Your tier and limits", icon: "shield", href: "/verify" },
@@ -20,6 +20,7 @@ const links: { label: string; detail: string; icon: IconName; href: Href }[] = [
 
 // M8.5–M8.6: Profile's links to the rest of the website's features, and the app lock setting.
 export function ProfileMenu() {
+  const colors = useColors();
   const lock = useAppLock();
   const [note, setNote] = useState<string | null>(null);
   return (

@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { useReducedMotion } from "@/lib/useReducedMotion";
-import { colors, fonts } from "@/theme";
+import { fonts, useColors } from "@/theme";
 
 // Tab labels grow with the phone's font size up to a limit, then shrink to fit, so they stay whole.
 // TalkBack still reads the full name.
@@ -29,6 +29,7 @@ const tab = (title: string, icon: IconName) => ({
 
 // Five tabs with real local content. Back from any tab returns to Home, then to Welcome. No staff tab.
 export default function PreviewTabs() {
+  const colors = useColors();
   const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();
   // The bar grows with the phone's text size so labels are never clipped: icon, label line, padding.
@@ -46,7 +47,7 @@ export default function PreviewTabs() {
         sceneStyle: { backgroundColor: colors.ivory },
         tabBarActiveTintColor: colors.emerald,
         tabBarInactiveTintColor: colors.muted,
-        tabBarActiveBackgroundColor: "#EAF7C8",
+        tabBarActiveBackgroundColor: colors.mint,
         tabBarItemStyle: { minHeight: 48, paddingTop: 6, paddingBottom: 6 },
         tabBarStyle: {
           backgroundColor: colors.white,

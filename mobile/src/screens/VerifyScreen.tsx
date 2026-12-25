@@ -13,7 +13,7 @@ import type { NativeAuth } from "@/lib/auth/native";
 import { useConnectedRead } from "@/lib/auth/useConnectedRead";
 import { newRequestKey } from "@/lib/pending";
 import { useAction } from "@/lib/useAction";
-import { colors, radius, space, TOUCH } from "@/theme";
+import { radius, space, TOUCH, useColors, useStyles, type Palette } from "@/theme";
 
 type Verification = components["schemas"]["Verification"];
 type Tier = "TIER_1" | "TIER_2" | "TIER_3";
@@ -57,6 +57,8 @@ const choiceFor: Record<Tier, string[]> = { TIER_1: [], TIER_2: ["documentType",
 // memory only and is discarded after submitting; Java checks the formats and decides. The camera selfie
 // option stays on the website; the phone uses the sample portraits.
 export function VerifyScreen() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const { native } = useAuth();
   const read = useConnectedRead(loadVerification);
   const action = useAction();
@@ -212,7 +214,8 @@ export function VerifyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   gap: { gap: space.md },
   choices: { gap: space.sm },
   choice: { minHeight: TOUCH, justifyContent: "center", paddingHorizontal: space.md, borderRadius: radius.control, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.white },

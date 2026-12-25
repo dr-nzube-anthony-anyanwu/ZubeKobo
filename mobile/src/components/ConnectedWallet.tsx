@@ -11,7 +11,7 @@ import { Icon } from "@/components/ui/Icon";
 import { formatKobo, groupAccountNumber, HIDDEN_AMOUNT, spokenKobo } from "@/lib/money";
 import { buzz } from "@/lib/useAction";
 import { useReducedMotion } from "@/lib/useReducedMotion";
-import { colors, fonts, space } from "@/theme";
+import { fonts, space, useColors, useStyles, type Palette } from "@/theme";
 
 const tierNames: Record<string, string> = {
   UNVERIFIED: "Unverified",
@@ -27,6 +27,8 @@ async function loadWallet(client: NativeAuth) {
 
 // The customer's real wallet from the Java service, read-only. Java computes every figure; the app shows it.
 export function ConnectedWallet() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const read = useConnectedRead(loadWallet);
   // M8.6: hide amounts (also from TalkBack) with a short fade, and copy the account number.
   const [hidden, setHidden] = useState(false);
@@ -72,7 +74,7 @@ export function ConnectedWallet() {
   return (
     <Card tone="emerald" style={styles.card}>
       <View style={styles.tier} accessible accessibilityLabel={`Verification: ${tierNames[limits.tier] ?? limits.tier}`}>
-        <AppText variant="label" style={{ color: colors.ink }}>
+        <AppText variant="label" style={{ color: colors.onLime }}>
           {tierNames[limits.tier] ?? limits.tier}
         </AppText>
       </View>
@@ -134,7 +136,8 @@ export function ConnectedWallet() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   card: { gap: space.md },
   top: { flexDirection: "row", alignItems: "center", gap: space.sm },
   flex: { flex: 1 },
@@ -142,8 +145,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: space.sm + 4 },
   tier: { alignSelf: "flex-start", backgroundColor: colors.lime, borderRadius: 999, paddingHorizontal: space.sm + 4, paddingVertical: space.xs },
   muted: { color: colors.onEmeraldMuted },
-  amount: { color: colors.white, fontSize: 38, lineHeight: 46 },
-  small: { color: colors.white, fontSize: 18, lineHeight: 26 },
-  account: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#2F6A5F", paddingTop: space.sm + 4 },
-  accountText: { color: colors.ivory, fontFamily: fonts.mono, letterSpacing: 1 },
+  amount: { color: colors.onWallet, fontSize: 38, lineHeight: 46 },
+  small: { color: colors.onWallet, fontSize: 18, lineHeight: 26 },
+  account: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.walletLine, paddingTop: space.sm + 4 },
+  accountText: { color: colors.onWallet, fontFamily: fonts.mono, letterSpacing: 1 },
 });

@@ -15,7 +15,7 @@ import { formatKobo, spokenKobo } from "@/lib/money";
 import { toKobo } from "@/lib/pay";
 import { lagosTime } from "@/lib/records";
 import { UNCERTAIN_TEXT, useAction } from "@/lib/useAction";
-import { colors, radius, space } from "@/theme";
+import { radius, space, useColors, useStyles, type Palette } from "@/theme";
 
 type Goal = Goals["goals"][number];
 type Movement = { id: string; kind: string; amountKobo: number; at: string };
@@ -26,6 +26,8 @@ const loadGoals = (c: NativeAuth) => c.get<Goals>("/savings");
 // The customer's own savings goals from Java, with the web's actions (M8.5): create a goal, add or withdraw
 // money with the PIN (each move once per key), see its history and close an empty goal. Progress is Java's.
 export function ConnectedSavings() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const read = useConnectedRead(loadGoals);
   const action = useAction();
   const [pending, setPending] = useState<Pending | null>(null);
@@ -142,6 +144,8 @@ function GoalCard({ goal: g, busy, onMove, onClose }: {
   onMove: (direction: "deposits" | "withdrawals", amountKobo: number) => void;
   onClose: () => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const { native } = useAuth();
   const [amount, setAmount] = useState("");
   const [error, setError] = useState<string | undefined>();
@@ -266,7 +270,8 @@ function NewGoal({ onCreated }: { onCreated: (name: string) => void }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: space.sm + 4 },
   head: { flexDirection: "row", alignItems: "center", gap: space.sm + 4 },
   icon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.mint, alignItems: "center", justifyContent: "center" },

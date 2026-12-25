@@ -2,7 +2,7 @@ import { useState, type ComponentRef, type Ref } from "react";
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
-import { colors, fonts, radius, space, TOUCH } from "@/theme";
+import { fonts, radius, space, TOUCH, useColors, useStyles, type Palette } from "@/theme";
 
 type Props = Omit<TextInputProps, "style" | "secureTextEntry"> & {
   label: string;
@@ -15,6 +15,8 @@ type Props = Omit<TextInputProps, "style" | "secureTextEntry"> & {
 
 // A labelled text field with its hint and error spoken by TalkBack. Font scaling stays on.
 export function Field({ label, hint, error, secret, ref, ...input }: Props) {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const [focused, setFocused] = useState(false);
   const [shown, setShown] = useState(false);
   const spoken = [label, error ? `Error: ${error}` : null].filter(Boolean).join(". ");
@@ -72,7 +74,8 @@ export function Field({ label, hint, error, secret, ref, ...input }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   wrap: { gap: space.xs },
   box: {
     minHeight: TOUCH + 4,
@@ -80,7 +83,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: colors.white,
     borderWidth: 1.5,
-    borderColor: colors.line,
+    borderColor: colors.field,
     borderRadius: radius.control,
     marginTop: space.xs,
   },

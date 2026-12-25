@@ -17,7 +17,7 @@ import { useConnectedRead } from "@/lib/auth/useConnectedRead";
 import { formatKobo, spokenKobo } from "@/lib/money";
 import { declineText, reviewProblem, toKobo, type BillCatalogue, type BillReceipt, type BillReview, type PendingPayment } from "@/lib/pay";
 import { forgetPending, pendingFor, usePayment } from "@/lib/usePayment";
-import { colors, radius, space, TOUCH } from "@/theme";
+import { radius, space, TOUCH, useColors, useStyles, type Palette } from "@/theme";
 
 type Meter = BillCatalogue["meters"][number];
 
@@ -36,6 +36,8 @@ const MAX_BILL_KOBO = 100_000_000;
 // M8.4: a simulated electricity payment to a fictional meter, approved with the transaction PIN. Java
 // reserves the money, calls the simulated provider once and settles or releases it; the phone shows it.
 export function BillsScreen() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const { native, session } = useAuth();
   const side = useConnectedRead(loadBillSide);
   const pay = usePayment<BillReceipt>("bill");
@@ -275,6 +277,8 @@ export function BillsScreen() {
 const titles: Record<string, string> = { POSTED: "Bill paid", PENDING: "Payment pending", FAILED: "Payment failed", DECLINED: "Bill declined" };
 
 function BillResult({ bill, replay, limits, onAnother }: { bill: BillReceipt; replay: boolean; limits?: Limits; onAnother: () => void }) {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const paid = bill.state === "POSTED";
   const waiting = bill.state === "PENDING";
   return (
@@ -315,7 +319,8 @@ function BillResult({ bill, replay, limits, onAnother }: { bill: BillReceipt; re
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   big: { fontSize: 30, lineHeight: 38 },
   gap: { gap: space.md },
   meters: { gap: space.sm },
@@ -333,5 +338,5 @@ const styles = StyleSheet.create({
   meterOn: { borderColor: colors.emerald, backgroundColor: colors.mint },
   meterText: { flex: 1, gap: 2 },
   badge: { width: 52, height: 52, borderRadius: radius.control, alignItems: "center", justifyContent: "center" },
-  rows: { backgroundColor: colors.ivory, borderRadius: 16, paddingHorizontal: space.md, paddingVertical: space.xs },
+  rows: { backgroundColor: colors.raised, borderRadius: 16, paddingHorizontal: space.md, paddingVertical: space.xs },
 });

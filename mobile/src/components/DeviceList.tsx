@@ -8,7 +8,7 @@ import type { components } from "@/lib/api/openapi";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import type { NativeAuth } from "@/lib/auth/native";
 import { useConnectedRead } from "@/lib/auth/useConnectedRead";
-import { colors, space } from "@/theme";
+import { space, useStyles, type Palette } from "@/theme";
 
 type Device = components["schemas"]["AppDevice"];
 
@@ -21,6 +21,7 @@ function when(iso: string): string {
 
 // The phones signed in to this account. Revoking one signs it out on its next request.
 export function DeviceList() {
+  const styles = useStyles(makeStyles);
   const { native } = useAuth();
   const read = useConnectedRead(loadDevices);
   const [busy, setBusy] = useState<string | null>(null);
@@ -60,7 +61,8 @@ export function DeviceList() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   row: { gap: space.sm, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space.sm },
   text: { gap: 2 },
 });

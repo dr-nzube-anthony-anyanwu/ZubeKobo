@@ -12,7 +12,7 @@ import type { NativeAuth } from "@/lib/auth/native";
 import { useConnectedRead } from "@/lib/auth/useConnectedRead";
 import { describe, type Message } from "@/lib/messages";
 import { lagosTime } from "@/lib/records";
-import { colors, space, TOUCH } from "@/theme";
+import { space, TOUCH, useColors, useStyles, type Palette } from "@/theme";
 
 type Inbox = components["schemas"]["Inbox"];
 const loadInbox = (c: NativeAuth) => c.get<Inbox>("/inbox");
@@ -20,6 +20,8 @@ const loadInbox = (c: NativeAuth) => c.get<Inbox>("/inbox");
 // M8.5: the inbox, as on the web: money received, bills, Verify decisions, security alerts and loan
 // reminders. Opening a message marks it read and goes where it points.
 export function InboxScreen() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const { native } = useAuth();
   const read = useConnectedRead(loadInbox);
   const inbox = read.data;
@@ -74,6 +76,8 @@ export function InboxScreen() {
 }
 
 function Row({ message: m, onPress, reminder }: { message: Message; onPress: () => void; reminder?: boolean }) {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const d = describe(m);
   const unread = !m.read && !reminder;
   return (
@@ -93,11 +97,12 @@ function Row({ message: m, onPress, reminder }: { message: Message; onPress: () 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", gap: space.sm },
   flex: { flex: 1 },
   list: { gap: 0, paddingVertical: space.xs },
   row: { minHeight: TOUCH + 8, flexDirection: "row", alignItems: "center", gap: space.sm + 4, paddingVertical: space.sm },
-  reminder: { backgroundColor: colors.warningBg, borderRadius: 16, paddingHorizontal: space.md, borderWidth: 1, borderColor: "#F0C78A" },
+  reminder: { backgroundColor: colors.warningBg, borderRadius: 16, paddingHorizontal: space.md, borderWidth: 1, borderColor: colors.warningLine },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.leaf },
 });

@@ -4,10 +4,12 @@ import { AppText } from "@/components/ui/AppText";
 import { Card } from "@/components/ui/Card";
 import { Screen } from "@/components/ui/Screen";
 import { shieldSteps } from "@/fixtures/story";
-import { colors, space } from "@/theme";
+import { space, useColors, useStyles, type Palette } from "@/theme";
 
 // A read-only walkthrough. Nothing here can be changed or approved.
 export function ShieldScreen() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   return (
     <Screen>
       <AppText variant="title" accessibilityRole="header">
@@ -19,7 +21,7 @@ export function ShieldScreen() {
       {shieldSteps.map((step, i) => (
         <Card key={step.title} style={styles.step}>
           <View style={styles.number} aria-hidden>
-            <AppText variant="strong" style={{ color: colors.ink }}>
+            <AppText variant="strong" style={{ color: colors.onLime }}>
               {i + 1}
             </AppText>
           </View>
@@ -38,7 +40,8 @@ export function ShieldScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   step: { flexDirection: "row", gap: space.md },
   number: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.lime, alignItems: "center", justifyContent: "center" },
   text: { flex: 1, gap: space.xs },

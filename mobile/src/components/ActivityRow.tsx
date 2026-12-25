@@ -4,7 +4,7 @@ import { AppText } from "@/components/ui/AppText";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { formatKobo, HIDDEN_AMOUNT, spokenKobo } from "@/lib/money";
 import { useLargeText } from "@/lib/useLargeText";
-import { colors, space, TOUCH } from "@/theme";
+import { space, TOUCH, useColors, useStyles, type Palette } from "@/theme";
 
 type Props = {
   icon: IconName;
@@ -18,6 +18,8 @@ type Props = {
 };
 
 export function ActivityRow({ icon, title, detail, amountKobo, hidden, pending, onPress }: Props) {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const large = useLargeText(); // at large text the amount moves under the description, so nothing splits
   const amount = hidden ? HIDDEN_AMOUNT : `${amountKobo > 0 ? "+" : ""}${formatKobo(amountKobo)}`;
   const spoken = `${title}. ${detail}. ${hidden ? "Amount hidden" : pending ? `${spokenKobo(Math.abs(amountKobo))}, not moved` : spokenKobo(amountKobo)}`;
@@ -64,9 +66,10 @@ export function ActivityRow({ icon, title, detail, amountKobo, hidden, pending, 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   row: { minHeight: TOUCH + 8, flexDirection: "row", alignItems: "center", gap: space.sm + 4, paddingVertical: space.sm },
-  icon: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#EAF7C8", alignItems: "center", justifyContent: "center" },
+  icon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.mint, alignItems: "center", justifyContent: "center" },
   iconPending: { backgroundColor: colors.warningBg },
   text: { flex: 1 },
   amount: { textAlign: "right", flexShrink: 0 },

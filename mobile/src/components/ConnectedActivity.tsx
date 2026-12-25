@@ -10,13 +10,14 @@ import { SessionEnded, type NativeAuth, type StatementPage } from "@/lib/auth/na
 import { returnToStart } from "@/lib/auth/navigation";
 import { useConnectedRead } from "@/lib/auth/useConnectedRead";
 import { lineView, type StatementLine } from "@/lib/records";
-import { colors, space } from "@/theme";
+import { space, useColors } from "@/theme";
 
 const latestFive = (c: NativeAuth) => c.get<StatementPage>("/statement", { limit: "5" });
 const firstPage = (c: NativeAuth) => c.get<StatementPage>("/statement", { limit: "20" });
 
 // The customer's own statement lines from Java, newest first. Home shows five; the Activity tab pages on.
 export function ConnectedActivity({ compact = false }: { compact?: boolean }) {
+  const colors = useColors();
   const { native, setSession } = useAuth();
   const read = useConnectedRead(compact ? latestFive : firstPage);
   const [older, setOlder] = useState<{ items: StatementLine[]; cursor: string | null } | null>(null);

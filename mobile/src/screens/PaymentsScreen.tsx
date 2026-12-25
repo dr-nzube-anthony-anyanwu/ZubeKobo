@@ -15,11 +15,13 @@ import { usePreview } from "@/fixtures/PreviewProvider";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { electricityReceipt, previewTransfer } from "@/fixtures/story";
 import { formatKobo, HIDDEN_AMOUNT, spokenKobo } from "@/lib/money";
-import { colors, space } from "@/theme";
+import { space, useColors, useStyles, type Palette } from "@/theme";
 
 // An illustrative transfer review. "Preview hold" only changes the shared fixture state: no payment
 // engine, no PIN, no network. A hold reserves money; it is never shown as a completed debit.
 export function PaymentsScreen() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const { state, totals, dispatch } = usePreview();
   const { session } = useAuth();
   // Connected: the customer's real activity. The illustrative hold stays in practice mode only, so it can
@@ -96,6 +98,8 @@ export function PaymentsScreen() {
 }
 
 function Total({ label, value, tone }: { label: string; value: string; tone?: "warning" }) {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.total}>
       <AppText variant="label">{label}</AppText>
@@ -109,6 +113,7 @@ function Total({ label, value, tone }: { label: string; value: string; tone?: "w
 // M8.5: the Payments hub in connected mode: every way to move money, then Shield checks, recent transfers
 // (each opens its receipt) and the full statement. Pull down to load it all again.
 function ConnectedPayments() {
+  const styles = useStyles(makeStyles);
   const [round, setRound] = useState(0);
   return (
     <Screen onRefresh={() => setRound((r) => r + 1)}>
@@ -129,7 +134,8 @@ function ConnectedPayments() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   moneyActions: { gap: space.sm + 4 },
   totals: {
     flexDirection: "row",

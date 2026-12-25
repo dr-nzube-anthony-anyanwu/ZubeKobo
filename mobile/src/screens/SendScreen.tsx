@@ -27,7 +27,7 @@ import {
   type TransferReview,
 } from "@/lib/pay";
 import { forgetPending, pendingFor, usePayment } from "@/lib/usePayment";
-import { colors, radius, space, TOUCH } from "@/theme";
+import { radius, space, TOUCH, useColors, useStyles, type Palette } from "@/theme";
 
 async function loadSendSide(client: NativeAuth) {
   const [self, limits, saved] = await Promise.all([
@@ -43,6 +43,8 @@ type InputRef = ComponentRef<typeof TextInput>;
 // M8.4: send money to another ZubeKobo account, approved with the transaction PIN. The same Java review,
 // approval, Shield, limits and ledger as the web's Send page; the phone only collects and shows.
 export function SendScreen() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const { native, session } = useAuth();
   const side = useConnectedRead(loadSendSide);
   const pay = usePayment<TransferReceipt>("transfer");
@@ -275,6 +277,8 @@ export function SendScreen() {
 }
 
 function TransferResult({ receipt, replay, limits, onAnother }: { receipt: TransferReceipt; replay: boolean; limits?: Limits; onAnother: () => void }) {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const posted = receipt.state === "POSTED";
   const held = receipt.state === "HELD";
   const title = posted ? "Transfer successful" : held ? "Held for a quick check" : "Transfer declined";
@@ -335,7 +339,8 @@ function TransferResult({ receipt, replay, limits, onAnother }: { receipt: Trans
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   big: { fontSize: 30, lineHeight: 38 },
   gap: { gap: space.md },
   saved: { gap: space.sm },
@@ -353,5 +358,5 @@ const styles = StyleSheet.create({
   },
   chipOn: { borderColor: colors.emerald, backgroundColor: colors.mint },
   badge: { width: 52, height: 52, borderRadius: radius.control, alignItems: "center", justifyContent: "center" },
-  rows: { backgroundColor: colors.ivory, borderRadius: 16, paddingHorizontal: space.md, paddingVertical: space.xs },
+  rows: { backgroundColor: colors.raised, borderRadius: 16, paddingHorizontal: space.md, paddingVertical: space.xs },
 });

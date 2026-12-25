@@ -8,13 +8,15 @@ import { Screen } from "@/components/ui/Screen";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { allocationInsight, OPENING_KOBO } from "@/fixtures/story";
 import { formatKobo, percentOf, spokenKobo } from "@/lib/money";
-import { colors, radius, space } from "@/theme";
+import { radius, space, useColors, useStyles, type Palette } from "@/theme";
 
 // One stacked bar of the payday and a table-like list beneath it, so the split is never colour alone.
 // Prewritten: no AI service is called.
-const barColors = [colors.emerald, colors.leaf, "#8AA79E"] as const;
 
 export function InsightsScreen() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
+  const barColors = [colors.emerald, colors.leaf, colors.chartThird] as const;
   const { session } = useAuth();
   if (session?.mode === "native") {
     return (
@@ -71,7 +73,8 @@ export function InsightsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   bar: { flexDirection: "row", height: 16, gap: 2, borderRadius: radius.pill, overflow: "hidden", marginVertical: space.sm },
   segment: { height: "100%" },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 40, borderTopWidth: 1, borderTopColor: colors.line },

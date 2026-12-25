@@ -8,12 +8,14 @@ import type { Insights, NativeAuth } from "@/lib/auth/native";
 import { useConnectedRead } from "@/lib/auth/useConnectedRead";
 import { formatKobo, percentOf, spokenKobo } from "@/lib/money";
 import { lagosMonth, monthLabel, shiftMonth } from "@/lib/records";
-import { colors, radius, space } from "@/theme";
+import { radius, space, useColors, useStyles, type Palette } from "@/theme";
 
 // One month of the customer's own insights from Java: money in and out, spending by category and the
 // checked summary (AI wording that passed every check, or ZubeKobo's template from the same facts).
 // This month and up to 12 months back, as on the web.
 export function ConnectedInsights() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const thisMonth = lagosMonth();
   const [month, setMonth] = useState(thisMonth);
   const load = useCallback((c: NativeAuth) => c.get<Insights>("/insights", { month }), [month]);
@@ -114,7 +116,8 @@ export function ConnectedInsights() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: space.sm + 4 },
   nav: { flexDirection: "row", gap: space.sm, flexWrap: "wrap" },
   totals: { flexDirection: "row", flexWrap: "wrap", gap: space.lg },

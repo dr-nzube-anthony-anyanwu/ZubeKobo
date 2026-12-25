@@ -1,6 +1,6 @@
 import { StyleSheet, Text, type TextProps } from "react-native";
 
-import { colors, fonts } from "@/theme";
+import { fonts, useStyles, type Palette } from "@/theme";
 
 type Variant = "display" | "title" | "heading" | "body" | "strong" | "small" | "label" | "amount" | "mono";
 
@@ -9,6 +9,7 @@ type Variant = "display" | "title" | "heading" | "body" | "strong" | "small" | "
 const maxScale: Partial<Record<Variant, number>> = { display: 1.3, title: 1.5 };
 
 export function AppText({ variant = "body", style, maxFontSizeMultiplier, ...rest }: TextProps & { variant?: Variant }) {
+  const styles = useStyles(makeStyles);
   return (
     <Text
       {...rest}
@@ -18,7 +19,8 @@ export function AppText({ variant = "body", style, maxFontSizeMultiplier, ...res
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   base: { color: colors.ink, fontFamily: fonts.body, fontSize: 16, lineHeight: 24 },
   display: { fontFamily: fonts.heading, fontSize: 34, lineHeight: 40, letterSpacing: -1 },
   title: { fontFamily: fonts.heading, fontSize: 26, lineHeight: 32, letterSpacing: -0.6 },

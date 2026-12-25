@@ -14,7 +14,7 @@ import type { components } from "@/lib/api/openapi.d.ts";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import type { Insights, NativeAuth } from "@/lib/auth/native";
 import { useConnectedRead } from "@/lib/auth/useConnectedRead";
-import { colors, radius, space, TOUCH } from "@/theme";
+import { radius, space, TOUCH, useColors, useStyles, type Palette } from "@/theme";
 
 type Inbox = components["schemas"]["Inbox"];
 const loadUnread = (c: NativeAuth) => c.get<Inbox>("/inbox").then((i) => i.unread);
@@ -24,6 +24,8 @@ const loadInsight = (c: NativeAuth) => c.get<Insights>("/insights");
 // inbox bell, the wallet (hide, copy), six shortcuts, Shield checks, the month's insight and recent
 // activity. Pull down to load everything again.
 export function ConnectedHome() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const { session } = useAuth();
   const [round, setRound] = useState(0);
   const name = session?.displayName ?? "";
@@ -31,7 +33,7 @@ export function ConnectedHome() {
     <Screen edges={["top", "left", "right"]} onRefresh={() => setRound((r) => r + 1)}>
       <View style={styles.header}>
         <View style={styles.avatar} accessible accessibilityLabel={`Profile, ${name}`}>
-          <AppText variant="strong" style={{ color: colors.ink }}>
+          <AppText variant="strong" style={{ color: colors.onLime }}>
             {name.trim().charAt(0).toUpperCase() || "Z"}
           </AppText>
         </View>
@@ -62,6 +64,8 @@ export function ConnectedHome() {
 }
 
 function Bell() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const read = useConnectedRead(loadUnread);
   const unread = read.data ?? 0;
   return (
@@ -74,7 +78,7 @@ function Bell() {
       <Icon name="bell" color={colors.emerald} />
       {unread ? (
         <View style={styles.badge}>
-          <AppText variant="label" style={{ color: colors.ink }} maxFontSizeMultiplier={1.2}>
+          <AppText variant="label" style={{ color: colors.onLime }} maxFontSizeMultiplier={1.2}>
             {unread > 9 ? "9+" : unread}
           </AppText>
         </View>
@@ -84,6 +88,8 @@ function Bell() {
 }
 
 function InsightCard() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const read = useConnectedRead(loadInsight);
   const summary = read.data?.summary;
   if (!summary?.text) return null;
@@ -103,7 +109,8 @@ function InsightCard() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: space.sm + 4 },
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.lime, alignItems: "center", justifyContent: "center" },
   flex: { flex: 1 },

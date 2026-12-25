@@ -2,9 +2,11 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
 import { Icon } from "@/components/ui/Icon";
-import { colors, space, TOUCH } from "@/theme";
+import { space, TOUCH, useColors, useStyles, type Palette } from "@/theme";
 
 export function Checkbox({ label, checked, onChange, error }: { label: string; checked: boolean; onChange: (next: boolean) => void; error?: string }) {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.wrap}>
       <Pressable
@@ -15,7 +17,7 @@ export function Checkbox({ label, checked, onChange, error }: { label: string; c
         style={styles.row}
       >
         <View style={[styles.box, checked && styles.checked, !!error && !checked && styles.invalid]}>
-          {checked ? <Icon name="check" size={18} color={colors.ink} /> : null}
+          {checked ? <Icon name="check" size={18} color={colors.onLime} /> : null}
         </View>
         <AppText style={styles.label}>{label}</AppText>
       </Pressable>
@@ -28,7 +30,8 @@ export function Checkbox({ label, checked, onChange, error }: { label: string; c
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   wrap: { gap: space.xs },
   row: { minHeight: TOUCH, flexDirection: "row", alignItems: "center", gap: space.sm + 4 },
   box: {

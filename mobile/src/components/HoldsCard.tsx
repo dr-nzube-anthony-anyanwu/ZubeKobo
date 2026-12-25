@@ -11,7 +11,7 @@ import { useConnectedRead } from "@/lib/auth/useConnectedRead";
 import { formatKobo, spokenKobo } from "@/lib/money";
 import { lagosTime } from "@/lib/records";
 import { useAction } from "@/lib/useAction";
-import { colors, space } from "@/theme";
+import { space, useColors, useStyles, type Palette } from "@/theme";
 
 type Hold = components["schemas"]["Hold"];
 const loadHolds = (client: NativeAuth) => client.get<{ items: Hold[] }>("/holds");
@@ -21,6 +21,8 @@ const stateWords: Record<Hold["state"], string> = { HELD: "Waiting for a check",
 // M8.5: transfers ZubeKobo Shield held for a person to check, as on the web. The money is reserved, not
 // sent; the customer can cancel while it waits. Shown only when there is something to show.
 export function HoldsCard({ only }: { only?: "HELD" }) {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const read = useConnectedRead(loadHolds);
   const action = useAction();
   const [alert, setAlert] = useState<string | null>(null);
@@ -64,7 +66,8 @@ export function HoldsCard({ only }: { only?: "HELD" }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   card: { gap: space.md },
-  row: { gap: space.sm, paddingTop: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#F0C78A" },
+  row: { gap: space.sm, paddingTop: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.warningLine },
 });

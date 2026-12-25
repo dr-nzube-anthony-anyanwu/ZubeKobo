@@ -13,13 +13,15 @@ import { useConnectedRead } from "@/lib/auth/useConnectedRead";
 import { groupAccountNumber } from "@/lib/money";
 import { normalizeAccountNumber, type BeneficiaryList } from "@/lib/pay";
 import { UNCERTAIN_TEXT, useAction } from "@/lib/useAction";
-import { colors, space } from "@/theme";
+import { space, useColors, useStyles, type Palette } from "@/theme";
 
 const loadRecipients = (client: NativeAuth) => client.get<BeneficiaryList>("/beneficiaries");
 
 // M8.5: saved recipients, as on the web. Saving a trusted recipient needs its own PIN approval (it never
 // authorizes a payment); removing one does not. Java resolves the name; the app never guesses it.
 export function RecipientsScreen() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const read = useConnectedRead(loadRecipients);
   const action = useAction();
   const [number, setNumber] = useState("");
@@ -128,7 +130,8 @@ export function RecipientsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   list: { gap: space.sm },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   text: { flex: 1 },

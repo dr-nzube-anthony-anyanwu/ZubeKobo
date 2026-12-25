@@ -14,7 +14,7 @@ import { useConnectedRead } from "@/lib/auth/useConnectedRead";
 import { formatKobo, spokenKobo } from "@/lib/money";
 import { toKobo } from "@/lib/pay";
 import { UNCERTAIN_TEXT, useAction } from "@/lib/useAction";
-import { colors, radius, space, TOUCH } from "@/theme";
+import { radius, space, TOUCH, useColors, useStyles, type Palette } from "@/theme";
 
 type Loans = components["schemas"]["Loans"];
 type Loan = components["schemas"]["Loan"];
@@ -26,6 +26,8 @@ const stateWords: Record<string, string> = { PAID: "Paid", OVERDUE: "Overdue", D
 // M8.5: simulated loans, as on the web: a quote from Java (no fee, fixed instalments), accepted with the
 // PIN; repayments with the PIN. Java checks the tier, the one-loan rule and every amount.
 export function LoansScreen() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const read = useConnectedRead(loadLoans);
   const action = useAction();
   const [principal, setPrincipal] = useState("");
@@ -212,10 +214,11 @@ export function LoansScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   gap: { gap: space.md },
   big: { fontSize: 30, lineHeight: 38 },
-  rows: { backgroundColor: colors.ivory, borderRadius: 16, paddingHorizontal: space.md, paddingVertical: space.xs },
+  rows: { backgroundColor: colors.raised, borderRadius: 16, paddingHorizontal: space.md, paddingVertical: space.xs },
   months: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   month: { minWidth: TOUCH, minHeight: TOUCH, alignItems: "center", justifyContent: "center", borderRadius: radius.control, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.white },
   monthOn: { borderColor: colors.emerald, backgroundColor: colors.mint },

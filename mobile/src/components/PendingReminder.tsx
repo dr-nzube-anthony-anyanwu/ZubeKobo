@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import type { PendingPayment } from "@/lib/pay";
 import { formatKobo, spokenKobo } from "@/lib/money";
-import { colors, space } from "@/theme";
+import { space, useColors } from "@/theme";
 
 type Props = {
   pending: PendingPayment;
@@ -18,6 +18,7 @@ type Props = {
 // A confirmation was sent but no answer came back. Until it is settled, no new payment is offered,
 // so the reminder (and the key that makes a retry safe) is never replaced.
 export function PendingReminder({ pending, onRetry, onForget }: Props) {
+  const colors = useColors();
   const what = pending.kind === "transfer" ? "transfer" : "bill payment";
   return (
     <Card tone="warning" accessibilityLiveRegion="polite" style={styles.card}>

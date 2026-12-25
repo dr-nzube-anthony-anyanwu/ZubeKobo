@@ -17,7 +17,7 @@ import { PreviewProvider } from "@/fixtures/PreviewProvider";
 import { AppLockProvider } from "@/lib/appLock";
 import { AuthProvider, useAuth } from "@/lib/auth/AuthProvider";
 import { useReducedMotion } from "@/lib/useReducedMotion";
-import { colors, fonts } from "@/theme";
+import { fonts, useColors, ThemeProvider } from "@/theme";
 
 // Keep the native splash up until the bundled fonts are ready (they ship inside the app; nothing is
 // downloaded). If a font fails, the app still opens with the system font.
@@ -37,16 +37,19 @@ export default function RootLayout() {
   if (!fontsReady) return null;
 
   return (
+    <ThemeProvider>
     <SafeAreaProvider>
       <AuthProvider>
         <Navigator />
       </AuthProvider>
     </SafeAreaProvider>
+    </ThemeProvider>
   );
 }
 
 // Waits for a stored connected sign-in to be checked before the first screen shows.
 function Navigator() {
+  const colors = useColors();
   const reduced = useReducedMotion();
   const { restoring } = useAuth();
 
@@ -59,7 +62,7 @@ function Navigator() {
   return (
     <AppLockProvider>
       <PreviewProvider>
-        <StatusBar style="dark" />
+        <StatusBar style={colors.scheme === "dark" ? "light" : "dark"} />
         <Stack
           screenOptions={{
             animation: reduced ? "none" : "default",

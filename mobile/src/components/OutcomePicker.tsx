@@ -3,10 +3,12 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { practiceOutcomes } from "@/lib/auth/practice";
-import { colors, radius, space, TOUCH } from "@/theme";
+import { radius, space, TOUCH, useColors, useStyles, type Palette } from "@/theme";
 
 // Development builds only: choose what the practice client answers, to try each error screen.
 export function OutcomePicker() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const { outcome, setOutcome } = useAuth();
   if (!__DEV__) return null;
   return (
@@ -24,7 +26,7 @@ export function OutcomePicker() {
               accessibilityState={{ checked: selected }}
               style={[styles.chip, selected && styles.selected]}
             >
-              <AppText variant="small" style={{ color: selected ? colors.ink : colors.emerald }}>
+              <AppText variant="small" style={{ color: selected ? colors.onLime : colors.emerald }}>
                 {o.label}
               </AppText>
             </Pressable>
@@ -35,7 +37,8 @@ export function OutcomePicker() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   wrap: { gap: space.sm, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space.md },
   row: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   chip: {

@@ -7,16 +7,18 @@ import { Screen } from "@/components/ui/Screen";
 import { usePreview } from "@/fixtures/PreviewProvider";
 import { electricityReceipt as r } from "@/fixtures/story";
 import { formatKobo, HIDDEN_AMOUNT, spokenKobo } from "@/lib/money";
-import { colors, fonts, space } from "@/theme";
+import { fonts, space, useColors, useStyles, type Palette } from "@/theme";
 
 export function ReceiptScreen() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const { state } = usePreview();
   return (
     <Screen>
       <Card>
         <View style={styles.status} accessible accessibilityLabel={`${r.title}, ${r.status}`}>
           <View style={styles.check}>
-            <Icon name="check" size={22} color={colors.ink} />
+            <Icon name="check" size={22} color={colors.onLime} />
           </View>
           <View>
             <AppText variant="heading" accessibilityRole="header">
@@ -47,6 +49,7 @@ export function ReceiptScreen() {
 }
 
 function Row({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.row} accessible accessibilityLabel={`${label}: ${value}`}>
       <AppText variant="label">{label}</AppText>
@@ -55,7 +58,8 @@ function Row({ label, value, mono }: { label: string; value: string; mono?: bool
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   status: { flexDirection: "row", alignItems: "center", gap: space.sm + 4 },
   check: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.lime, alignItems: "center", justifyContent: "center" },
   amount: { fontSize: 30, lineHeight: 38 },

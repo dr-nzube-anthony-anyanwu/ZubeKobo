@@ -1,25 +1,10 @@
-// ZubeKobo brand tokens for the phone, from ZubeKobo-Brand/tokens.css. Light only for now: dark mode
-// waits until every screen has been checked in it, as on the web.
+// ZubeKobo brand tokens for the phone, from ZubeKobo-Brand/tokens.css, in a light and a dark palette.
+// Dark mode follows the brand guide: deep ink surfaces, ivory type and restrained lime (approved by the
+// owner on 25 December 2026; contrast figures in docs/Mobile.md). Screens read the active palette with
+// useColors() or useStyles(makeStyles); outside this folder only the brand mark and the QR code name raw
+// colours, because they must look the same in both modes.
 
-export const colors = {
-  emerald: "#063F36",
-  lime: "#C1F446",
-  leaf: "#9BD91F",
-  /** Pale lime for selected and success backgrounds, always with dark text. */
-  mint: "#EAF7C8",
-  ivory: "#FAF8F2",
-  ink: "#082F29",
-  white: "#FFFFFF",
-  muted: "#49655D",
-  line: "#D4E1D9",
-  warning: "#854300",
-  warningBg: "#FFF4E5",
-  error: "#A52B33",
-  errorBg: "#FCECEE",
-  focus: "#2069BE",
-  /** Ivory at reduced strength for secondary text on emerald (contrast 7.9:1). */
-  onEmeraldMuted: "#C9D6CF",
-} as const;
+export { dark, light, type Palette } from "./palettes";
 
 /** Families registered in the root layout. Until they load, the system font is used. */
 export const fonts = {
@@ -38,3 +23,5 @@ export const radius = { control: 14, panel: 24, pill: 999 } as const;
 
 /** Android's recommended minimum touch target. */
 export const TOUCH = 48;
+
+export { ThemeProvider, useColors, useStyles, useThemeChoice, type ThemeChoice } from "./ThemeProvider";

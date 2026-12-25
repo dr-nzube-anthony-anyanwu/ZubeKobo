@@ -3,7 +3,9 @@ import { useMemo } from "react";
 import { View } from "react-native";
 import Svg, { Path, Rect } from "react-native-svg";
 
-import { colors } from "@/theme";
+// Dark modules on white in both themes, so every scanner reads it.
+const QR_LIGHT = "#FFFFFF";
+const QR_DARK = "#082F29";
 
 /**
  * A QR code drawn on the phone (the web's generator and format; no image service). One path of dark
@@ -26,8 +28,8 @@ export function QrCode({ text, label, size = 200 }: { text: string; label: strin
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={label} style={{ width: size, height: size }}>
       <Svg width={size} height={size} viewBox={`0 0 ${count} ${count}`} aria-hidden>
-        <Rect width={count} height={count} fill={colors.white} />
-        <Path d={path} fill={colors.ink} />
+        <Rect width={count} height={count} fill={QR_LIGHT} />
+        <Path d={path} fill={QR_DARK} />
       </Svg>
     </View>
   );

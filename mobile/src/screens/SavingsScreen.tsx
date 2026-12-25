@@ -10,9 +10,11 @@ import { useAuth } from "@/lib/auth/AuthProvider";
 import { usePreview } from "@/fixtures/PreviewProvider";
 import { laptopGoal } from "@/fixtures/story";
 import { formatKobo, HIDDEN_AMOUNT, percentOf, spokenKobo } from "@/lib/money";
-import { colors, radius, space } from "@/theme";
+import { radius, space, useColors, useStyles, type Palette } from "@/theme";
 
 export function SavingsScreen() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const { session } = useAuth();
   const { state, totals } = usePreview();
   if (session?.mode === "native") {
@@ -76,9 +78,10 @@ export function SavingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", gap: space.sm + 4 },
-  icon: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#EAF7C8", alignItems: "center", justifyContent: "center" },
+  icon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.mint, alignItems: "center", justifyContent: "center" },
   flex: { flex: 1 },
   amount: { fontSize: 30, lineHeight: 38 },
   track: { height: 12, borderRadius: radius.pill, backgroundColor: colors.line, marginTop: space.sm, overflow: "hidden" },

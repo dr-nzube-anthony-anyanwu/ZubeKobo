@@ -12,11 +12,13 @@ import { useConnectedRead } from "@/lib/auth/useConnectedRead";
 import { formatKobo, spokenKobo } from "@/lib/money";
 import { declineText, receiptText, type TransferReceipt } from "@/lib/pay";
 import { lagosTime } from "@/lib/records";
-import { colors, space } from "@/theme";
+import { space, useColors, useStyles, type Palette } from "@/theme";
 
 // M8.5: one transfer receipt exactly as Java returns it (GET /app/payments/{id}), with Share. Every shared
 // copy says it is simulated.
 export function TransferReceiptScreen() {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const { id } = useLocalSearchParams<{ id?: string }>();
   const valid = typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id) ? id : null;
   const load = useCallback((client: NativeAuth) => client.get<TransferReceipt>(`/payments/${valid}`), [valid]);
@@ -67,8 +69,9 @@ export function TransferReceiptScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   card: { gap: space.md },
   big: { fontSize: 30, lineHeight: 38 },
-  rows: { backgroundColor: colors.ivory, borderRadius: 16, paddingHorizontal: space.md, paddingVertical: space.xs },
+  rows: { backgroundColor: colors.raised, borderRadius: 16, paddingHorizontal: space.md, paddingVertical: space.xs },
 });

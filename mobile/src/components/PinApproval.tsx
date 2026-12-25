@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Field } from "@/components/ui/Field";
 import { PIN_SHAPE } from "@/lib/pay";
-import { colors, space } from "@/theme";
+import { space, useColors, useStyles, type Palette } from "@/theme";
 
 // Blocks screenshots and the recent-apps preview while a PIN can be typed (Android). Not on web.
 export const NoScreenshots = Platform.OS === "web" ? () => null : function NoScreenshots() {
@@ -34,6 +34,8 @@ type Props = {
  * moment Approve is pressed and is never stored, logged or shown unless the person asks.
  */
 export function PinApproval({ title, children, alert, busy, retry, approveLabel, onApprove, onCancel }: Props) {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | undefined>();
 
@@ -89,6 +91,7 @@ export function PinApproval({ title, children, alert, busy, retry, approveLabel,
 
 /** One line of a review or receipt: a label and its value, read together by TalkBack. */
 export function DetailRow({ label, value, spoken, mono }: { label: string; value: string; spoken?: string; mono?: boolean }) {
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.row} accessible accessibilityLabel={`${label}: ${spoken ?? value}`}>
       <AppText variant="label">{label}</AppText>
@@ -99,9 +102,10 @@ export function DetailRow({ label, value, spoken, mono }: { label: string; value
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   card: { gap: space.md },
-  rows: { backgroundColor: colors.ivory, borderRadius: 16, paddingHorizontal: space.md, paddingVertical: space.xs },
+  rows: { backgroundColor: colors.raised, borderRadius: 16, paddingHorizontal: space.md, paddingVertical: space.xs },
   row: { paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, gap: 2 },
   value: { flexShrink: 1 },
 });
