@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from "expo-router";
 import { setStatusBarStyle } from "expo-status-bar";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -17,10 +17,12 @@ export function WelcomeScreen() {
   const { dispatch } = usePreview();
   const { client, session } = useAuth();
   const connected = client.mode === "native";
-  // A connected sign-in restored on launch goes straight to the wallet.
+  // A connected sign-in restored on launch goes straight to the wallet, once. A fresh sign-in navigates
+  // from its own screen; reacting here too would navigate twice (Expo's POP_TO_TOP warning).
+  const [resumed] = useState(() => session !== null);
   useEffect(() => {
-    if (session) enterWallet();
-  }, [session]);
+    if (resumed) enterWallet();
+  }, [resumed]);
   // Light status bar icons on emerald while Welcome is showing; dark again everywhere else.
   useFocusEffect(
     useCallback(() => {

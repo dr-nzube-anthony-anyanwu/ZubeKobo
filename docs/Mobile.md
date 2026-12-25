@@ -185,11 +185,11 @@ This changes the backend and its security setup, so each step needs your approva
 
 ### M8.3 acceptance log (phone)
 
-| Check | Result |
-|---|---|
-| `adb devices` lists the phone; both `adb reverse` commands succeed | Untested |
-| Connected Welcome offers Sign in; signing in with a web account shows the same balance and account number as the web | Untested |
-| Reopening the app stays signed in; Sign out returns to Welcome | Untested |
-| Revoking the phone from the web Security Centre or "sign out everywhere" sends the app to "You have been signed out" on its next screen | Untested |
-| A wrong password shows "That username and password did not match" | Untested |
-
+| Check | Device | Result |
+|---|---|---|
+| `adb devices` lists the phone; both `adb reverse` commands succeed | Galaxy Note 10+, Android 12, Expo Go SDK 58, USB | Pass (phone listed as `device`; ports 8080 and 8081 reversed) |
+| Connected Welcome offers Sign in; signing in with a web account shows the real wallet | Galaxy Note 10+, Android 12, Expo Go SDK 58, USB | Pass: the owner's account showed its display name, Tier 3, the available balance, what is left to send today and the ten-digit account number |
+| Reopening the app stays signed in; Sign out returns to Welcome | Galaxy Note 10+, Android 12, Expo Go SDK 58, USB | Owner reported the journey working; not separately recorded |
+| Revoking the phone from the web Security Centre or "sign out everywhere" sends the app to "You have been signed out" | | Untested |
+| A wrong password shows "That username and password did not match" | | Untested |
+| No warnings during sign-in | Galaxy Note 10+, Android 12, Expo Go SDK 58, USB | Failed, then fixed: a development-only warning "The action 'POP_TO_TOP' was not handled by any navigator" appeared after signing in, because Welcome (still underneath) navigated to the wallet as well as the Sign in screen. Welcome now redirects only once, for a sign-in restored at launch. The development journey in Chrome shows no navigation warning; a phone retest is pending |
