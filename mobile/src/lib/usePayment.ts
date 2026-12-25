@@ -90,7 +90,9 @@ export function usePayment<R extends { state: string }>(kind: PendingPayment["ki
             buzz(outcome.receipt.state === "POSTED" ? "success" : outcome.receipt.state === "DECLINED" || outcome.receipt.state === "FAILED" ? "error" : "tap");
             await securePendingStore.clear();
             keyFor.current = null;
-            setStep({ kind: "done", receipt: outcome.receipt, replay: outcome.replay });
+            // Java answers 200 both for a replay and for a bill the provider refused, so "the answer to your
+            // earlier request" is said only when this was a retry of an unanswered confirmation.
+            setStep({ kind: "done", receipt: outcome.receipt, replay: outcome.replay && lostBefore });
             return;
           case "refused":
             buzz("error");

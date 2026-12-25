@@ -1055,3 +1055,11 @@ The owner ran connected mode on the Galaxy Note 10+ over USB (`adb devices` list
 
 The owner chose Dark in Profile › Appearance on the Galaxy Note 10+ (Expo Go, connected mode) and sent screenshots of Home, Payments, Savings, Insights and Profile: all readable and as approved ("they are working well"). Two small findings, fixed at the owner's request: the development screen-state controls now show only in practice mode, and calendar dates read "31 Aug 2027" (`dayLabel` in `lib/records.ts`, with a test) on savings goals and loan schedules. Mobile check (47 tests), lint and the practice journey pass. Send with PIN, Bills, Loans, Verify, Inbox, Security, the lock screen and large text in dark remain to be seen.
 
+### 2026-12-25 · Bills explained, typed meters and a branded start
+
+**Request.** Bill payments failing on the phone and the web; a way to enter one's own meter details; the white launch screen.
+
+**Found.** Read-only query of `payments.bill`: every failed bill was on ZKM-1000-0003 (Sample Shop C, scenario `IMMEDIATE_FAILURE` in payments V2) and every bill on A and B posted, so payments work and the practice scenarios were simply never explained. The phone's replay sentence showed on a first FAILED bill (Java answers 200 for both).
+
+**Changed.** `meterScenario` and `normalizeMeter` in `web/src/lib/meters.ts` and `mobile/src/lib/pay.ts` (with tests); the web Bills select and the app's meter list show each scenario and offer "Type a meter number" (an unknown number is Java's 404); `usePayment` marks a receipt as a replay only after a retry; `LaunchScreen` (emerald, ZK mark) while fonts load and the saved sign-in is checked, with the native splash released on the first render. Expo Go's own loading screen cannot be changed (Expo docs, SDK 52 onward); the configured splash shows in a standalone build. Evidence in [Mobile.md](Mobile.md#m87--bills-explained-typed-meters-and-a-branded-start-25-december-2026).
+

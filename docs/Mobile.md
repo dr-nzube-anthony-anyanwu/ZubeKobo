@@ -311,3 +311,22 @@ This changes the backend and its security setup, so each step needs your approva
 | With Android's dark theme on, the app opens dark; Profile › Appearance switches at once | Pass for the Profile choice (owner, Galaxy Note 10+, Expo Go, 25 Dec 2026: Dark selected, the app switched); Android's own dark theme not separately recorded |
 | Every connected screen is readable in dark (Home, Payments, Send with PIN, Bills, Savings, Loans, Verify, Inbox, Security, lock screen) | Pass for Home, Payments, Savings, Insights and Profile (owner's screenshots, connected mode: Tier 3 wallet, inbox badge, recent transfers, a savings goal, the month's insights); Send with PIN, Bills, Loans, Verify, Inbox, Security and the lock screen not yet shown. Found and fixed the same day: Profile showed the development screen-state controls in connected mode (now practice mode only), and Savings showed the target date as 2027-08-31 (now "31 Aug 2027"; loan dates too) |
 | Large text still fits in dark | Untested |
+
+## M8.7 · bills explained, typed meters and a branded start (25 December 2026)
+
+**What the owner saw.** Bill payments "do not go" on the phone and on the web, whatever the amount; and the app opens on a plain white screen that says only "ZubeKobo".
+
+**Cause.** Payments work. The four fictional meters are fixed practice scenarios seeded by payments V2, and neither the app nor the website said so: Sample Household A pays at once, B is pending then pays, **Sample Shop C always fails** (to show the hold being released) and D is pending then fails. The local database shows the owner's failed bills were all on Shop C (₦6,000 and ₦5,000 today, ₦1,000 on 24 December) while every bill on A and B posted. The phone also wrongly said "This is the answer to your earlier request" on a first attempt, because Java answers 200 both for a replay and for a refused bill.
+
+**Fixed (app and web).** Each meter now says what it does ("Practice meter: always fails, so you can see the money come back"). A new **Type a meter number** choice accepts `ZKM-1000-0001` in any spacing or case; Java looks it up and the review shows the holder before the PIN, and an unknown number says "We couldn't find that meter. ZubeKobo uses fictional meters only". The replay sentence now appears only after a retry of an unanswered confirmation.
+
+**The white launch screen.** That screen belongs to Expo Go, which downloads the app's code first; Expo's documentation says that from SDK 52 Expo Go shows the app icon instead of the app's own splash, and offers no setting for it. The emerald splash with the ZK mark appears in an installed (standalone) build. What the app controls is fixed: it now draws its own emerald screen with the ZK mark as soon as the code runs, and releases Expo Go's screen at once instead of waiting for the saved sign-in check over USB.
+
+**Results.** Mobile check with 48 unit tests (new: typed meters and the meter notes), lint, the practice journey in Chrome; web tests (16, new: typed meters) and the web export check. No Java, contract or database change; the core serves the rebuilt website without a restart.
+
+| Check on the phone | Result |
+|---|---|
+| Each meter shows what it does; Household A pays at once | Untested |
+| Type `zkm 1000 0001`: the review shows Sample Household A; `12345678901` says the meter wasn't found | Untested |
+| A first failed bill on Shop C no longer says "the answer to your earlier request" | Untested |
+| Starting the app: after Expo Go's own loading screen, an emerald screen with the ZK mark, then Home | Untested |

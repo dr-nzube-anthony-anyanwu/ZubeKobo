@@ -108,7 +108,8 @@ export function reviewProblem(status: number, body: unknown, kind: "transfer" | 
   if (data.code === "SELF_TRANSFER") return "That is your own account number. Enter someone else’s.";
   if (data.code === "RATE_LIMITED" || status === 429) return "Too many lookups. Please wait a few minutes and try again.";
   if (data.code === "TIER_REQUIRED") return "Finish setup in Profile › Verify to start sending money.";
-  if (status === 404) return "Bills aren’t available right now. Your wallet is unaffected.";
+  // Bills are on whenever the meters load, so a 404 on a bill review means the meter was not found.
+  if (status === 404) return "We couldn’t find that meter. ZubeKobo uses fictional meters only, such as ZKM-1000-0001.";
   if (status >= 500 || status === 0) return "ZubeKobo is busy right now. Nothing was sent. Please try again.";
   return kind === "transfer" ? "We could not prepare that transfer. Check the details and try again." : "We could not prepare that bill payment. Check the details and try again.";
 }
@@ -254,6 +255,22 @@ export function readAction(status: number, body: unknown, fallback?: string): Ac
   if (status === 0 || status >= 500) return { kind: "uncertain" };
   if (status >= 200 && status < 300) return { kind: "ok", status, body };
   return { kind: "failed", text: problemText(status, body, fallback) };
+}
+
+// ---- practice meters (the same words as the web) --------------------------------------------------
+
+/** What each fictional practice meter does: seeded by payments V2, the same for every customer. */
+export const meterScenario: Record<string, string> = {
+  "ZKM-1000-0001": "Practice meter: pays at once.",
+  "ZKM-1000-0002": "Practice meter: pending first, then pays after a short wait.",
+  "ZKM-1000-0003": "Practice meter: always fails, so you can see the money come back.",
+  "ZKM-2000-0004": "Practice meter: pending first, then fails and the money comes back.",
+};
+
+/** A typed meter number in the practice format ("zkm 1000 0001" → "ZKM-1000-0001"), or null. */
+export function normalizeMeter(input: string): string | null {
+  const m = /^ZKM([0-9]{4})([0-9]{4})$/.exec(input.toUpperCase().replace(/[\s-]/g, ""));
+  return m ? `ZKM-${m[1]}-${m[2]}` : null;
 }
 
 // ---- QR codes and sharing (the web's exact formats) ----------------------------------------------

@@ -8,6 +8,7 @@ import { Button, LinkButton } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { Icon } from "@/components/Icon";
 import { Status } from "@/components/Status";
+import { meterScenario, normalizeMeter } from "@/lib/meters";
 import { call, explain, type Bill, type BillReview, type Limits, type Me, type Meters, type Problem, type Result } from "@/lib/api";
 import { refusal, type Proof } from "@/lib/approval";
 import { formatDateTime, formatKobo, formatTime, toKobo } from "@/lib/money";
@@ -26,6 +27,8 @@ export default function Bills() {
   const [meters, setMeters] = useState<Meters["meters"] | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [meter, setMeter] = useState("");
+  // "TYPED": the customer types a meter number; Java looks it up and the review shows the holder.
+  const [typed, setTyped] = useState("");
   const [amount, setAmount] = useState("");
   const [limits, setLimits] = useState<Limits | null>(null);
   const [history, setHistory] = useState<Bill[] | null>(null);
@@ -90,12 +93,13 @@ export default function Bills() {
 
   const kobo = toKobo(amount);
   const chosen = meters?.find((m) => m.meterNumber === meter);
+  const meterNumber = meter === "TYPED" ? normalizeMeter(typed) : (chosen?.meterNumber ?? null);
 
   async function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    if (!chosen) {
-      status.say("Choose a meter.");
+    if (!meterNumber) {
+      status.say(meter === "TYPED" ? "Enter a ZubeKobo practice meter number, for example ZKM-1000-0001." : "Choose a meter.");
       return;
     }
     if (!kobo) {
@@ -104,10 +108,10 @@ export default function Bills() {
     }
     setBusy(true);
     try {
-      const result = await call<BillReview>("bill-intents", { method: "POST", csrf: session.csrf.current, body: { meterNumber: chosen.meterNumber, amountKobo: kobo } }).catch(() => null);
+      const result = await call<BillReview>("bill-intents", { method: "POST", csrf: session.csrf.current, body: { meterNumber, amountKobo: kobo } }).catch(() => null);
       if (result?.status === 401) return session.ended();
       if (!result || result.status !== 201 || !result.data) {
-        status.say(explain(result, "We could not prepare that bill payment. Please try again."));
+        status.say(result?.status === 404 ? "We couldn’t find that meter. ZubeKobo uses fictional meters only, such as ZKM-1000-0001." : explain(result, "We could not prepare that bill payment. Please try again."));
         return;
       }
       status.say("");
@@ -207,8 +211,29 @@ export default function Bills() {
                         {m.meterNumber} · {m.holder} · {m.billerName}
                       </option>
                     ))}
+                    <option value="TYPED">Type a meter number…</option>
                   </select>
-                  {chosen ? <p className="m-0 text-sm text-muted">{chosen.address}</p> : null}
+                  {meter === "TYPED" ? (
+                    <Field
+                      id="bill-meter-typed"
+                      label="Meter number"
+                      value={typed}
+                      onChange={(e) => setTyped(e.target.value)}
+                      autoComplete="off"
+                      spellCheck={false}
+                      maxLength={20}
+                      placeholder="ZKM-1000-0001"
+                      className="font-mono"
+                      hint="Fictional ZubeKobo meters only. We look it up and show the holder before you pay."
+                    />
+                  ) : chosen ? (
+                    <>
+                      <p className="m-0 text-sm text-muted">{chosen.address}</p>
+                      {meterScenario[chosen.meterNumber] ? (
+                        <p className="m-0 text-sm font-semibold text-ink" data-testid="meter-scenario">{meterScenario[chosen.meterNumber]}</p>
+                      ) : null}
+                    </>
+                  ) : null}
                 </div>
                 <Field
                   id="bill-amount"

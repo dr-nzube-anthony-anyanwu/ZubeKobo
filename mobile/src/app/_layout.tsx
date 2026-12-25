@@ -12,6 +12,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { LaunchScreen } from "@/components/LaunchScreen";
 import { LockOverlay } from "@/components/LockOverlay";
 import { PreviewProvider } from "@/fixtures/PreviewProvider";
 import { AppLockProvider } from "@/lib/appLock";
@@ -19,8 +20,8 @@ import { AuthProvider, useAuth } from "@/lib/auth/AuthProvider";
 import { useReducedMotion } from "@/lib/useReducedMotion";
 import { fonts, useColors, ThemeProvider } from "@/theme";
 
-// Keep the native splash up until the bundled fonts are ready (they ship inside the app; nothing is
-// downloaded). If a font fails, the app still opens with the system font.
+// Keep the native splash up until React can draw. From then on LaunchScreen (the same emerald and ZK mark)
+// covers font loading and the check of a saved sign-in, so nobody waits on a blank or system screen.
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
@@ -34,7 +35,12 @@ export default function RootLayout() {
   });
   const fontsReady = loaded || !!error;
 
-  if (!fontsReady) return null;
+  // LaunchScreen is on screen from the first render, so the native splash can go at once.
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
+
+  if (!fontsReady) return <LaunchScreen />;
 
   return (
     <ThemeProvider>
@@ -53,11 +59,7 @@ function Navigator() {
   const reduced = useReducedMotion();
   const { restoring } = useAuth();
 
-  useEffect(() => {
-    if (!restoring) SplashScreen.hideAsync().catch(() => {});
-  }, [restoring]);
-
-  if (restoring) return null;
+  if (restoring) return <LaunchScreen />;
 
   return (
     <AppLockProvider>

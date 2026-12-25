@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { accountQrPayload, declineText, normalizeAccountNumber, parseAccountQr, parsePending, problemText, readAction, readConfirm, receiptText, refusal, reviewProblem, shareText, toKobo, uuidFrom } from "./pay.ts";
+import { accountQrPayload, declineText, meterScenario, normalizeMeter, normalizeAccountNumber, parseAccountQr, parsePending, problemText, readAction, readConfirm, receiptText, refusal, reviewProblem, shareText, toKobo, uuidFrom } from "./pay.ts";
 
 test("naira typed by a person becomes integer kobo", () => {
   assert.equal(toKobo("1500"), 150_000);
@@ -90,4 +90,13 @@ test("M8.5: QR codes use the web's exact ZK1 format", () => {
   assert.throws(() => accountQrPayload("12"));
   assert.match(shareText("Ada", "0804625193"), /Simulation only/);
   assert.match(receiptText([["Amount", "₦1.00"]], "Transfer successful"), /Simulated receipt/);
+});
+
+test("practice meters: typed numbers and what each one does", () => {
+  assert.equal(normalizeMeter("ZKM-1000-0001"), "ZKM-1000-0001");
+  assert.equal(normalizeMeter(" zkm 1000 0003 "), "ZKM-1000-0003");
+  assert.equal(normalizeMeter("45031234567"), null);
+  assert.equal(Object.keys(meterScenario).length, 4);
+  assert.match(meterScenario["ZKM-1000-0003"] ?? "", /always fails/);
+  assert.match(reviewProblem(404, null, "bill"), /couldn’t find that meter/);
 });

@@ -15,7 +15,7 @@ import { useAuth } from "@/lib/auth/AuthProvider";
 import { SessionEnded, type AppSelf, type Limits, type NativeAuth } from "@/lib/auth/native";
 import { useConnectedRead } from "@/lib/auth/useConnectedRead";
 import { formatKobo, spokenKobo } from "@/lib/money";
-import { declineText, reviewProblem, toKobo, type BillCatalogue, type BillReceipt, type BillReview, type PendingPayment } from "@/lib/pay";
+import { declineText, meterScenario, normalizeMeter, reviewProblem, toKobo, type BillCatalogue, type BillReceipt, type BillReview, type PendingPayment } from "@/lib/pay";
 import { forgetPending, pendingFor, usePayment } from "@/lib/usePayment";
 import { radius, space, TOUCH, useColors, useStyles, type Palette } from "@/theme";
 
@@ -42,6 +42,9 @@ export function BillsScreen() {
   const side = useConnectedRead(loadBillSide);
   const pay = usePayment<BillReceipt>("bill");
   const [meter, setMeter] = useState<Meter | null>(null);
+  // Or the customer types a meter number; Java looks it up and the review shows the holder before paying.
+  const [typing, setTyping] = useState(false);
+  const [typed, setTyped] = useState("");
   const [amount, setAmount] = useState("");
   const [errors, setErrors] = useState<{ meter?: string; amount?: string }>({});
   const [reviewing, setReviewing] = useState(false);
@@ -95,18 +98,25 @@ export function BillsScreen() {
     if (reviewing) return;
     const kobo = toKobo(amount);
     const found = {
-      meter: meter ? undefined : "Choose a meter.",
+      meter: typing
+        ? normalizeMeter(typed)
+          ? undefined
+          : "Enter a ZubeKobo practice meter number, for example ZKM-1000-0001."
+        : meter
+          ? undefined
+          : "Choose a meter or type a meter number.",
       amount: kobo && kobo <= MAX_BILL_KOBO ? undefined : "Enter an amount in naira, up to ₦1,000,000.00.",
     };
     setErrors(found);
-    if (found.meter || found.amount || !meter || !kobo) {
+    const meterNumber = typing ? normalizeMeter(typed) : (meter?.meterNumber ?? null);
+    if (found.meter || found.amount || !meterNumber || !kobo) {
       pay.setAlert("Please check the highlighted fields.");
       return;
     }
     setReviewing(true);
     pay.setAlert(null);
     try {
-      const answer = await native.post("/bill-intents", { meterNumber: meter.meterNumber, amountKobo: kobo });
+      const answer = await native.post("/bill-intents", { meterNumber, amountKobo: kobo });
       if (answer.status !== 201) {
         pay.setAlert(reviewProblem(answer.status, answer.body, "bill"));
         return;
@@ -161,14 +171,17 @@ export function BillsScreen() {
                 Meter
               </AppText>
               {meters.map((m) => {
-                const on = meter?.meterNumber === m.meterNumber;
+                const on = !typing && meter?.meterNumber === m.meterNumber;
                 return (
                   <Pressable
                     key={m.meterNumber}
-                    onPress={() => setMeter(m)}
+                    onPress={() => {
+                      setTyping(false);
+                      setMeter(m);
+                    }}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: on }}
-                    accessibilityLabel={`${m.holder}, ${m.billerName}, meter ${m.meterNumber}`}
+                    accessibilityLabel={`${m.holder}, ${m.billerName}, meter ${m.meterNumber}. ${meterScenario[m.meterNumber] ?? ""}`}
                     style={({ pressed }) => [styles.meter, on && styles.meterOn, pressed && { opacity: 0.85 }]}
                   >
                     <Icon name="bolt" size={22} color={colors.emerald} />
@@ -177,11 +190,43 @@ export function BillsScreen() {
                       <AppText variant="small">
                         {m.billerName} · {m.meterNumber}
                       </AppText>
+                      {meterScenario[m.meterNumber] ? (
+                        <AppText variant="small" style={{ color: colors.ink }}>
+                          {meterScenario[m.meterNumber]}
+                        </AppText>
+                      ) : null}
                     </View>
                     {on ? <Icon name="check" size={20} color={colors.emerald} /> : null}
                   </Pressable>
                 );
               })}
+              <Pressable
+                onPress={() => setTyping(true)}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: typing }}
+                accessibilityLabel="Type a meter number"
+                style={({ pressed }) => [styles.meter, typing && styles.meterOn, pressed && { opacity: 0.85 }]}
+              >
+                <Icon name="search" size={22} color={colors.emerald} />
+                <View style={styles.meterText}>
+                  <AppText variant="strong">Type a meter number</AppText>
+                  <AppText variant="small">We look it up and show the holder before you pay.</AppText>
+                </View>
+                {typing ? <Icon name="check" size={20} color={colors.emerald} /> : null}
+              </Pressable>
+              {typing ? (
+                <Field
+                  label="Meter number"
+                  hint="Fictional ZubeKobo meters only, for example ZKM-1000-0001."
+                  value={typed}
+                  onChangeText={setTyped}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  autoComplete="off"
+                  maxLength={20}
+                  placeholder="ZKM-1000-0001"
+                />
+              ) : null}
               {errors.meter ? (
                 <AppText variant="small" style={{ color: colors.error }}>
                   {errors.meter}
