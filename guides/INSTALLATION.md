@@ -268,7 +268,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Open-Android.ps1 -Phone -Inst
 
 **Limits.** The APK is signed with the public development key from the Expo template. That is fine for your own devices, but never share it as a release. The Play Store needs a private key and a hosted server.
 
-**Start every service in one step.** With Docker Desktop running, `powershell -ExecutionPolicy Bypass -File .\scripts\Start-ZubeKobo.ps1` starts the database, bill simulator, AI service and core. Add `-Project` when the secrets and built core are in another copy. Logs go to `build\`.
+**Start every service in one step.** With Docker Desktop running, `powershell -ExecutionPolicy Bypass -File .\scripts\Start-ZubeKobo.ps1` starts the database, bill simulator, AI service and core. Add `-Project` when the secrets and built core are in another copy. Logs go to `build\`. `Stop-ZubeKobo.ps1` stops them again. Everyday steps: [How to start ZubeKobo](../START-ZUBEKOBO.md).
 
 ## Other project tools
 

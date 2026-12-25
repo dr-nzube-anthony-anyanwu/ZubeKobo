@@ -1,5 +1,7 @@
 # ZubeKobo
 
+**▶ [How to start ZubeKobo, step by step](START-ZUBEKOBO.md)**: the simple guide to follow every time, for the website, the phone app and the emulator.
+
 **[Open the full stage tracker](PHASES.md)** for the current build, next test, customer features, Command and engineering milestones.
 
 **A Nigerian digital banking and payment simulation built for learning and live demonstrations.**
@@ -189,14 +191,14 @@ The owner starts read-only: overview, masked activity and the staff audit. To re
 
 ## Start everything and open the mobile app
 
-Once the database, core and app are set up, two commands prepare a demo. Start Docker Desktop first, then from the repository root:
+For the gentle version with every click, follow [How to start ZubeKobo](START-ZUBEKOBO.md). Once the database, core and app are set up, two commands prepare a demo. Start Docker Desktop first, then from the repository root:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\Start-ZubeKobo.ps1
 powershell -ExecutionPolicy Bypass -File .\scripts\Open-Android.ps1 -Phone
 ```
 
-The first starts the database, bill simulator, AI service and core, and skips what is already running. If this copy has no local secrets or built core, add `-Project` and the folder that has them. The second opens the installed app on a USB phone; leave out `-Phone` to use the Android emulator, and add `-Install` after a new build. Command is on, so Tier 3 applications wait for a staff decision.
+The first starts the database, bill simulator, AI service and core, and skips what is already running. If this copy has no local secrets or built core, add `-Project` and the folder that has them. The second opens the installed app on a USB phone; leave out `-Phone` to use the Android emulator, and add `-Install` after a new build. Command is on, so Tier 3 applications wait for a staff decision. `Stop-ZubeKobo.ps1` stops everything and keeps your data; run it before ejecting an external drive.
 
 The app keeps no accounts of its own. It needs the laptop running and the USB cable for everything except **Explore a payday**; run the second command again after reconnecting. Set up and build the APK with the [installation guide](guides/INSTALLATION.md#installable-android-app-and-emulator-m89). Recording tips are in [mobile/README.md](mobile/README.md#installed-app-and-emulator).
 
