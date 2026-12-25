@@ -1,6 +1,6 @@
 # ZubeKobo web (M5)
 
-The new customer pages, built with Next.js 16 (Pages Router), React 19, TypeScript and Tailwind CSS 4, in the ZubeKobo brand (see [ZubeKobo-Brand](../ZubeKobo-Brand/ZubeKobo-Brand.md)). All six slices are done: the homepage (rebuilt for Story v2, "One payday in Abuja"), sign-up, sign-in, the dashboard, send money with saved recipients, receipts, Verify, bills, savings, loans, the statement and the inbox. Since 24 December 2026 they are served at `/`; the previous pages are at `/classic`.
+The new customer pages, built with Next.js 16 (Pages Router), React 19, TypeScript and Tailwind CSS 4, in the ZubeKobo brand (see [ZubeKobo-Brand](../ZubeKobo-Brand/ZubeKobo-Brand.md)). All six slices are done: the homepage (rebuilt for Story v2, "One payday in Abuja"), sign-up, sign-in, the dashboard, send money with saved recipients, receipts, Verify, bills, savings, loans, the statement and the inbox. Bills say what each fictional practice meter does (`src/lib/meters.ts`; Sample Shop C always fails on purpose) and accept a typed meter number, which Java looks up before the PIN. Since 24 December 2026 they are served at `/`; the previous pages are at `/classic`.
 
 ## How it runs
 

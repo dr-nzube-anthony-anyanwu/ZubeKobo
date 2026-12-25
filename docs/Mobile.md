@@ -1,6 +1,8 @@
 # ZubeKobo | Future mobile application
 
-**Planning requirement · 23 December 2026 · M8.0–M8.1 preview built 24 December 2026 · Simulation only**
+**Planning requirement · 23 December 2026 · M8.0–M8.7 built 24–25 December 2026 · Simulation only**
+
+**Where it stands (25 December 2026).** The Expo Go app has a practice mode and a connected mode (USB to your own ZubeKobo) that does everything the website does, with the PIN for every money action, an optional fingerprint app lock and dark mode. The sections below record each step in order, with its acceptance log; what the owner has checked on the phone is marked Pass, the rest Untested. Not built, with reasons: push, phone passkeys, device signing and a standalone build ([M8.5–M8.6](#m85m86--the-whole-website-on-the-phone-and-phone-features-built-25-december-2026)).
 
 ZubeKobo will later have an Android and iOS app built with React Native, Expo and TypeScript. It will sit beside the Next.js web app and private ZubeKobo Command. On 24 December 2026 the owner approved starting M8 ahead of the optional M7, with the M6 release checks still open. The first slice, a fixture-only Expo Go preview under [`mobile/`](../mobile/README.md), is built (see [M8.0–M8.1](#m80m81--expo-go-preview-24-december-2026)). Native sign-in, device management and every connected feature below are still **not built**. This document also makes sure backend work does not block them. The mobile milestone is [M8](10-Roadmap.md#m8--mobile-application).
 
