@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { dayLabel, lagosMonth, lagosTime, lineView, monthLabel, shiftMonth, type StatementLine } from "./records.ts";
+import { dayLabel, lagosDay, lagosMonth, monthRange, lagosTime, lineView, monthLabel, shiftMonth, type StatementLine } from "./records.ts";
 
 const line = (over: Partial<StatementLine>): StatementLine => ({
   id: "00000000-0000-4000-8000-000000000001",
@@ -47,4 +47,12 @@ test("calendar dates read as day, month and year", () => {
   assert.equal(dayLabel("2026-01-05"), "5 Jan 2026");
   assert.equal(dayLabel("2026-13-01"), "2026-13-01");
   assert.equal(dayLabel("soon"), "soon");
+});
+
+test("a statement month runs from the 1st to its last day, or to today in Lagos", () => {
+  const now = new Date("2026-12-25T10:00:00Z");
+  assert.deepEqual(monthRange("2026-11", now), { from: "2026-11-01", to: "2026-11-30" });
+  assert.deepEqual(monthRange("2026-12", now), { from: "2026-12-01", to: "2026-12-25" });
+  assert.deepEqual(monthRange("2024-02", now), { from: "2024-02-01", to: "2024-02-29" });
+  assert.equal(lagosDay(new Date("2026-12-31T23:30:00Z")), "2027-01-01");
 });

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
 import { FormAlert } from "@/components/FormAlert";
+import { SelfieCamera } from "@/components/SelfieCamera";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -23,7 +24,7 @@ const loadVerification = (c: NativeAuth) => c.get<Verification>("/verification")
 const tierNames: Record<string, string> = { UNVERIFIED: "Unverified", TIER_1: "Tier 1 · Basic", TIER_2: "Tier 2 · Plus", TIER_3: "Tier 3 · Enhanced" };
 const intro: Record<Tier, [string, string]> = {
   TIER_1: ["Finish setup to start sending", "A simulated identity check with fictional practice details. No real ID, BVN or NIN is used or stored. You can already receive money."],
-  TIER_2: ["Upgrade to Tier 2 · Plus", "Raise your limits to ₦100,000 per payment and ₦200,000 per day with a practice ID code and a sample portrait. No face matching takes place."],
+  TIER_2: ["Upgrade to Tier 2 · Plus", "Raise your limits to ₦100,000 per payment and ₦200,000 per day with a practice ID code, then your camera (the picture stays on this phone) or a sample portrait. No face matching takes place."],
   TIER_3: ["Upgrade to Tier 3 · Enhanced", "Raise your limits to ₦500,000 per payment and ₦1,000,000 per day with a fictional address and a practice bill. A reviewer checks it, usually within minutes."],
 };
 const reasonText: Record<string, string> = {
@@ -48,14 +49,14 @@ const fields: Record<Tier, { name: string; label: string; example: string }[]> =
 };
 const choices: Record<string, Record<string, string>> = {
   documentType: { PRACTICE_PASSPORT: "Practice passport", PRACTICE_LICENCE: "Practice driving licence" },
-  selfie: { PORTRAIT_A: "Sample portrait A · clear", PORTRAIT_B: "Sample portrait B · the retake case" },
+  selfie: { CAMERA: "Use my camera · nothing leaves this phone", PORTRAIT_A: "Sample portrait A · clear", PORTRAIT_B: "Sample portrait B · the retake case" },
   proofType: { ELECTRICITY: "Electricity bill", WATER: "Water bill" },
 };
 const choiceFor: Record<Tier, string[]> = { TIER_1: [], TIER_2: ["documentType", "selfie"], TIER_3: ["proofType"] };
 
 // M8.5: Verify with typed fictional details, the same rules as the web. What is typed stays in this screen's
-// memory only and is discarded after submitting; Java checks the formats and decides. The camera selfie
-// option stays on the website; the phone uses the sample portraits.
+// memory only and is discarded after submitting; Java checks the formats and decides. The selfie step can
+// use the front camera (M8.8): the preview is frozen on this phone only and no picture is saved or sent.
 export function VerifyScreen() {
   const colors = useColors();
   const styles = useStyles(makeStyles);
@@ -67,6 +68,7 @@ export function VerifyScreen() {
   const [alert, setAlert] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const requestId = useRef<string | null>(null);
+  const [captured, setCaptured] = useState(false);
   const v = read.data;
 
   if (!v) {
@@ -92,6 +94,7 @@ export function VerifyScreen() {
     const found: Record<string, string> = {};
     for (const f of fields[tier]) if (!(draft[f.name] ?? "").trim()) found[f.name] = `Enter the ${f.label.toLowerCase()}, for example ${f.example}.`;
     for (const c of choiceFor[tier]) if (!draft[c]) found[c] = "Choose one.";
+    if (tier === "TIER_2" && draft.selfie === "CAMERA" && !captured) found.selfie = "Take the picture first, or choose a sample portrait.";
     setErrors(found);
     if (Object.keys(found).length) return;
     const practice: Record<string, string> = {};
@@ -111,6 +114,7 @@ export function VerifyScreen() {
       return;
     }
     setDraft({});
+    setCaptured(false);
     setAlert(null);
     const decision = outcome.body as { outcome: string; reason?: string | null };
     if (decision.outcome === "IN_REVIEW") setResult("Submitted. A reviewer will decide shortly. You keep your current limits until then.");
@@ -187,7 +191,10 @@ export function VerifyScreen() {
               {Object.entries(choices[c] ?? {}).map(([value, label]) => (
                 <Pressable
                   key={value}
-                  onPress={() => set(c, value)}
+                  onPress={() => {
+                    set(c, value);
+                    if (c === "selfie") setCaptured(false);
+                  }}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: draft[c] === value }}
                   accessibilityLabel={label}
@@ -196,6 +203,7 @@ export function VerifyScreen() {
                   <AppText>{label}</AppText>
                 </Pressable>
               ))}
+              {c === "selfie" && draft.selfie === "CAMERA" ? <SelfieCamera captured={captured} onCaptured={setCaptured} /> : null}
               {errors[c] ? (
                 <AppText variant="small" style={{ color: colors.error }}>
                   {errors[c]}

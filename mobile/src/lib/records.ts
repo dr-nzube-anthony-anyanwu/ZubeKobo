@@ -59,6 +59,23 @@ export function dayLabel(date: string): string {
   return m && month ? `${Number(m[3])} ${month} ${m[1]}` : date;
 }
 
+/**
+ * The days of a statement month in Lagos: the 1st to the last day, or to today for this month (the
+ * server refuses a period that ends in the future).
+ */
+export function monthRange(month: string, now: Date = new Date()): { from: string; to: string } {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const today = lagosDay(now);
+  const end = `${month}-${String(last).padStart(2, "0")}`;
+  return { from: `${month}-01`, to: end > today ? today : end };
+}
+
+/** Today's date in Lagos (UTC+1), as YYYY-MM-DD. */
+export function lagosDay(now: Date = new Date()): string {
+  return new Date(now.getTime() + 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 export function monthLabel(month: string): string {
   const [y, m] = month.split("-").map(Number);
   return y && m && m >= 1 && m <= 12 ? `${MONTH_NAMES[m - 1]} ${y}` : month;

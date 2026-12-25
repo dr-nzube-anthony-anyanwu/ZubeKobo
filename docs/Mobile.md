@@ -1,6 +1,6 @@
 # ZubeKobo | Future mobile application
 
-**Planning requirement · 23 December 2026 · M8.0–M8.7 built 24–25 December 2026 · Simulation only**
+**Planning requirement · 23 December 2026 · M8.0–M8.8 built 24–25 December 2026 · Simulation only**
 
 **Where it stands (25 December 2026).** The Expo Go app has a practice mode and a connected mode (USB to your own ZubeKobo) that does everything the website does, with the PIN for every money action, an optional fingerprint app lock and dark mode. The sections below record each step in order, with its acceptance log; what the owner has checked on the phone is marked Pass, the rest Untested. Not built, with reasons: push, phone passkeys, device signing and a standalone build ([M8.5–M8.6](#m85m86--the-whole-website-on-the-phone-and-phone-features-built-25-december-2026)).
 
@@ -332,3 +332,19 @@ This changes the backend and its security setup, so each step needs your approva
 | Type `zkm 1000 0001`: the review shows Sample Household A; `12345678901` says the meter wasn't found | Untested |
 | A first failed bill on Shop C no longer says "the answer to your earlier request" | Untested |
 | Starting the app: after Expo Go's own loading screen, an emerald screen with the ZK mark, then Home | Untested |
+
+## M8.8 · share statement and the camera selfie (25 December 2026)
+
+**Request.** "Build share statement and the verify camera step", the two web features the app still lacked.
+
+**Share statement.** A card at the foot of the Payments tab: pick a month (this one and up to 12 back) and tap **Share statement**. The app asks Java for that period (`GET /app/statement/period`, the web's own handler), builds the same spreadsheet-safe CSV as the web's download (`src/lib/csv.ts`, copied with its tests: formulas neutralised, the account number's leading zero kept, no internal wallet reference, "ZubeKobo simulated statement. Not an official bank statement" on top), writes it to the app's cache and opens Android's share sheet (`expo-sharing`, `expo-file-system`); the file is deleted afterwards. This month runs to today in Lagos, because the server refuses future dates.
+
+**Camera selfie in Verify.** Tier 2's selfie step now offers **Use my camera · nothing leaves this phone** beside the two sample portraits. The front camera's preview appears; **Take picture** only freezes it (no photo file is made, nothing is saved or sent) and **Retake** starts it again. ZubeKobo receives the choice `CAMERA`, as from the web, never an image; no face matching takes place. Submitting without taking the picture asks for it first.
+
+**Results.** Mobile check with 51 unit tests (new: the CSV rules, month ranges), lint, Expo's dependency check, the Android export (3.2 MB) and the practice journey in Chrome pass. Two free packages from the Expo SDK 58 set, both in Expo Go: `expo-sharing` ~58.0.25 and `expo-file-system` ~58.0.18. No Java, web, contract or database change.
+
+| Check on the phone | Result |
+|---|---|
+| Payments › Share statement for this month opens the share sheet; the file opens in a spreadsheet app with the right lines | Untested |
+| Earlier month works; Later stops at this month | Untested |
+| Verify Tier 2 with the camera: preview, Take picture freezes it, Retake works, submitting approves | Untested |

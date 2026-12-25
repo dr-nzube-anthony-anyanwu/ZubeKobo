@@ -45,7 +45,8 @@
         {
           "faceIDPermission": "ZubeKobo can use Face ID to unlock the app. It never approves a payment."
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

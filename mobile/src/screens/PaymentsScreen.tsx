@@ -5,6 +5,7 @@ import { StyleSheet, View } from "react-native";
 import { ConnectedActivity } from "@/components/ConnectedActivity";
 import { HoldsCard } from "@/components/HoldsCard";
 import { RecentTransfers } from "@/components/RecentTransfers";
+import { ShareStatement } from "@/components/ShareStatement";
 import { FixtureGate } from "@/components/FixtureGate";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
@@ -128,6 +129,7 @@ function ConnectedPayments() {
         <HoldsCard />
         <RecentTransfers />
         <ConnectedActivity />
+        <ShareStatement />
       </View>
       <Button label="How Shield reviews a transfer" icon="shield" tone="quiet" onPress={() => router.push("/shield")} />
     </Screen>
