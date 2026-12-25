@@ -1,4 +1,4 @@
-# ZubeKobo Mobile · M8.8
+# ZubeKobo Mobile · M8.9
 
 A native Android preview of "One payday in Abuja", built with Expo SDK 58, React Native and TypeScript. It opens in **Expo Go** on your phone. By default it runs in **practice mode**: fictional sample data, practice sign-in, no network calls. In **connected mode** (M8.3–M8.7) it signs in to the ZubeKobo running on your own laptop, over the USB cable, and does everything the website does. Money is always fictional.
 
@@ -56,5 +56,16 @@ This needs the core started with the app routes switched on (`--zubekobo.app.ena
 6. Closing and reopening the app keeps you signed in (the refresh token is in the phone's secure storage). Signing out, revoking the phone from another phone or the web Security Centre, or "sign out everywhere" on the web ends it.
 
 To go back to practice mode, start Metro without `EXPO_PUBLIC_ZUBEKOBO_API` (close the terminal or run `Remove-Item Env:EXPO_PUBLIC_ZUBEKOBO_API`).
+
+## Installed app and emulator
+
+An installable build needs neither Expo Go nor Metro. Set it up once with the [installation guide](../guides/INSTALLATION.md#installable-android-app-and-emulator-m89). To show or record it, from the repository copy that built the APK:
+
+1. Start Docker Desktop, then run `powershell -ExecutionPolicy Bypass -File .\scripts\Start-ZubeKobo.ps1`. It starts the database, bill simulator, AI service and core. If this copy has no local secrets or built core, add `-Project` and the folder that has them. The connected app needs the laptop running and the USB cable for everything except **Explore a payday**.
+2. Run `powershell -ExecutionPolicy Bypass -File .\scripts\Open-Android.ps1` for the emulator, or add `-Phone` for a USB phone. Add `-Install` after a new build.
+3. After a fresh start, give the emulator a few minutes until it responds smoothly. If Android says "System UI isn't responding", choose **Wait**.
+4. Record the emulator with its own tool: **⋯** (Extended controls) › **Record and Playback**. PIN screens block screenshots and recordings on purpose, so expect them to be black.
+
+Run the script again whenever the cable or emulator was disconnected: it restores the link to port 8080. After changing the app's code, run `Build-Android.ps1` again; an installed app does not update itself.
 
 Checks, layout and design rules: [CLAUDE.md](CLAUDE.md). Requirements and progress: [docs/Mobile.md](../docs/Mobile.md).

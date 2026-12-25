@@ -1,8 +1,8 @@
 # ZubeKobo | Future mobile application
 
-**Planning requirement · 23 December 2026 · M8.0–M8.8 built 24–25 December 2026 · Simulation only**
+**Planning requirement · 23 December 2026 · M8.0–M8.9 built 24–25 December 2026 · Simulation only**
 
-**Where it stands (25 December 2026).** The Expo Go app has a practice mode and a connected mode (USB to your own ZubeKobo) that does everything the website does, with the PIN for every money action, an optional fingerprint app lock and dark mode. The sections below record each step in order, with its acceptance log; what the owner has checked on the phone is marked Pass, the rest Untested. Not built, with reasons: push, phone passkeys, device signing and a standalone build ([M8.5–M8.6](#m85m86--the-whole-website-on-the-phone-and-phone-features-built-25-december-2026)).
+**Where it stands (25 December 2026).** The Expo Go app has a practice mode and a connected mode (USB to your own ZubeKobo) that does everything the website does, with the PIN for every money action, an optional fingerprint app lock and dark mode. The sections below record each step in order, with its acceptance log; what the owner has checked on the phone is marked Pass, the rest Untested. Not built, with reasons: push, phone passkeys and device signing (a standalone build was added in [M8.9](#m89--installable-app-and-emulator-25-december-2026)) ([M8.5–M8.6](#m85m86--the-whole-website-on-the-phone-and-phone-features-built-25-december-2026)).
 
 ZubeKobo will later have an Android and iOS app built with React Native, Expo and TypeScript. It will sit beside the Next.js web app and private ZubeKobo Command. On 24 December 2026 the owner approved starting M8 ahead of the optional M7, with the M6 release checks still open. The first slice, a fixture-only Expo Go preview under [`mobile/`](../mobile/README.md), is built (see [M8.0–M8.1](#m80m81--expo-go-preview-24-december-2026)). Native sign-in, device management and every connected feature below are still **not built**. This document also makes sure backend work does not block them. The mobile milestone is [M8](10-Roadmap.md#m8--mobile-application).
 
@@ -350,3 +350,21 @@ This changes the backend and its security setup, so each step needs your approva
 | Verify Tier 2 with the camera: preview, Take picture freezes it, Retake works, submitting approves | Not yet seen: the owner's new account (25 Dec 2026, 12:22–12:23) reached Tier 2 with a sample portrait (the record shows `DEMO-TYPEDSELFIE-02`), because the camera appeared only after tapping its option, and the owner found the page hard to follow. Reworked the same day (below); retested with another new account: Pass (owner, Galaxy Note 10+, Expo Go, 25 Dec 2026: "the camera, it works") |
 
 **Verify made clearer (25 December 2026).** The screen now opens with the tier ladder (Unverified, then Tier 1, 2 and 3), each with what it unlocks (the limits from policy version 1), a check on the tiers you have and "you are here" and "next" labels. The next tier's form says what you'll need, offers **Fill in practice examples** (the fixed practice codes, never a real ID), and is split into numbered steps: for Tier 2, "1. Practice ID" (document type and code) and "2. Selfie", where **the camera is now chosen by default** with the sample portraits one tap away. Mobile check (51 tests) and lint pass.
+
+## M8.9 · installable app and emulator (25 December 2026)
+
+**Request.** A real installable app with its own icon and the emerald splash, without Expo Go or Metro, with the same data over USB, plus an emulator for recording a demo.
+
+**Built.** `scripts/Build-Android.ps1` generates the native project and builds an APK on the laptop for phones (arm64) and the emulator (x86_64). `scripts/Open-Android.ps1` starts the emulator or finds the phone, installs, links port 8080 and opens the app. The package is `ng.zubekobo.app`. The connected address is fixed at build time to `http://127.0.0.1:8080`. A small config plugin allows plain http to loopback only, and three unneeded permissions (draw over other apps, read and write shared storage) are removed. No app screen, Java, contract or database change.
+
+**Problem found.** The first build failed after 78 minutes on Windows' 260-character path limit in `react-native-gesture-handler`. Expo sets CMake's object path limit to 1024; `expo.android.cmakeObjectPathMax=240` lets CMake shorten names. The second build passed in 47 minutes.
+
+**Limits.** Signed with the public development key: for the owner's devices only, not for sharing or the Play Store. The emulator is slow for several minutes after a cold start on the two-core laptop.
+
+| Check | Result |
+|---|---|
+| APK 66.5 MB, version 0.1.0, both processor types, removed permissions absent | Pass |
+| Emulator (Pixel 7, Android 14): installs, ZK icon, emerald splash, first screen | Pass |
+| Emulator: a made-up sign-in returns Java's "did not match" answer | Pass |
+| Emulator: sign in to a real local account; money with the PIN; camera and QR | Untested |
+| Galaxy Note 10+: install and open over USB | Pass (icon, splash and sign-in untested) |

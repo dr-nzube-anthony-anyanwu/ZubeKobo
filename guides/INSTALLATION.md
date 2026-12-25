@@ -18,6 +18,7 @@ Start here whenever a project task needs a tool, extension, account or configura
 | Run the intelligence service | [M4 intelligence service](#m4-intelligence-service) | Python 3.13.6, environment in services/intelligence/.venv, key created |
 | Preview the mobile app on Android | [M8 mobile preview](#m8-mobile-preview-expo-go) | Node 24 and the packages in mobile/package-lock.json installed. Expo Go on the phone is yours to install |
 | Connect the app to your local ZubeKobo | [Android platform tools](#android-platform-tools-m83-connected-mode) | r37.0.4 unpacked in `build\android-tools` (checksum verified 25 December 2026) |
+| Install the app as an APK, or use an emulator | [Installable Android app](#installable-android-app-and-emulator-m89) | Android Studio, SDK, JDK 21 and a Pixel 7 emulator found 25 December 2026; the first build downloads the rest |
 
 This inventory describes one checkout. The portable SDK and generated caches are ignored by Git. A fresh clone or removal of build/ means you need Go again unless it is already installed on Windows.
 
@@ -238,6 +239,34 @@ Expected: `Android Debug Bridge version 1.0.41`, `Version 37.0.4-17106620`.
 **Recovery.** Delete `build\android-tools` and unpack the zip again. On the phone, Developer options → **Revoke USB debugging authorisations** removes the laptop's permission; switching USB debugging off turns the whole feature off.
 
 **Cost and system changes.** Free. On the phone: Developer options and USB debugging, both reversible.
+
+### Installable Android app and emulator (M8.9)
+
+**Why.** An APK installs ZubeKobo as a normal app, with its own icon and the emerald splash screen. It needs neither Expo Go nor Metro. The emulator is a phone on the laptop's screen, useful for recording a demo. Both are free and local: no Expo account, cloud build or Play Store account.
+
+**Check what you have first.** The checked machine (25 December 2026) already had Android Studio 2026.2.3, its SDK in `%LOCALAPPDATA%\Android\Sdk`, JDK 21, a **Pixel 7** emulator (Android 14) and working hardware acceleration. For a new machine, install [Android Studio](https://developer.android.com/studio) with the standard setup, then create a phone in **Device Manager**.
+
+**What the first build adds.** Gradle downloads the versions React Native 0.88 asks for into the same SDK folder: Android platform 37, build tools 37.0.0, NDK 27.1.12297006 and CMake. It also fills `%USERPROFILE%\.gradle`. Allow about 10 GB free on C: and a long first build. These are covered by the Android SDK licence accepted in Android Studio.
+
+**Use an NTFS drive and a short path.** Build from a copy such as `C:\zk`, not from the exFAT SSD. Windows limits paths to 260 characters and the native build creates long ones.
+
+```powershell
+git clone https://github.com/dr-nzube-anthony-anyanwu/ZubeKobo.git C:\zk
+Set-Location C:\zk\mobile
+npm ci
+Set-Location ..
+powershell -ExecutionPolicy Bypass -File .\scripts\Build-Android.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\Open-Android.ps1 -Install          # emulator
+powershell -ExecutionPolicy Bypass -File .\scripts\Open-Android.ps1 -Phone -Install   # USB phone
+```
+
+**Expected.** The build ends with `Built ...\build\android\ZubeKobo.apk`. The second script starts the emulator if needed, installs the app, connects its port 8080 to the core on this laptop and opens ZubeKobo. Daily use and recording: [mobile/README.md](../mobile/README.md#installed-app-and-emulator).
+
+**Android Studio is not needed to run any of this.** If it asks for a Gradle JVM for another project, that choice affects only that project. Close Android Studio during a build or a recording: it and the emulator together leave little memory on a 16 GB laptop.
+
+**Recovery.** Delete `mobile\android` and build again; it is generated. If the emulator misbehaves, use Device Manager › **Cold Boot**. To remove the app, uninstall it like any other.
+
+**Limits.** The APK is signed with the public development key from the Expo template. That is fine for your own devices, but never share it as a release. The Play Store needs a private key and a hosted server.
 
 ## Other project tools
 

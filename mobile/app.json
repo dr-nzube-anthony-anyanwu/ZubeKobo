@@ -10,6 +10,12 @@
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#FAF8F2",
     "android": {
+      "package": "ng.zubekobo.app",
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#063F36",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -46,7 +52,8 @@
           "faceIDPermission": "ZubeKobo can use Face ID to unlock the app. It never approves a payment."
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "./plugins/with-loopback-http"
     ],
     "experiments": {
       "typedRoutes": true,
