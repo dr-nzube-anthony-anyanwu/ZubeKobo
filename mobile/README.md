@@ -1,6 +1,6 @@
 # ZubeKobo Mobile · M8.9
 
-A native Android preview of "One payday in Abuja", built with Expo SDK 58, React Native and TypeScript. It opens in **Expo Go** on your phone. By default it runs in **practice mode**: fictional sample data, practice sign-in, no network calls. In **connected mode** (M8.3–M8.7) it signs in to the ZubeKobo running on your own laptop, over the USB cable, and does everything the website does. Money is always fictional.
+A native Android preview of "One payday in Abuja", built with Expo SDK 58, React Native and TypeScript. It installs as an app ([M8.9](#installed-app-and-emulator)) or opens in **Expo Go**. In Expo Go it runs by default in **practice mode**: fictional sample data, practice sign-in, no network calls. In **connected mode** (M8.3–M8.8), which the installed app uses, it signs in to the ZubeKobo running on your own laptop, over the USB cable, and does everything the website does. Money is always fictional.
 
 ## Run it on your Android phone
 

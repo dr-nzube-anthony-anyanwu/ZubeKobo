@@ -31,7 +31,7 @@ Today the browser pages are served by Spring. Later the Next.js web app, private
 
 ### Ownership
 
-- **mobile/** (M8) will hold the Expo app. It talks to the public Java API over TLS with its own native authentication and no database or service credentials.
+- **mobile/** (M8) holds the Expo app. It talks to the Java API with its own native authentication and no database or service credentials: today over USB to the local core on loopback, and over TLS once hosted.
 - **web/** will render the customer and Lab screens. The private Command entry point has a separate staff origin. Each uses its own same-origin proxy and no database credentials. The browser never chooses an upstream host.
 - **services/core/** contains Spring Boot modules for sessions, accounts, transfers, ledger, review and reconciliation. Java owns the database, financial decisions, authorization and outbox. Keep HTTP controllers thin and make amounts explicit domain types.
 - **services/pay/** implements the Go provider adapter, timeout handling, bounded workers and deterministic provider simulator. It cannot write balances. The first simulator derives status reproducibly from a signed scenario and stable reference so restarts cannot erase a result.

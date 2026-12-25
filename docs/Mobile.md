@@ -2,9 +2,9 @@
 
 **Planning requirement · 23 December 2026 · M8.0–M8.9 built 24–25 December 2026 · Simulation only**
 
-**Where it stands (25 December 2026).** The Expo Go app has a practice mode and a connected mode (USB to your own ZubeKobo) that does everything the website does, with the PIN for every money action, an optional fingerprint app lock and dark mode. The sections below record each step in order, with its acceptance log; what the owner has checked on the phone is marked Pass, the rest Untested. Not built, with reasons: push, phone passkeys and device signing (a standalone build was added in [M8.9](#m89--installable-app-and-emulator-25-december-2026)) ([M8.5–M8.6](#m85m86--the-whole-website-on-the-phone-and-phone-features-built-25-december-2026)).
+**Where it stands (25 December 2026).** The app, installed as an APK or run in Expo Go, has a practice mode and a connected mode (USB to your own ZubeKobo) that does everything the website does, with the PIN for every money action, an optional fingerprint app lock and dark mode. The sections below record each step in order, with its acceptance log; what the owner has checked on the phone is marked Pass, the rest Untested. Not built, with reasons: push, phone passkeys and device signing ([M8.5–M8.6](#m85m86--the-whole-website-on-the-phone-and-phone-features-built-25-december-2026)).
 
-ZubeKobo will later have an Android and iOS app built with React Native, Expo and TypeScript. It will sit beside the Next.js web app and private ZubeKobo Command. On 24 December 2026 the owner approved starting M8 ahead of the optional M7, with the M6 release checks still open. The first slice, a fixture-only Expo Go preview under [`mobile/`](../mobile/README.md), is built (see [M8.0–M8.1](#m80m81--expo-go-preview-24-december-2026)). Native sign-in, device management and every connected feature below are still **not built**. This document also makes sure backend work does not block them. The mobile milestone is [M8](10-Roadmap.md#m8--mobile-application).
+The original plan follows. ZubeKobo gets an Android and iOS app built with React Native, Expo and TypeScript, beside the Next.js web app and private ZubeKobo Command. On 24 December 2026 the owner approved starting M8 ahead of the optional M7, with the M6 release checks still open. The first slice, a fixture-only Expo Go preview under [`mobile/`](../mobile/README.md), came first (see [M8.0–M8.1](#m80m81--expo-go-preview-24-december-2026)). Native sign-in, device management and the connected features were then built in M8.3–M8.8, and an installable Android build in [M8.9](#m89--installable-app-and-emulator-25-december-2026). iOS has not been built. This document also makes sure backend work does not block them. The mobile milestone is [M8](10-Roadmap.md#m8--mobile-application).
 
 ## What the app must be able to do
 
@@ -41,7 +41,7 @@ Reviewed against the working tree on 23 December 2026.
 
 M8 starts after the web customer flows (phases A–E) and M6 release checks. The app reads the same [Verify](KYC.md) tier and daily allowance as the web. Its selfie step uses the device camera locally under the same rules: explicit permission, no upload, no storage and a sample alternative. It adds the Expo project under `mobile/`, a generated API client, native authentication routes, device registry, secure storage, biometric unlock, push delivery and phone-specific tests. Acceptance is planned as [T24](09-Testing.md#expansion-acceptance-catalogue). Installation steps will go in the [installation guide](../guides/INSTALLATION.md) when M8 begins.
 
-## Phase I · transaction approval in the app (not built)
+## Phase I · transaction approval in the app (plan; PIN approval built in M8.4)
 
 The M8.1 preview has no sign-in and no money actions, so phase 9 of the transaction-security prompt is still documentation only, and no native approval control is shown anywhere. The API is ready: the app sends the same `pin` or `passkey` proof with each money request. Passkeys on Android and iOS need the platform credential managers and an RP ID that is a real domain with associated-domain files (`assetlinks.json`, `apple-app-site-association`), so they wait for a hosted origin (M6). Until then the app should offer the PIN only. Keep the PIN out of secure storage, logs and crash reports: hold it in memory only until the request is sent. Device biometrics may unlock the app, but they must never stand in for the server-verified proof.
 
@@ -259,7 +259,7 @@ This changes the backend and its security setup, so each step needs your approva
 | Pull-to-refresh, haptic feedback, receipt sharing | Built | Pull down on Home, Payments, Verify, Inbox, Loans, Security and recipients; a short buzz on success, failure and taps (`expo-haptics`); Share a receipt or your account details as text that says it is simulated |
 | Dark mode | Not built at first; built in M8.7 | The palette was proposed and approved, then built: see [M8.7](#m87--dark-mode-built-25-december-2026) |
 | Animated balance visibility | Built | A short fade when hiding or showing |
-| Splash screen and app icon | Already made (M8.1) | Expo Go shows its own; yours appear in a standalone build, which needs a free local build setup or Expo's build service and your approval |
+| Splash screen and app icon | Already made (M8.1) | Expo Go shows its own; yours appear in the installed app since [M8.9](#m89--installable-app-and-emulator-25-december-2026) |
 | Offline and connection-error screens | Built | Every connected screen shows a clear "could not load" card with Retry, and pull-to-refresh; payments never guess (M8.4) |
 
 **The rest of the website, on the phone.** Create account (no browser proof needed; the same rules and budget), Verify with typed fictional details for every tier (sample portraits for the selfie step; the camera selfie stays on the website), receipts for each transfer, held transfers with Cancel, saved recipients (add with the PIN, remove), savings goals (create, add, withdraw, history, close), loans (quote, accept, repay), the inbox, and the Security Centre (create or change the PIN, freeze, unfreeze, PIN reset request, end sessions, sign out everywhere, recent security activity).
@@ -366,5 +366,6 @@ This changes the backend and its security setup, so each step needs your approva
 | APK 66.5 MB, version 0.1.0, both processor types, removed permissions absent | Pass |
 | Emulator (Pixel 7, Android 14): installs, ZK icon, emerald splash, first screen | Pass |
 | Emulator: a made-up sign-in returns Java's "did not match" answer | Pass |
-| Emulator: sign in to a real local account; money with the PIN; camera and QR | Untested |
-| Galaxy Note 10+: install and open over USB | Pass (icon, splash and sign-in untested) |
+| Installed app: sign in to a local account, make a transaction and pay a bill | Pass (owner, 25 Dec 2026: "i made transaction and paid bill and they worked well"; on the phone, and also tested on the emulator) |
+| Installed app: camera, QR and app lock | Untested |
+| Galaxy Note 10+: install and open over USB | Pass (icon and splash on the phone not separately reported) |

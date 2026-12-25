@@ -2,7 +2,7 @@
 
 ## Choose the demonstration
 
-Only the existing Ada and Emeka demo is available today. Registration, savings, loans, bills and Command are planned. Future presentations use Try demo and a separate read-only /demo/command with a permanent **Sample data** banner. Use a clean browser profile with no staff login. Never project the private dashboard, enrollment material, personal activity or production connections.
+Three demos work today: **Try demo** with Ada and Emeka (the walkthrough below), a registered fictional account on the web, and the same account in the [Android app](../mobile/README.md#installed-app-and-emulator). Registration, transfers, bills, savings, loans and private Command are built. A public read-only /demo/command is still only planned. Use a clean browser profile with no staff login. Never project the private dashboard, enrollment material, personal activity or production connections.
 
 ## Before the audience arrives
 
@@ -16,9 +16,17 @@ Run the three README commands, check the projected screen at 100% zoom, close no
 - **55–75 seconds.** “What if the network caused the same instruction to arrive twice?” Open How it works and replay. Show one reference, one debit and ₦130,000 combined. A new Send is a new payment. Replay uses the same ticket.
 - **75–90 seconds.** Close the explanation. Try ₦90,000 and confirm. Explain the decline and unchanged balance. Reset before the next presentation.
 
+## Show the Android app
+
+1. The day before, restart the laptop and rehearse once from the start.
+2. Start Docker Desktop, then run `Start-ZubeKobo.ps1` and `Open-Android.ps1 -Phone` as in the [README](../README.md#start-everything-and-open-the-mobile-app). Leave the cable connected. A phone is smoother than the emulator on a small laptop.
+3. Use a fictional account that already has a PIN. Switch on Do Not Disturb.
+4. Show Home, send a small transfer, then pay **Sample Household A**, which is paid at once. **Sample Shop C** always fails, to show the hold being released.
+5. PIN screens are black in recordings on purpose. Cut from the review to the receipt.
+
 ## If the audience wants more
 
-Open Ledger.java and LedgerTest.java. Explain how a synchronized method protects a single process. Two ₦70,000 requests compete for ₦100,000. Only one can succeed. This is a local test. PostgreSQL locks and distributed recovery are later work. No AI is running yet.
+Open Ledger.java and LedgerTest.java. Explain how a synchronized method protects a single process. Two ₦70,000 requests compete for ₦100,000. Only one can succeed. This is a local test. The main wallet uses PostgreSQL locks and recovery instead. AI only words explanations in Shield and Insights; it never moves money.
 
 ## Visual acceptance checklist
 

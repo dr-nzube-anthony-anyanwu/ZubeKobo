@@ -6,7 +6,7 @@ Start here whenever a project task needs a tool, extension, account or configura
 
 ## What you need today
 
-**On this machine everything needed is installed** (checked 24 December 2026): JDK 21 with the Maven Wrapper, Docker Desktop with PostgreSQL 17, Go 1.27.5, Node 24 for the web pages, and Python 3.13 with the intelligence service's environment. The only paid service is OpenRouter (live AI wording, capped at $0.50 by the service). A fresh machine needs the rows below plus [M5 customer pages](#m5-customer-pages), [Phase I](#phase-i-transaction-approval) and [M4 intelligence service](#m4-intelligence-service). The M6 scanners and k6 run from the ignored `build/m6-tools` folder and are never required to use ZubeKobo.
+**On this machine everything needed is installed** (checked 24 December 2026): JDK 21 with the Maven Wrapper, Docker Desktop with PostgreSQL 17, Go 1.27.5, Node 24 for the web pages, Python 3.13 with the intelligence service's environment, and (25 December 2026) Android Studio with the SDK and a Pixel 7 emulator. The only paid service is OpenRouter (live AI wording, capped at $0.50 by the service). A fresh machine needs the rows below plus [M5 customer pages](#m5-customer-pages), [Phase I](#phase-i-transaction-approval) and [M4 intelligence service](#m4-intelligence-service). The M6 scanners and k6 run from the ignored `build/m6-tools` folder and are never required to use ZubeKobo.
 
 | Goal | What to use | Status on the checked machine |
 |---|---|---|
@@ -268,6 +268,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Open-Android.ps1 -Phone -Inst
 
 **Limits.** The APK is signed with the public development key from the Expo template. That is fine for your own devices, but never share it as a release. The Play Store needs a private key and a hosted server.
 
+**Start every service in one step.** With Docker Desktop running, `powershell -ExecutionPolicy Bypass -File .\scripts\Start-ZubeKobo.ps1` starts the database, bill simulator, AI service and core. Add `-Project` when the secrets and built core are in another copy. Logs go to `build\`.
+
 ## Other project tools
 
 | Stage | Install or configure only when needed | Detailed instructions |
@@ -280,7 +282,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Open-Android.ps1 -Phone -Inst
 | M4 | Python 3.13 (checked: 3.13.6) with a private environment in services/intelligence/.venv and the locked libraries. See [M4 intelligence service](#m4-intelligence-service) | [Runtime boundaries](STACK.md) |
 | Phase I | Nothing new. The PIN pepper file from `scripts/New-PinPepper.ps1`. Passkeys need http://localhost:8080 | [Phase I](#phase-i-transaction-approval), [upgrade and rollback](POSTGRES.md#phase-i--transaction-approval-done-24-december-2026) |
 | M5 | Node.js 20.9 or newer (checked: 24.18.0) and the packages pinned in web/package-lock.json. Nothing global. See [M5 customer pages](#m5-customer-pages) | [web/README.md](../web/README.md) |
-| M8 | Node 24 (checked) and the packages pinned in mobile/package-lock.json; Expo Go on an Android phone. Nothing global. See [M8 mobile preview](#m8-mobile-preview-expo-go) | [mobile/README.md](../mobile/README.md) |
+| M8 | Node 24 (checked) and the packages pinned in mobile/package-lock.json; Expo Go on an Android phone. For the APK or emulator, Android Studio and its SDK. See [M8 mobile preview](#m8-mobile-preview-expo-go) and [the installable app](#installable-android-app-and-emulator-m89) | [mobile/README.md](../mobile/README.md) |
 | Hosting and AI services | Deferred. No paid accounts, hosted resources or live keys needed for current work | [Account planning](ACCOUNTS.md) |
 
 ## Troubleshooting and maintenance
