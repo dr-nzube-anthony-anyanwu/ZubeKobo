@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
+import { ConnectedActivity } from "@/components/ConnectedActivity";
 import { FixtureGate } from "@/components/FixtureGate";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
@@ -8,6 +9,7 @@ import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { Screen } from "@/components/ui/Screen";
 import { usePreview } from "@/fixtures/PreviewProvider";
+import { useAuth } from "@/lib/auth/AuthProvider";
 import { electricityReceipt, previewTransfer } from "@/fixtures/story";
 import { formatKobo, HIDDEN_AMOUNT, spokenKobo } from "@/lib/money";
 import { colors, space } from "@/theme";
@@ -16,6 +18,17 @@ import { colors, space } from "@/theme";
 // engine, no PIN, no network. A hold reserves money; it is never shown as a completed debit.
 export function PaymentsScreen() {
   const { state, totals, dispatch } = usePreview();
+  const { session } = useAuth();
+  // Connected: the customer's real activity. The illustrative hold stays in practice mode only, so it can
+  // never be mistaken for a real payment.
+  if (session?.mode === "native") {
+    return (
+      <Screen>
+        <ConnectedActivity />
+        <Button label="How Shield reviews a transfer" icon="shield" tone="quiet" onPress={() => router.push("/shield")} />
+      </Screen>
+    );
+  }
   const held = state.held;
   const money = (kobo: number) => (state.hidden ? HIDDEN_AMOUNT : formatKobo(kobo));
 

@@ -1007,3 +1007,13 @@ With the owner's approval: the running core was stopped and its build kept in `b
 
 The owner ran connected mode on the Galaxy Note 10+ over USB (`adb devices` listed the phone; ports 8080 and 8081 reversed) and signed in with their web account: Home showed their display name, Tier 3, the available balance, the amount left to send today and the account number from the local core. After signing in, Expo showed a development-only warning, "The action 'POP_TO_TOP' was not handled by any navigator". Cause: the Welcome screen, still mounted under Sign in, also called `enterWallet()` when the session changed, so the second `dismissAll()` had nothing to pop. Fix: Welcome remembers whether a session existed when it first rendered (a sign-in restored at launch) and redirects only then. `npm run check` and the development journey in Chrome pass with no navigation warning, and the owner's retest on the phone confirmed the warning is gone.
 
+### 2026-12-25 · M8.3 · real activity, savings and insights in the app
+
+**Request.** "Bring my real activity, savings and insights into the app."
+
+**Built.** `GET /app/statement`, `/app/savings` and `/app/insights` in `NativeApi`, calling new shared `CustomerApi` methods (`statementFor`, `goalsFor`, `insightsFor`) that the web routes now also use, so parameters are checked once; query strings allowed only on those two app routes. OpenAPI 1.14.0 with the statement page extracted as `StatementPage`; web and mobile types regenerated. In the app: `lib/records.ts` (statement line words, icons and Lagos time; months), `ConnectedActivity`, `ConnectedSavings`, `ConnectedInsights`, the connected branches of Home, Payments (now titled Activity), Savings and Insights, and icon paths moved to `iconNames.ts` so plain TypeScript can use them. The spoken label for a line that did not post now says "not moved".
+
+**Evidence.** NativeAppHttpTests 10/10 (the new test compares the app's JSON with the web's after a goal and a deposit), PostgreSQL suite 165/0, web check, mobile check with 33 unit tests, Android export, practice journey. Two of my test expectations were wrong at first (a deposit answers 201; `/app/statement` was the old example of an unknown route) and were corrected. The local core was rebuilt and restarted with the same settings; no database change.
+
+**Not done.** The phone run of the connected records; app registration; money actions (M8.4).
+

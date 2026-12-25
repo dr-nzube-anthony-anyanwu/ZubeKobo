@@ -86,6 +86,40 @@ class NativeAppHttpTests extends CustomerHttpTest {
     }
 
     @Test
+    void activitySavingsAndInsightsMatchTheWebExactly() throws Exception {
+        var web = customer("app_records", "Records");
+        var goal = ok(post("/api/v1/customer/savings", web, "{\"name\":\"New laptop\",\"targetKobo\":10000000}", null), 201);
+        String goalId = goal.get("id").asString();
+        ok(post("/api/v1/customer/savings/" + goalId + "/deposits", web, "{\"amountKobo\":2500000}",
+                java.util.UUID.randomUUID().toString()), 201);
+        var phone = signInApp("app_records", "Phone");
+
+        var webSavings = ok(get("/api/v1/customer/savings", web.cookie()), 200);
+        var appSavings = ok(appGet("/savings", phone.access()), 200);
+        assertThat(appSavings).isEqualTo(webSavings);
+        assertThat(appSavings.get("goals").get(0).get("balanceKobo").asLong()).isEqualTo(2_500_000);
+
+        var webStatement = ok(get("/api/v1/customer/statement", web.cookie()), 200);
+        assertThat(ok(appGet("/statement", phone.access()), 200)).isEqualTo(webStatement);
+        assertThat(webStatement.get("items").size()).isGreaterThanOrEqualTo(2); // opening credit and the deposit
+        assertThat(ok(appGet("/statement?group=SAVINGS&limit=5", phone.access()), 200))
+                .isEqualTo(ok(get("/api/v1/customer/statement?group=SAVINGS&limit=5", web.cookie()), 200));
+
+        assertThat(ok(appGet("/insights", phone.access()), 200)).isEqualTo(ok(get("/api/v1/customer/insights", web.cookie()), 200));
+
+        // The same checks refuse the same bad parameters; other app routes still refuse any query string.
+        assertThat(appGet("/statement?limit=500", phone.access()).statusCode()).isEqualTo(400);
+        assertThat(appGet("/statement?nope=1", phone.access()).statusCode()).isEqualTo(400);
+        assertThat(appGet("/insights?month=2001-01", phone.access()).statusCode()).isEqualTo(400);
+        assertThat(appGet("/savings?x=1", phone.access()).statusCode()).isEqualTo(400);
+        // And none of them answer without a live session.
+        assertThat(appGet("/statement", null).statusCode()).isEqualTo(401);
+        assertThat(appPost("/sessions/logout", null, phone.access()).statusCode()).isEqualTo(204);
+        assertThat(appGet("/savings", phone.access()).statusCode()).isEqualTo(401);
+        assertThat(appGet("/insights", phone.access()).statusCode()).isEqualTo(401);
+    }
+
+    @Test
     void accessLastsFifteenMinutesAndRefreshThirtyDays() throws Exception {
         customer("app_times", "Times");
         admin("DELETE FROM throttle.slot");
@@ -122,7 +156,7 @@ class NativeAppHttpTests extends CustomerHttpTest {
         assertThat(send(writeWithBearer).statusCode()).isEqualTo(403);
         assertThat(get("/api/v1/customer/me", web.cookie()).statusCode()).isEqualTo(200);
         // Unknown routes and query strings are refused.
-        assertThat(appGet("/statement", phone.access()).statusCode()).isIn(401, 403, 404);
+        assertThat(appGet("/payments", phone.access()).statusCode()).isIn(401, 403, 404);
         assertThat(appGet("/me?x=1", phone.access()).statusCode()).isEqualTo(400);
     }
 

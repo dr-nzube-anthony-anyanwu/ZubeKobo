@@ -47,6 +47,9 @@ class NativeApi {
     private static final String ME = BASE + "/me";
     private static final String LIMITS = BASE + "/limits";
     private static final String DEVICES = BASE + "/devices";
+    private static final String STATEMENT = BASE + "/statement";
+    private static final String SAVINGS = BASE + "/savings";
+    private static final String INSIGHTS = BASE + "/insights";
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
@@ -81,7 +84,7 @@ class NativeApi {
                 .csrf(c -> c.disable())
                 .authorizeHttpRequests(r -> r
                         .requestMatchers(HttpMethod.POST, SESSIONS, REFRESH, LOGOUT, DEVICES + "/*/revoke").permitAll()
-                        .requestMatchers(HttpMethod.GET, ME, LIMITS, DEVICES).permitAll()
+                        .requestMatchers(HttpMethod.GET, ME, LIMITS, DEVICES, STATEMENT, SAVINGS, INSIGHTS).permitAll()
                         .anyRequest().denyAll())
                 .build();
     }
@@ -98,7 +101,10 @@ class NativeApi {
             throw new CustomerApi.Forbidden();
         }
         if (!customer.expectedHost(request).equals(request.getHeader(HttpHeaders.HOST))) throw new CustomerApi.Forbidden();
-        if (request.getQueryString() != null) throw new CustomerApi.Malformed();
+        // Only the statement and insights take query parameters, checked by the same code as the web.
+        String path = request.getRequestURI();
+        if (request.getQueryString() != null && !("GET".equals(request.getMethod())
+                && (STATEMENT.equals(path) || INSIGHTS.equals(path)))) throw new CustomerApi.Malformed();
     }
 
     private static String bearer(HttpServletRequest request) {
@@ -200,6 +206,24 @@ class NativeApi {
     RegisteredTransfers.Limits limits(HttpServletRequest request) {
         CustomerApi.noBody(request);
         return customer.limitsFor(session(request));
+    }
+
+    @GetMapping(STATEMENT)
+    CustomerRecords.Page statement(HttpServletRequest request) {
+        CustomerApi.noBody(request);
+        return customer.statementFor(session(request), request);
+    }
+
+    @GetMapping(SAVINGS)
+    SavingsLoans.Goals savings(HttpServletRequest request) {
+        CustomerApi.noBody(request);
+        return customer.goalsFor(session(request));
+    }
+
+    @GetMapping(INSIGHTS)
+    Map<String, Object> insights(HttpServletRequest request) {
+        CustomerApi.noBody(request);
+        return customer.insightsFor(session(request), request);
     }
 
     // ---- devices -------------------------------------------------------------------------------

@@ -1,0 +1,71 @@
+// Display helpers for the customer's real records (connected mode). Pure, so they are unit-tested.
+// Java decides every figure; these only choose words, icons and the Lagos clock.
+
+import type { IconName } from "../components/ui/iconNames.ts";
+import type { StatementPage } from "./auth/native.ts";
+
+export type StatementLine = StatementPage["items"][number];
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** Africa/Lagos is UTC+1 all year (no daylight saving), so the conversion needs no time-zone database. */
+export function lagosTime(iso: string): string {
+  const t = new Date(Date.parse(iso) + 60 * 60 * 1000);
+  if (Number.isNaN(t.getTime())) return "";
+  const hh = String(t.getUTCHours()).padStart(2, "0");
+  const mm = String(t.getUTCMinutes()).padStart(2, "0");
+  return `${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]} ${t.getUTCFullYear()}, ${hh}:${mm}`;
+}
+
+const icons: Record<StatementLine["kind"], IconName> = {
+  OPENING: "arrowDown",
+  TRANSFER_OUT: "send",
+  TRANSFER_IN: "arrowDown",
+  BILL: "bolt",
+  SAVINGS_DEPOSIT: "save",
+  SAVINGS_WITHDRAWAL: "save",
+  LOAN_DISBURSEMENT: "arrowDown",
+  LOAN_REPAYMENT: "receipt",
+};
+
+const statusWords: Partial<Record<StatementLine["status"], string>> = {
+  PENDING: "Pending · money reserved, not sent",
+  DECLINED: "Declined · nothing moved",
+  FAILED: "Failed · nothing moved",
+};
+
+export type LineView = { icon: IconName; title: string; detail: string; amountKobo: number; pending: boolean };
+
+/** One statement line as the activity list shows it. A line that did not post is never shown as a debit. */
+export function lineView(line: StatementLine): LineView {
+  const status = statusWords[line.status];
+  const parts = [status ?? line.detail ?? null, lagosTime(line.at)].filter(Boolean);
+  const moved = line.status === "POSTED" && line.deltaKobo !== 0;
+  return {
+    icon: icons[line.kind],
+    title: line.title,
+    detail: parts.join(" · "),
+    amountKobo: moved ? line.deltaKobo : -line.amountKobo,
+    pending: !moved,
+  };
+}
+
+/** "2026-12" → "December 2026". */
+export function monthLabel(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return y && m && m >= 1 && m <= 12 ? `${MONTH_NAMES[m - 1]} ${y}` : month;
+}
+
+/** "2026-01" shifted by -1 → "2025-12". */
+export function shiftMonth(month: string, by: number): string {
+  const [y, m] = month.split("-").map(Number);
+  const index = (y ?? 0) * 12 + ((m ?? 1) - 1) + by;
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
+}
+
+/** The current Lagos month, "YYYY-MM". */
+export function lagosMonth(now: Date = new Date()): string {
+  const t = new Date(now.getTime() + 60 * 60 * 1000);
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}`;
+}

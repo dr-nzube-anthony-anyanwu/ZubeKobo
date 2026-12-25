@@ -20,7 +20,7 @@ type Props = {
 export function ActivityRow({ icon, title, detail, amountKobo, hidden, pending, onPress }: Props) {
   const large = useLargeText(); // at large text the amount moves under the description, so nothing splits
   const amount = hidden ? HIDDEN_AMOUNT : `${amountKobo > 0 ? "+" : ""}${formatKobo(amountKobo)}`;
-  const spoken = `${title}. ${detail}. ${hidden ? "Amount hidden" : pending ? `${spokenKobo(Math.abs(amountKobo))} reserved, not sent` : spokenKobo(amountKobo)}`;
+  const spoken = `${title}. ${detail}. ${hidden ? "Amount hidden" : pending ? `${spokenKobo(Math.abs(amountKobo))}, not moved` : spokenKobo(amountKobo)}`;
   const amountText = (
     <AppText
       variant="amount"

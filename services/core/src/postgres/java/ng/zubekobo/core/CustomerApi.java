@@ -679,7 +679,12 @@ class CustomerApi {
     @GetMapping(SAVINGS)
     SavingsLoans.Goals goals(HttpServletRequest request) {
         noBody(request);
-        return money.goals(signedIn(token(request)));
+        return goalsFor(signedIn(token(request)));
+    }
+
+    /** Shared with the app routes. */
+    SavingsLoans.Goals goalsFor(String token) {
+        return money.goals(token);
     }
 
     @PostMapping(SAVINGS)
@@ -786,7 +791,11 @@ class CustomerApi {
     @GetMapping(INSIGHTS)
     Map<String, Object> insights(HttpServletRequest request) {
         noBody(request);
-        String token = signedIn(token(request));
+        return insightsFor(signedIn(token(request)), request);
+    }
+
+    /** One month of insights for any valid session; the month parameter is checked here for web and app alike. */
+    Map<String, Object> insightsFor(String token, HttpServletRequest request) {
         var params = request.getParameterMap();
         if (params.keySet().stream().anyMatch(k -> !"month".equals(k))) throw new Malformed();
         var thisMonth = java.time.YearMonth.now(CustomerRecords.LAGOS);
@@ -1016,7 +1025,11 @@ class CustomerApi {
     @GetMapping(STATEMENT)
     CustomerRecords.Page statement(HttpServletRequest request) {
         noBody(request);
-        String token = signedIn(token(request));
+        return statementFor(signedIn(token(request)), request);
+    }
+
+    /** A statement page for any valid session; filters are checked here for web and app alike. */
+    CustomerRecords.Page statementFor(String token, HttpServletRequest request) {
         var q = query(request, Set.of("cursor", "limit", "group", "from", "to", "q"));
         String limit = q.get("limit");
         if (limit != null && !limit.matches("[1-9]|[1-4][0-9]|50")) throw new Malformed();

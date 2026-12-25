@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { apiBase } from "../api/config.ts";
-import { createNativeAuth, deviceLabel, SessionEnded, type TokenStore } from "./native.ts";
+import { createNativeAuth, deviceLabel, queryString, SessionEnded, type TokenStore } from "./native.ts";
 
 const TOKEN = (c: string) => c.repeat(43);
 const issued = (n: number) => ({
@@ -152,4 +152,23 @@ test("sign-out forgets the tokens and tells the server", async () => {
   const last = api.calls.at(-1);
   assert.equal(last?.url, "http://127.0.0.1:8080/api/v1/app/sessions/logout");
   assert.equal(auth(last?.init), `Bearer ${issued(0).accessToken}`);
+});
+
+test("query strings include only given values, encoded", () => {
+  assert.equal(queryString(), "");
+  assert.equal(queryString({ cursor: undefined, limit: "20" }), "?limit=20");
+  assert.equal(queryString({ month: "2026-12", group: "SAVINGS" }), "?month=2026-12&group=SAVINGS");
+  assert.equal(queryString({ cursor: "a b&c=d" }), "?cursor=a%20b%26c%3Dd");
+});
+
+test("reads send their query to the app route", async () => {
+  const store = memoryStore(issued(0).refreshToken);
+  const api = server((path, init) => {
+    if (path === "/sessions/refresh") return json(200, issued(1));
+    assert.equal(auth(init), `Bearer ${issued(1).accessToken}`);
+    return json(200, { path });
+  });
+  const client = createNativeAuth({ base: "http://127.0.0.1:8080", fetch: api.fetch, store, deviceName: "Phone" });
+  assert.deepEqual(await client.get("/statement", { cursor: "abc", limit: "20" }), { path: "/statement?cursor=abc&limit=20" });
+  assert.deepEqual(await client.get("/insights", { month: "2026-11" }), { path: "/insights?month=2026-11" });
 });

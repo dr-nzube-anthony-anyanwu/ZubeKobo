@@ -193,3 +193,21 @@ This changes the backend and its security setup, so each step needs your approva
 | Revoking the phone from the web Security Centre or "sign out everywhere" sends the app to "You have been signed out" | | Untested |
 | A wrong password shows "That username and password did not match" | | Untested |
 | No warnings during sign-in | Galaxy Note 10+, Android 12, Expo Go SDK 58, USB | Pass after a fix: a development-only warning "The action 'POP_TO_TOP' was not handled by any navigator" appeared after signing in, because Welcome (still underneath) navigated to the wallet as well as the Sign in screen. Welcome now redirects only once, for a sign-in restored at launch. The owner's retest on the phone signed in again with no warning |
+
+## M8.3 · your real activity, savings and insights (25 December 2026)
+
+**Java.** Three more read-only app routes, each calling the same Java code as its web twin: `GET /app/statement` (the same filters and paging: `group`, `q`, `from`, `to`, `limit`, `cursor`), `GET /app/savings` and `GET /app/insights` (`month`, this month or up to 12 months back, with the cached checked summary). `CustomerApi` now checks those parameters in shared methods (`statementFor`, `insightsFor`, `goalsFor`) used by both routes. Only these two app routes accept query parameters. OpenAPI 1.14.0; the statement page became the named schema `StatementPage` (no change for the web).
+
+**App (connected mode).** Home shows the wallet, shortcuts to Activity, Savings and Insights, and the five latest real statement lines. The Payments tab becomes **Activity**: the real statement, 20 lines at a time with "Show older activity", plus the Shield explainer; the illustrative hold stays in practice mode so it can never look like a real payment. Savings lists the real goals with Java's progress. Insights shows money in and out, the change from the month before, spending by category with bars and amounts, and the summary labelled as checked AI wording or ZubeKobo's own template, with Earlier and Later month. A line that did not post (pending, declined or failed) is shown in amber and never as a debit. Times are Lagos time (UTC+1). Viewing a month whose summary is not cached may trigger one checked AI call, exactly as the web Insights page does, within the existing spending caps.
+
+**Results.** NativeAppHttpTests 10/10 (new: activity, savings and insights equal the web's exact JSON after a goal and a deposit; bad parameters refused the same way; nothing answers after sign-out). PostgreSQL suite 165/0. Web check passed with the regenerated types. Mobile `npm run check` with 33 unit tests (new: the records helpers and query strings), the Android export and the practice journey in Chrome pass. Your core was rebuilt and restarted with the same settings (no database change); the new routes answer 401 without a token.
+
+### Connected records acceptance log (phone)
+
+| Check | Result |
+|---|---|
+| Home shows the five latest lines matching the web statement | Untested |
+| Activity shows the full statement and "Show older activity" pages back | Untested |
+| Savings shows the same goals and percentages as the web | Untested |
+| Insights shows the same month as the web; Earlier month works | Untested |
+

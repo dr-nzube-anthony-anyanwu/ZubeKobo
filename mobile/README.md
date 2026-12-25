@@ -50,7 +50,7 @@ This needs the core started with the app routes switched on (`--zubekobo.app.ena
    ```
 
    Only a loopback address is accepted; anything else leaves the app in practice mode.
-3. In Expo Go, scan the QR code (it reads `exp://127.0.0.1:8081`). Welcome now offers **Sign in** (create accounts in the web app). Sign in with an account you made on the web: Home shows your real available balance, what is left to send today, your tier and account number. Profile lists the phones signed in, with **Sign out** for each other phone.
+3. In Expo Go, scan the QR code (it reads `exp://127.0.0.1:8081`). Welcome now offers **Sign in** (create accounts in the web app). Sign in with an account you made on the web: Home shows your real available balance, what is left to send today, your tier, account number and latest activity. **Activity** lists your whole statement, **Savings** your goals and **Insights** each month (this month and 12 back). Profile lists the phones signed in, with **Sign out** for each other phone. Everything is read-only: sending money from the app comes later.
 4. Closing and reopening the app keeps you signed in (the refresh token is in the phone's secure storage). Signing out, revoking the phone from another phone or the web Security Centre, or "sign out everywhere" on the web ends it.
 
 To go back to practice mode, start Metro without `EXPO_PUBLIC_ZUBEKOBO_API` (close the terminal or run `Remove-Item Env:EXPO_PUBLIC_ZUBEKOBO_API`).

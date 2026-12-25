@@ -9,6 +9,19 @@ import type { AuthClient, AuthError, AuthResult, AuthSession, PasswordReason } f
 export type AppSession = components["schemas"]["AppSession"];
 export type AppSelf = components["schemas"]["AppSelf"];
 export type Limits = components["schemas"]["Limits"];
+export type StatementPage = components["schemas"]["StatementPage"];
+export type Goals = components["schemas"]["Goals"];
+export type Insights = components["schemas"]["Insights"];
+
+export type AppReadPath = "/me" | "/limits" | "/devices" | "/statement" | "/savings" | "/insights";
+
+/** "?a=1&b=2" from defined values only, each encoded. */
+export function queryString(query: Record<string, string | undefined> = {}): string {
+  const parts = Object.entries(query)
+    .filter((entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== "")
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`);
+  return parts.length ? `?${parts.join("&")}` : "";
+}
 
 export interface TokenStore {
   get(): Promise<string | null>;
@@ -29,7 +42,7 @@ export type NativeAuth = AuthClient & {
   /** Resume from a stored refresh token, or null if there is none or it has ended. */
   restore(): Promise<AuthSession | null>;
   /** An authorized GET of an app route, refreshing once if the access token has expired. */
-  get<T>(path: "/me" | "/limits" | "/devices"): Promise<T>;
+  get<T>(path: AppReadPath, query?: Record<string, string | undefined>): Promise<T>;
   /** Signs another of the customer's phones out. False when it is not theirs or already ended. */
   revokeDevice(id: string): Promise<boolean>;
 };
@@ -115,8 +128,8 @@ export function createNativeAuth({ base, fetch, store, deviceName }: { base: str
     return response;
   }
 
-  async function get<T>(path: string): Promise<T> {
-    const response = await authorized(path);
+  async function get<T>(path: AppReadPath, query?: Record<string, string | undefined>): Promise<T> {
+    const response = await authorized(path + queryString(query));
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return (await response.json()) as T;
   }

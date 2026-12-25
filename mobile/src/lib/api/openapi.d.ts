@@ -236,6 +236,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The same statement page, filters and checks as GET /customer/statement. The only app routes with query parameters are this one and /app/insights. */
+        get: operations["getAppStatement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app/savings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The same savings goals as GET /customer/savings. */
+        get: operations["getAppSavings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The same month of insights as GET /customer/insights (this month or up to 12 months back), including the cached checked summary. */
+        get: operations["getAppInsights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app/devices": {
         parameters: {
             query?: never;
@@ -1867,6 +1918,25 @@ export interface components {
             /** Format: date-time */
             absoluteUntil: string;
         };
+        StatementPage: {
+            nextCursor: string | null;
+            items: {
+                id: components["schemas"]["Id"];
+                /** @enum {unknown} */
+                kind: "OPENING" | "TRANSFER_OUT" | "TRANSFER_IN" | "BILL" | "SAVINGS_DEPOSIT" | "SAVINGS_WITHDRAWAL" | "LOAN_DISBURSEMENT" | "LOAN_REPAYMENT";
+                /** @enum {unknown} */
+                status: "POSTED" | "DECLINED" | "PENDING" | "FAILED";
+                /** Format: int64 */
+                amountKobo: number;
+                /** Format: int64 */
+                deltaKobo: number;
+                title: string;
+                detail?: string | null;
+                reference?: string | null;
+                /** Format: date-time */
+                at: string;
+            }[];
+        };
         AppSignIn: {
             username: string;
             password: string;
@@ -2457,6 +2527,83 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    getAppStatement: {
+        parameters: {
+            query?: {
+                group?: "TRANSFERS" | "BILLS" | "SAVINGS" | "LOANS";
+                q?: string;
+                from?: string;
+                to?: string;
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of statement lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getAppSavings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Goals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Goals"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getAppInsights: {
+        parameters: {
+            query?: {
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Insights */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Insights"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     listAppDevices: {
@@ -3619,25 +3766,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        nextCursor: string | null;
-                        items: {
-                            id: components["schemas"]["Id"];
-                            /** @enum {unknown} */
-                            kind: "OPENING" | "TRANSFER_OUT" | "TRANSFER_IN" | "BILL" | "SAVINGS_DEPOSIT" | "SAVINGS_WITHDRAWAL" | "LOAN_DISBURSEMENT" | "LOAN_REPAYMENT";
-                            /** @enum {unknown} */
-                            status: "POSTED" | "DECLINED" | "PENDING" | "FAILED";
-                            /** Format: int64 */
-                            amountKobo: number;
-                            /** Format: int64 */
-                            deltaKobo: number;
-                            title: string;
-                            detail?: string | null;
-                            reference?: string | null;
-                            /** Format: date-time */
-                            at: string;
-                        }[];
-                    };
+                    "application/json": components["schemas"]["StatementPage"];
                 };
             };
             400: components["responses"]["Error"];

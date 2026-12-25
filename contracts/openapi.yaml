@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZubeKobo local banking simulation
-  version: 1.13.0
+  version: 1.14.0
   description: All operations use no-store and return X-Trace-Id. Only history, the customer statements and the Command overview, activity and audit reads accept query parameters. Only transfer submission, customer registration and customer login accept a body. Customer operations need zubekobo.customers.enabled and a provisioned database. Command operations need zubekobo.command.enabled.
 servers:
   - url: http://127.0.0.1:8080/api/v1
@@ -284,6 +284,50 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /app/statement:
+    get:
+      operationId: getAppStatement
+      tags: [app]
+      description: The same statement page, filters and checks as GET /customer/statement. The only app routes with query parameters are this one and /app/insights.
+      security:
+        - appBearer: []
+      parameters:
+        - {name: group, in: query, required: false, schema: {enum: [TRANSFERS, BILLS, SAVINGS, LOANS]}}
+        - {name: q, in: query, required: false, schema: {type: string, maxLength: 40}}
+        - {name: from, in: query, required: false, schema: {type: string, format: date}}
+        - {name: to, in: query, required: false, schema: {type: string, format: date}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 50, default: 20}}
+        - {name: cursor, in: query, required: false, schema: {type: string}}
+      responses:
+        '200': {description: Page of statement lines, content: {application/json: {schema: {$ref: '#/components/schemas/StatementPage'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /app/savings:
+    get:
+      operationId: getAppSavings
+      tags: [app]
+      description: The same savings goals as GET /customer/savings.
+      security:
+        - appBearer: []
+      responses:
+        '200': {description: Goals, content: {application/json: {schema: {$ref: '#/components/schemas/Goals'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /app/insights:
+    get:
+      operationId: getAppInsights
+      tags: [app]
+      description: The same month of insights as GET /customer/insights (this month or up to 12 months back), including the cached checked summary.
+      security:
+        - appBearer: []
+      parameters:
+        - {name: month, in: query, required: false, schema: {type: string, pattern: '^[0-9]{4}-[0-9]{2}$'}}
+      responses:
+        '200': {description: Insights, content: {application/json: {schema: {$ref: '#/components/schemas/Insights'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
   /app/devices:
     get:
       operationId: listAppDevices
@@ -1096,26 +1140,7 @@ paths:
           description: Page of statement lines
           content:
             application/json:
-              schema:
-                type: object
-                required: [items, nextCursor]
-                properties:
-                  nextCursor: {type: [string, 'null']}
-                  items:
-                    type: array
-                    items:
-                      type: object
-                      required: [id, kind, status, amountKobo, deltaKobo, title, at]
-                      properties:
-                        id: {$ref: '#/components/schemas/Id'}
-                        kind: {enum: [OPENING, TRANSFER_OUT, TRANSFER_IN, BILL, SAVINGS_DEPOSIT, SAVINGS_WITHDRAWAL, LOAN_DISBURSEMENT, LOAN_REPAYMENT]}
-                        status: {enum: [POSTED, DECLINED, PENDING, FAILED]}
-                        amountKobo: {type: integer, format: int64, minimum: 1}
-                        deltaKobo: {type: integer, format: int64}
-                        title: {type: string}
-                        detail: {type: [string, 'null']}
-                        reference: {type: [string, 'null']}
-                        at: {type: string, format: date-time}
+              schema: {$ref: '#/components/schemas/StatementPage'}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
   /customer/statement/period:
@@ -2163,6 +2188,26 @@ components:
         csrfToken: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
         idleUntil: {type: string, format: date-time}
         absoluteUntil: {type: string, format: date-time}
+    StatementPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        nextCursor: {type: [string, 'null']}
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, kind, status, amountKobo, deltaKobo, title, at]
+            properties:
+              id: {$ref: '#/components/schemas/Id'}
+              kind: {enum: [OPENING, TRANSFER_OUT, TRANSFER_IN, BILL, SAVINGS_DEPOSIT, SAVINGS_WITHDRAWAL, LOAN_DISBURSEMENT, LOAN_REPAYMENT]}
+              status: {enum: [POSTED, DECLINED, PENDING, FAILED]}
+              amountKobo: {type: integer, format: int64, minimum: 1}
+              deltaKobo: {type: integer, format: int64}
+              title: {type: string}
+              detail: {type: [string, 'null']}
+              reference: {type: [string, 'null']}
+              at: {type: string, format: date-time}
     AppSignIn:
       type: object
       additionalProperties: false

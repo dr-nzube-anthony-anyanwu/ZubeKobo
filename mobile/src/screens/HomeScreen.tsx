@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { ActionTile } from "@/components/ActionTile";
 import { ActivityRow } from "@/components/ActivityRow";
 import { BalanceCard } from "@/components/BalanceCard";
+import { ConnectedActivity } from "@/components/ConnectedActivity";
 import { ConnectedWallet } from "@/components/ConnectedWallet";
 import { FixtureGate } from "@/components/FixtureGate";
 import { AppText } from "@/components/ui/AppText";
@@ -38,15 +39,16 @@ export function HomeScreen() {
       {session?.mode === "native" ? (
         <>
           <ConnectedWallet />
-          <AppText variant="small">
-            Below and in the other tabs is still the sample payday story. Your own activity, savings and insights come to
-            the app in the next step.
-          </AppText>
+          <View style={styles.actions}>
+            <ActionTile label="Activity" icon="receipt" onPress={() => router.navigate("/payments")} />
+            <ActionTile label="Savings" icon="save" onPress={() => router.navigate("/savings")} />
+            <ActionTile label="Insights" icon="chart" onPress={() => router.navigate("/insights")} />
+          </View>
+          <ConnectedActivity compact />
         </>
-      ) : null}
-
+      ) : (
       <FixtureGate>
-        {session?.mode === "native" ? null : <BalanceCard />}
+        <BalanceCard />
 
         <View style={styles.actions}>
           <ActionTile label="Send" icon="send" onPress={() => router.navigate("/payments")} />
@@ -96,6 +98,7 @@ export function HomeScreen() {
           ))}
         </Card>
       </FixtureGate>
+      )}
     </Screen>
   );
 }

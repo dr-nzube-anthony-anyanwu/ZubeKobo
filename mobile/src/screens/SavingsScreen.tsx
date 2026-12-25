@@ -1,17 +1,27 @@
 import { StyleSheet, View } from "react-native";
 
+import { ConnectedSavings } from "@/components/ConnectedSavings";
 import { FixtureGate } from "@/components/FixtureGate";
 import { AppText } from "@/components/ui/AppText";
 import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { Screen } from "@/components/ui/Screen";
+import { useAuth } from "@/lib/auth/AuthProvider";
 import { usePreview } from "@/fixtures/PreviewProvider";
 import { laptopGoal } from "@/fixtures/story";
 import { formatKobo, HIDDEN_AMOUNT, percentOf, spokenKobo } from "@/lib/money";
 import { colors, radius, space } from "@/theme";
 
 export function SavingsScreen() {
+  const { session } = useAuth();
   const { state, totals } = usePreview();
+  if (session?.mode === "native") {
+    return (
+      <Screen>
+        <ConnectedSavings />
+      </Screen>
+    );
+  }
   const pct = percentOf(totals.savedKobo, laptopGoal.targetKobo);
   const toGo = laptopGoal.targetKobo - totals.savedKobo;
   const money = (kobo: number) => (state.hidden ? HIDDEN_AMOUNT : formatKobo(kobo));

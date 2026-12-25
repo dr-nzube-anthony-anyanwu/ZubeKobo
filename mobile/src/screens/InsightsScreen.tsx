@@ -1,9 +1,11 @@
 import { StyleSheet, View } from "react-native";
 
+import { ConnectedInsights } from "@/components/ConnectedInsights";
 import { FixtureGate } from "@/components/FixtureGate";
 import { AppText } from "@/components/ui/AppText";
 import { Card } from "@/components/ui/Card";
 import { Screen } from "@/components/ui/Screen";
+import { useAuth } from "@/lib/auth/AuthProvider";
 import { allocationInsight, OPENING_KOBO } from "@/fixtures/story";
 import { formatKobo, percentOf, spokenKobo } from "@/lib/money";
 import { colors, radius, space } from "@/theme";
@@ -13,6 +15,14 @@ import { colors, radius, space } from "@/theme";
 const barColors = [colors.emerald, colors.leaf, "#8AA79E"] as const;
 
 export function InsightsScreen() {
+  const { session } = useAuth();
+  if (session?.mode === "native") {
+    return (
+      <Screen>
+        <ConnectedInsights />
+      </Screen>
+    );
+  }
   const parts = allocationInsight.split.map((p, i) => ({
     ...p,
     pct: percentOf(p.kobo, OPENING_KOBO),
