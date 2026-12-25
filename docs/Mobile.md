@@ -345,6 +345,6 @@ This changes the backend and its security setup, so each step needs your approva
 
 | Check on the phone | Result |
 |---|---|
-| Payments › Share statement for this month opens the share sheet; the file opens in a spreadsheet app with the right lines | Untested |
+| Payments › Share statement for this month opens the share sheet; the file opens in a spreadsheet app with the right lines | Pass (owner, Galaxy Note 10+, Expo Go, 25 Dec 2026: "share statement, it works"; which app opened the file not recorded) |
 | Earlier month works; Later stops at this month | Untested |
 | Verify Tier 2 with the camera: preview, Take picture freezes it, Retake works, submitting approves | Untested |
