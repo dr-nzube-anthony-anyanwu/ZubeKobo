@@ -4,8 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { ActionTile } from "@/components/ActionTile";
 import { ActivityRow } from "@/components/ActivityRow";
 import { BalanceCard } from "@/components/BalanceCard";
-import { ConnectedActivity } from "@/components/ConnectedActivity";
-import { ConnectedWallet } from "@/components/ConnectedWallet";
+import { ConnectedHome } from "@/components/ConnectedHome";
 import { FixtureGate } from "@/components/FixtureGate";
 import { AppText } from "@/components/ui/AppText";
 import { Card } from "@/components/ui/Card";
@@ -21,6 +20,7 @@ const activityIcon = { credit: "arrowDown", bill: "bolt", saving: "laptop" } as 
 export function HomeScreen() {
   const { state, totals } = usePreview();
   const { session } = useAuth();
+  if (session?.mode === "native") return <ConnectedHome />;
   return (
     <Screen edges={["top", "left", "right"]}>
       <View>
@@ -28,26 +28,11 @@ export function HomeScreen() {
           Hi, {session ? session.displayName : sampleWallet.name}
         </AppText>
         <AppText variant="small">
-          {session?.mode === "native"
-            ? "Your ZubeKobo wallet. Fictional money only."
-            : session
-              ? "Practice sign-in · sample wallet. No real money moves."
-              : "Sample funds. No real money moves."}
+          {session ? "Practice sign-in · sample wallet. No real money moves." : "Sample funds. No real money moves."}
         </AppText>
       </View>
 
-      {session?.mode === "native" ? (
-        <>
-          <ConnectedWallet />
-          <View style={styles.actions}>
-            <ActionTile label="Send money" icon="send" onPress={() => router.push("/send")} />
-            <ActionTile label="Pay bills" icon="bolt" onPress={() => router.push("/bills")} />
-            <ActionTile label="Activity" icon="receipt" onPress={() => router.navigate("/payments")} />
-            <ActionTile label="Savings" icon="save" onPress={() => router.navigate("/savings")} />
-          </View>
-          <ConnectedActivity compact />
-        </>
-      ) : (
+      {/* Practice mode: the sample payday story. */}
       <FixtureGate>
         <BalanceCard />
 
@@ -99,7 +84,6 @@ export function HomeScreen() {
           ))}
         </Card>
       </FixtureGate>
-      )}
     </Screen>
   );
 }

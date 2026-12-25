@@ -49,7 +49,7 @@ function lagosClock(iso: string): string {
 
 /**
  * Words for an approval refusal (nothing was sent), as on the web. Null when the answer is not one.
- * setUp: the customer has no PIN yet (created on the website, in Security).
+ * setUp: the customer has no PIN yet (created in Profile › Security, or on the website).
  */
 export function refusal(status: number, body: unknown): { text: string; code: string; setUp?: boolean; locked?: boolean } | null {
   const data = (body ?? {}) as Problem;
@@ -67,13 +67,13 @@ export function refusal(status: number, body: unknown): { text: string; code: st
         code: data.code,
         locked: true,
         text: data.recoveryRequired
-          ? "Approvals are locked after repeated wrong attempts. Ask for a PIN reset in Security on the website."
+          ? "Approvals are locked after repeated wrong attempts. Ask for a PIN reset in Profile › Security."
           : `Approvals are locked after five wrong attempts. Try again after ${data.retryAt ? lagosClock(data.retryAt) : "15 minutes"}. Nothing was sent.`,
       };
     case "FROZEN":
-      return { code: data.code, text: "Outgoing payments are frozen. Unfreeze them in Security on the website. Money can still come in." };
+      return { code: data.code, text: "Outgoing payments are frozen. Unfreeze them in Profile › Security. Money can still come in." };
     case "PIN_SETUP_REQUIRED":
-      return { code: data.code, setUp: true, text: "Create your transaction PIN first, in Security on the website. It approves payments." };
+      return { code: data.code, setUp: true, text: "Create your transaction PIN first, in Profile › Security. It approves payments." };
     case "SECURITY_UNAVAILABLE":
       return { code: data.code, text: "Approvals are unavailable right now, so nothing was sent. Please try again later." };
     default:
@@ -85,7 +85,7 @@ export function refusal(status: number, body: unknown): { text: string; code: st
 export function declineText(reason: string | null | undefined, limits?: { remainingKobo?: number; perPaymentKobo?: number }): string {
   switch (reason) {
     case "LIMIT_UNVERIFIED":
-      return "Finish setup on the website to start sending money.";
+      return "Finish setup in Profile › Verify to start sending money.";
     case "LIMIT_SINGLE":
       return limits?.perPaymentKobo !== undefined
         ? `That is more than your per-payment limit of ${formatKobo(limits.perPaymentKobo)}.`
@@ -107,7 +107,7 @@ export function reviewProblem(status: number, body: unknown, kind: "transfer" | 
   if (kind === "transfer" && status === 404) return "We couldn’t confirm this ZubeKobo account. Check the number and try again.";
   if (data.code === "SELF_TRANSFER") return "That is your own account number. Enter someone else’s.";
   if (data.code === "RATE_LIMITED" || status === 429) return "Too many lookups. Please wait a few minutes and try again.";
-  if (data.code === "TIER_REQUIRED") return "Finish setup on the website to start sending money.";
+  if (data.code === "TIER_REQUIRED") return "Finish setup in Profile › Verify to start sending money.";
   if (status === 404) return "Bills aren’t available right now. Your wallet is unaffected.";
   if (status >= 500 || status === 0) return "ZubeKobo is busy right now. Nothing was sent. Please try again.";
   return kind === "transfer" ? "We could not prepare that transfer. Check the details and try again." : "We could not prepare that bill payment. Check the details and try again.";
@@ -189,4 +189,95 @@ export function uuidFrom(bytes: Uint8Array): string {
   b[8] = (b[8]! & 0x3f) | 0x80;
   const hex = b.map((x) => x.toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+// ---- M8.5: the other actions the website offers ------------------------------------------------------
+
+const problems: Record<string, string> = {
+  INSUFFICIENT_FUNDS: "There is not enough available for that. Money on hold or in savings is not available to spend.",
+  GOAL_NOT_EMPTY: "Withdraw everything from the goal before closing it.",
+  NOT_AVAILABLE: "That is already closed.",
+  OVERPAYMENT: "That is more than you owe. Enter the outstanding amount or less.",
+  LOAN_OUTSTANDING: "You already have a loan. Repay it before borrowing again.",
+  TIER_REQUIRED: "That needs a higher verification tier. Finish setup in Verify.",
+  KEY_CONFLICT: "That was already done with different details. Check your records before trying again.",
+  APPLICATION_OPEN: "You already have an application being checked.",
+  ALREADY_DECIDED: "That has already been decided.",
+  NOT_FOUND: "We couldn’t find that. It may already be gone.",
+  REAUTH_REQUIRED: "Enter your password again to continue.",
+  REAUTH_FAILED: "That password isn’t right.",
+  INTENT_EXPIRED: "That review expired, so nothing was sent. Please start again.",
+  RATE_LIMITED: "Too many attempts. Please wait a few minutes and try again.",
+  INVALID_INPUT: "Please check your details and try again.",
+  MALFORMED: "Please check your details and try again.",
+};
+
+const ineligible: Record<string, string> = {
+  TIER_REQUIRED: "Loans need Tier 2 · Plus or higher.",
+  LOAN_OUTSTANDING: "You already have a loan. Repay it before borrowing again.",
+  AMOUNT_OUT_OF_RANGE: "Choose an amount between ₦5,000 and ₦100,000.",
+  TERM_OUT_OF_RANGE: "Choose between 1 and 6 months.",
+};
+
+const pinProblems: Record<string, string> = {
+  SIX_DIGITS: "A PIN is exactly six digits.",
+  TOO_SIMPLE: "That PIN is too easy to guess. Avoid repeats, runs and common choices.",
+};
+
+/** Words for any refused request, as on the web. */
+export function problemText(status: number, body: unknown, fallback = "That could not be completed. Please try again."): string {
+  const data = (body ?? {}) as Problem;
+  if (data.code === "LOAN_INELIGIBLE" && data.reason && ineligible[data.reason]) return ineligible[data.reason]!;
+  if (data.code === "PIN_INVALID") return pinProblems[data.reason ?? ""] ?? pinProblems.SIX_DIGITS!;
+  if (data.code === "PASSWORD_REJECTED") return "Please choose a stronger password.";
+  const approval = refusal(status, data);
+  if (approval) return approval.text;
+  if (data.code && problems[data.code]) return problems[data.code]!;
+  if (status === 0) return "We could not reach ZubeKobo. Check the USB connection and that ZubeKobo is running.";
+  if (status === 429) return problems.RATE_LIMITED!;
+  if (status >= 500) return "ZubeKobo is busy right now. Please try again in a moment.";
+  return fallback;
+}
+
+export type ActionOutcome =
+  | { kind: "ok"; status: number; body: unknown }
+  /** Approval refused (wrong PIN, locked, frozen, no PIN): nothing happened; the same key may be retried. */
+  | { kind: "refused"; text: string; setUp: boolean }
+  /** No trustworthy answer: retry with the same key, which can never act twice. */
+  | { kind: "uncertain" }
+  | { kind: "failed"; text: string };
+
+/** Reads the answer to any app write. Only 2xx is success; nothing else is guessed. */
+export function readAction(status: number, body: unknown, fallback?: string): ActionOutcome {
+  const approval = refusal(status, body);
+  if (approval && approval.code !== "APPROVAL_REQUIRED") return { kind: "refused", text: approval.text, setUp: !!approval.setUp };
+  if (status === 0 || status >= 500) return { kind: "uncertain" };
+  if (status >= 200 && status < 300) return { kind: "ok", status, body };
+  return { kind: "failed", text: problemText(status, body, fallback) };
+}
+
+// ---- QR codes and sharing (the web's exact formats) ----------------------------------------------
+
+const QR = /^ZK1:NGN:([0-9]{10})$/;
+
+/** The personal QR payload: version, currency and number only. No name, amount, URL or token. */
+export function accountQrPayload(number: string): string {
+  if (!/^[0-9]{10}$/.test(number)) throw new Error("Not an account number");
+  return `ZK1:NGN:${number}`;
+}
+
+/** The number inside a scanned code, only for this exact format. URLs and anything else give null. */
+export function parseAccountQr(text: string): string | null {
+  const match = QR.exec(text.trim());
+  return match ? (match[1] ?? null) : null;
+}
+
+/** What a customer can paste into a message. Always says it is a simulation. */
+export function shareText(name: string, number: string): string {
+  return `Send to ${name} on ZubeKobo\nAccount number ${number}\nSimulation only. Use within ZubeKobo. No real money moves.`;
+}
+
+/** A receipt as plain text for sharing. Says it is simulated; never includes a balance. */
+export function receiptText(lines: [string, string][], title: string): string {
+  return [`ZubeKobo · ${title}`, ...lines.map(([k, v]) => `${k}: ${v}`), "Simulated receipt. No real money moved."].join("\n");
 }

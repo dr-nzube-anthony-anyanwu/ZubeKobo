@@ -279,7 +279,7 @@ function BillResult({ bill, replay, limits, onAnother }: { bill: BillReceipt; re
   const waiting = bill.state === "PENDING";
   return (
     <Card style={styles.gap} accessibilityLiveRegion="polite">
-      <View style={[styles.badge, { backgroundColor: paid ? colors.leaf : waiting ? colors.warningBg : colors.errorBg }]}>
+      <View style={[styles.badge, { backgroundColor: paid ? colors.mint : waiting ? colors.warningBg : colors.errorBg }]}>
         <Icon name={paid ? "check" : "bolt"} size={26} color={paid ? colors.emerald : waiting ? colors.warning : colors.error} />
       </View>
       <AppText variant="title" accessibilityRole="header">
@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     backgroundColor: colors.white,
   },
-  meterOn: { borderColor: colors.emerald, backgroundColor: colors.leaf },
+  meterOn: { borderColor: colors.emerald, backgroundColor: colors.mint },
   meterText: { flex: 1, gap: 2 },
   badge: { width: 52, height: 52, borderRadius: radius.control, alignItems: "center", justifyContent: "center" },
   rows: { backgroundColor: colors.ivory, borderRadius: 16, paddingHorizontal: space.md, paddingVertical: space.xs },

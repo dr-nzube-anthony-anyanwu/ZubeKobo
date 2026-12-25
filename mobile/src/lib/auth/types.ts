@@ -25,7 +25,7 @@ export type AuthResult = { ok: true; session: AuthSession } | { ok: false; error
 
 export interface AuthClient {
   readonly mode: AuthSession["mode"];
-  /** False for the native client: accounts are created on the web until an app registration route exists. */
+  /** Whether this client can create accounts (practice: yes; native: yes since M8.5, given a random id source). */
   readonly canRegister: boolean;
   /** Creates the account and then signs in, as the web app does. */
   register(input: Registration): Promise<AuthResult>;

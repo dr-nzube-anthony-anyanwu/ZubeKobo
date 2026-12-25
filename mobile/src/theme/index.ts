@@ -5,6 +5,8 @@ export const colors = {
   emerald: "#063F36",
   lime: "#C1F446",
   leaf: "#9BD91F",
+  /** Pale lime for selected and success backgrounds, always with dark text. */
+  mint: "#EAF7C8",
   ivory: "#FAF8F2",
   ink: "#082F29",
   white: "#FFFFFF",

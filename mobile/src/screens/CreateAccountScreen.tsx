@@ -5,6 +5,7 @@ import type { TextInput } from "react-native";
 import { FormAlert } from "@/components/FormAlert";
 import { OutcomePicker } from "@/components/OutcomePicker";
 import { PracticeNotice } from "@/components/PracticeNotice";
+import { ConnectedNotice } from "@/components/ConnectedNotice";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -78,7 +79,7 @@ export function CreateAccountScreen() {
         Create your account
       </AppText>
       <AppText variant="small">Choose a display name and a unique password. Use sample details here.</AppText>
-      <PracticeNotice />
+      {client.mode === "native" ? <ConnectedNotice /> : <PracticeNotice />}
       <Field
         label="Display name"
         hint="What ZubeKobo calls you. Up to 60 characters."
@@ -129,7 +130,7 @@ export function CreateAccountScreen() {
       <FormAlert message={alert} />
       <Button label={busy ? "Creating your account…" : "Create account"} icon="arrowRight" disabled={busy} onPress={submit} />
       <Button label="Already have an account? Sign in" tone="quiet" onPress={() => router.replace("/sign-in")} />
-      <OutcomePicker />
+      {client.mode === "practice" ? <OutcomePicker /> : null}
     </Screen>
   );
 }

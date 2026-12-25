@@ -1,11 +1,16 @@
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import * as Clipboard from "expo-clipboard";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Animated, Pressable, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import type { AppSelf, Limits, NativeAuth } from "@/lib/auth/native";
 import { useConnectedRead } from "@/lib/auth/useConnectedRead";
-import { formatKobo, groupAccountNumber, spokenKobo } from "@/lib/money";
+import { Icon } from "@/components/ui/Icon";
+import { formatKobo, groupAccountNumber, HIDDEN_AMOUNT, spokenKobo } from "@/lib/money";
+import { buzz } from "@/lib/useAction";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 import { colors, fonts, space } from "@/theme";
 
 const tierNames: Record<string, string> = {
@@ -23,6 +28,20 @@ async function loadWallet(client: NativeAuth) {
 // The customer's real wallet from the Java service, read-only. Java computes every figure; the app shows it.
 export function ConnectedWallet() {
   const read = useConnectedRead(loadWallet);
+  // M8.6: hide amounts (also from TalkBack) with a short fade, and copy the account number.
+  const [hidden, setHidden] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const reduced = useReducedMotion();
+  const [fade] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (reduced) {
+      fade.setValue(1);
+      return;
+    }
+    fade.setValue(0);
+    Animated.timing(fade, { toValue: 1, duration: 220, useNativeDriver: true }).start();
+  }, [hidden, reduced, fade]);
+  const money = (kobo: number) => (hidden ? HIDDEN_AMOUNT : formatKobo(kobo));
 
   if (read.status === "loading" && !read.data) {
     return (
@@ -57,27 +76,59 @@ export function ConnectedWallet() {
           {tierNames[limits.tier] ?? limits.tier}
         </AppText>
       </View>
-      <View accessible accessibilityLabel={`Available, ${spokenKobo(w.availableKobo)}`}>
-        <AppText variant="label" style={styles.muted}>
-          Available now
-        </AppText>
-        <AppText variant="amount" style={styles.amount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
-          {formatKobo(w.availableKobo)}
-        </AppText>
+      <View style={styles.top}>
+        <View style={styles.flex} accessible accessibilityLabel={hidden ? "Available balance hidden" : `Available, ${spokenKobo(w.availableKobo)}`}>
+          <AppText variant="label" style={styles.muted}>
+            Available now
+          </AppText>
+          <Animated.View style={{ opacity: fade }}>
+            <AppText variant="amount" style={styles.amount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
+              {money(w.availableKobo)}
+            </AppText>
+          </Animated.View>
+        </View>
+        <Pressable
+          onPress={() => {
+            buzz("tap");
+            setHidden((h) => !h);
+          }}
+          accessibilityRole="switch"
+          accessibilityLabel="Hide balances"
+          accessibilityState={{ checked: hidden }}
+          style={styles.iconButton}
+        >
+          <Icon name={hidden ? "eye" : "eyeOff"} color={colors.lime} />
+        </Pressable>
       </View>
-      <View accessible accessibilityLabel={`You can send ${spokenKobo(limits.remainingKobo)} more today, up to ${spokenKobo(limits.perPaymentKobo)} per payment`}>
+      <View accessible accessibilityLabel={hidden ? "Daily allowance hidden" : `You can send ${spokenKobo(limits.remainingKobo)} more today, up to ${spokenKobo(limits.perPaymentKobo)} per payment`}>
         <AppText variant="label" style={styles.muted}>
           Left to send today
         </AppText>
         <AppText variant="amount" style={styles.small}>
-          {formatKobo(limits.remainingKobo)}
+          {money(limits.remainingKobo)}
         </AppText>
       </View>
-      <View style={styles.account} accessible accessibilityLabel={`Account number ${w.accountNumber.split("").join(" ")}`}>
-        <AppText variant="label" style={styles.muted}>
-          Account
-        </AppText>
-        <AppText style={styles.accountText}>{groupAccountNumber(w.accountNumber)}</AppText>
+      <View style={[styles.account, styles.top]}>
+        <View style={styles.flex} accessible accessibilityLabel={`Account number ${w.accountNumber.split("").join(" ")}`}>
+          <AppText variant="label" style={styles.muted}>
+            Account
+          </AppText>
+          <AppText style={styles.accountText}>{groupAccountNumber(w.accountNumber)}</AppText>
+        </View>
+        <Pressable
+          onPress={() =>
+            void Clipboard.setStringAsync(w.accountNumber).then(() => {
+              buzz("tap");
+              setCopied(true);
+              setTimeout(() => setCopied(false), 2000);
+            })
+          }
+          accessibilityRole="button"
+          accessibilityLabel={copied ? "Account number copied" : "Copy account number"}
+          style={styles.iconButton}
+        >
+          <Icon name={copied ? "check" : "copy"} color={colors.lime} />
+        </Pressable>
       </View>
     </Card>
   );
@@ -85,6 +136,9 @@ export function ConnectedWallet() {
 
 const styles = StyleSheet.create({
   card: { gap: space.md },
+  top: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  flex: { flex: 1 },
+  iconButton: { minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 24 },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm + 4 },
   tier: { alignSelf: "flex-start", backgroundColor: colors.lime, borderRadius: 999, paddingHorizontal: space.sm + 4, paddingVertical: space.xs },
   muted: { color: colors.onEmeraldMuted },

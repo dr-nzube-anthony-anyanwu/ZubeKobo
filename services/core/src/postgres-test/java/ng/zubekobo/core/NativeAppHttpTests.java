@@ -156,7 +156,7 @@ class NativeAppHttpTests extends CustomerHttpTest {
         assertThat(send(writeWithBearer).statusCode()).isEqualTo(403);
         assertThat(get("/api/v1/customer/me", web.cookie()).statusCode()).isEqualTo(200);
         // Unknown routes and query strings are refused.
-        assertThat(appGet("/payments", phone.access()).statusCode()).isIn(401, 403, 404);
+        assertThat(appGet("/staff", phone.access()).statusCode()).isIn(401, 403, 404);
         assertThat(appGet("/me?x=1", phone.access()).statusCode()).isEqualTo(400);
     }
 

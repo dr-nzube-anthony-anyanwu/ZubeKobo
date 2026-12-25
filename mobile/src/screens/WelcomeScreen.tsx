@@ -55,18 +55,12 @@ export function WelcomeScreen() {
         </View>
       </View>
       <View style={styles.actions}>
-        {connected ? (
-          <Button label="Sign in" icon="arrowRight" onPress={() => router.push("/sign-in")} />
-        ) : (
-          <>
-            <Button label="Create account" icon="arrowRight" onPress={() => router.push("/create-account")} />
-            <Button label="Sign in" tone="onDark" onPress={() => router.push("/sign-in")} />
-          </>
-        )}
+        <Button label="Create account" icon="arrowRight" onPress={() => router.push("/create-account")} />
+        <Button label="Sign in" tone="onDark" onPress={() => router.push("/sign-in")} />
         <Button label="Explore a payday" tone="onDarkQuiet" onPress={explore} hint="Opens a sample wallet without signing in" />
         <AppText variant="small" style={styles.note}>
           {connected
-            ? "Connected to ZubeKobo on your computer. New here? Create your account in the web app first. Fictional money only."
+            ? "Connected to ZubeKobo on your computer. Fictional money only."
             : "Sample funds. No real money moves. Sign-in is practice only in this version."}
         </AppText>
       </View>

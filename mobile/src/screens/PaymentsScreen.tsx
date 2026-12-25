@@ -1,7 +1,10 @@
+import { useState } from "react";
 import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
 import { ConnectedActivity } from "@/components/ConnectedActivity";
+import { HoldsCard } from "@/components/HoldsCard";
+import { RecentTransfers } from "@/components/RecentTransfers";
 import { FixtureGate } from "@/components/FixtureGate";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
@@ -23,14 +26,7 @@ export function PaymentsScreen() {
   // never be mistaken for a real payment.
   if (session?.mode === "native") {
     return (
-      <Screen>
-        <View style={styles.moneyActions}>
-          <Button label="Send money" icon="send" onPress={() => router.push("/send")} />
-          <Button label="Pay bills" icon="bolt" tone="secondary" onPress={() => router.push("/bills")} />
-        </View>
-        <ConnectedActivity />
-        <Button label="How Shield reviews a transfer" icon="shield" tone="quiet" onPress={() => router.push("/shield")} />
-      </Screen>
+      <ConnectedPayments />
     );
   }
   const held = state.held;
@@ -110,8 +106,31 @@ function Total({ label, value, tone }: { label: string; value: string; tone?: "w
   );
 }
 
+// M8.5: the Payments hub in connected mode: every way to move money, then Shield checks, recent transfers
+// (each opens its receipt) and the full statement. Pull down to load it all again.
+function ConnectedPayments() {
+  const [round, setRound] = useState(0);
+  return (
+    <Screen onRefresh={() => setRound((r) => r + 1)}>
+      <View style={styles.moneyActions}>
+        <Button label="Send money" icon="send" onPress={() => router.push("/send")} />
+        <Button label="Receive money" icon="arrowDown" tone="secondary" onPress={() => router.push("/receive")} />
+        <Button label="Scan a QR code" icon="qr" tone="secondary" onPress={() => router.push("/scan")} />
+        <Button label="Pay bills" icon="bolt" tone="secondary" onPress={() => router.push("/bills")} />
+        <Button label="Saved recipients" icon="user" tone="quiet" onPress={() => router.push("/recipients")} />
+      </View>
+      <View key={round} style={styles.moneyActions}>
+        <HoldsCard />
+        <RecentTransfers />
+        <ConnectedActivity />
+      </View>
+      <Button label="How Shield reviews a transfer" icon="shield" tone="quiet" onPress={() => router.push("/shield")} />
+    </Screen>
+  );
+}
+
 const styles = StyleSheet.create({
-  moneyActions: { gap: space.sm },
+  moneyActions: { gap: space.sm + 4 },
   totals: {
     flexDirection: "row",
     flexWrap: "wrap",

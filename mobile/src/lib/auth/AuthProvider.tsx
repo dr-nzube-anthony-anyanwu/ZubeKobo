@@ -5,6 +5,7 @@ import { API_BASE } from "@/lib/api/config";
 import { createNativeAuth, deviceLabel, type NativeAuth } from "@/lib/auth/native";
 import { createPracticeAuth, type PracticeOutcome } from "@/lib/auth/practice";
 import { secureTokenStore } from "@/lib/auth/secureStore";
+import { newRequestKey } from "@/lib/pending";
 import type { AuthClient, AuthSession } from "@/lib/auth/types";
 
 // Who is signed in. Practice mode (the default) keeps everything in memory. Connected mode starts only
@@ -40,6 +41,7 @@ const nativeClient: NativeAuth | null = API_BASE
       fetch: (url, init) => fetch(url, init),
       store: secureTokenStore,
       deviceName: deviceLabel(Platform.OS === "android" ? "Android" : Platform.OS === "ios" ? "iPhone" : "Web", model()),
+      newId: newRequestKey,
     })
   : null;
 

@@ -18,6 +18,13 @@ export const iconPaths = {
   logout: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10",
   receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
   user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4.5-6 8-6s7 2 8 6",
+  // M8.5: from the web set, plus a QR and a lock drawn on the same grid.
+  loan: "m12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5",
+  search: "M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM20 20l-4-4",
+  bell: "M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4",
+  copy: "M9 9h11v11H9zM5 15H4V4h11v1",
+  qr: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2v2h-2zM18 14h2v2h-2z",
+  lock: "M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3",
 } as const;
 
 export type IconName = keyof typeof iconPaths;

@@ -258,7 +258,20 @@ class CustomerApi {
         return token;
     }
 
+    /**
+     * M8.5: set only by NativeApi, after it has checked the phone's bearer token is a live session. A
+     * request attribute cannot come from the client. With it, the web handlers below serve the app
+     * unchanged: the same checks, services and answers, without the browser's cookie and CSRF proof.
+     */
+    static final String APP_TOKEN = "zk.app.token";
+
+    private static String appToken(HttpServletRequest request) {
+        return request.getAttribute(APP_TOKEN) instanceof String token ? token : null;
+    }
+
     private String token(HttpServletRequest request) {
+        String app = appToken(request);
+        if (app != null) return app;
         String value = null;
         if (request.getCookies() != null) {
             for (var cookie : request.getCookies()) {
@@ -284,6 +297,8 @@ class CustomerApi {
 
     // An authenticated write needs the session cookie plus exactly one matching proof header.
     private String authorizedWrite(HttpServletRequest request) {
+        String app = appToken(request);
+        if (app != null) return app;  // a bearer token is no ambient credential, so there is nothing to forge
         String token = token(request);
         var proofs = Collections.list(request.getHeaders("X-CSRF-Token"));
         if (token == null || proofs.size() != 1 || !MessageDigest.isEqual(
@@ -391,6 +406,21 @@ class CustomerApi {
                 data.get("simulationAccepted").asBoolean()));
         if (retry > 0) throw new Limited(retry);
         // Generic on purpose: a taken username looks the same as a new account.
+        return ResponseEntity.status(202).body(Map.of("status", "ACCEPTED"));
+    }
+
+    /**
+     * M8.5: registration from the app. The same fields, screening, per-address budget and generic answer
+     * as the web; the browser's pre-authentication proof guards against cross-site forms, which cannot
+     * reach the app routes (they refuse Origin and Cookie headers).
+     */
+    ResponseEntity<Map<String, Object>> registerFromApp(HttpServletRequest request) {
+        var data = body(request, Set.of("requestId", "username", "displayName", "password", "simulationAccepted"));
+        UUID requestId = uuid(text(data, "requestId"));
+        if (!data.get("simulationAccepted").isBoolean()) throw new Malformed();
+        int retry = signup.register(peer(request), requestId, text(data, "username"), text(data, "displayName"),
+                text(data, "password"), data.get("simulationAccepted").asBoolean());
+        if (retry > 0) throw new Limited(retry);
         return ResponseEntity.status(202).body(Map.of("status", "ACCEPTED"));
     }
 
@@ -690,6 +720,8 @@ class CustomerApi {
 
     private String approve(String token, HttpServletRequest request, TransactionSecurity.Operation operation,
                            String subject, Map<String, Object> proof) {
+        // The phone approves with the PIN only: passkeys are bound to the website's origin.
+        if (appToken(request) != null && proof.containsKey("passkey")) throw new Malformed();
         return security.approve(token, preAuth.expectedOrigin(request), operation, subject, proof);
     }
 

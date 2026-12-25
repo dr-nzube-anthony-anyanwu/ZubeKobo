@@ -14,9 +14,10 @@ export type StatementPage = components["schemas"]["StatementPage"];
 export type Goals = components["schemas"]["Goals"];
 export type Insights = components["schemas"]["Insights"];
 
-export type AppReadPath = "/me" | "/limits" | "/devices" | "/statement" | "/savings" | "/insights" | "/beneficiaries" | "/billers"
-  | `/bills/${string}`;
-export type AppWritePath = "/transfer-intents" | `/transfer-intents/${string}/confirm` | "/bill-intents" | `/bill-intents/${string}/confirm`;
+// Every app route (contracts/openapi.yaml, the /app paths). A path always starts with "/"; query strings go
+// through queryString so values are encoded.
+export type AppReadPath = `/${string}`;
+export type AppWritePath = `/${string}`;
 
 /** The status and parsed body of a write. Status 0: no answer arrived (offline, timed out or cut off). */
 export type Answer = { status: number; body: unknown };
@@ -52,7 +53,7 @@ export type NativeAuth = AuthClient & {
   /** Signs another of the customer's phones out. False when it is not theirs or already ended. */
   revokeDevice(id: string): Promise<boolean>;
   /**
-   * M8.4: an authorized JSON POST. Never throws for an HTTP answer or a lost connection (status 0), only
+   * M8.4: an authorized JSON POST (no body when body is undefined). Never throws for an HTTP answer or a lost connection (status 0), only
    * SessionEnded. A confirmation sends its Idempotency-Key; a retry must send the same key.
    */
   post(path: AppWritePath, body: unknown, options?: { key?: string; timeoutMs?: number }): Promise<Answer>;
@@ -83,7 +84,14 @@ async function problem(response: Response): Promise<AuthError> {
   }
 }
 
-export function createNativeAuth({ base, fetch, store, deviceName }: { base: string; fetch: Fetch; store: TokenStore; deviceName: string }): NativeAuth {
+export function createNativeAuth({ base, fetch, store, deviceName, newId }: {
+  base: string;
+  fetch: Fetch;
+  store: TokenStore;
+  deviceName: string;
+  /** A random version 4 UUID, for a registration's requestId (M8.5). */
+  newId?: () => string;
+}): NativeAuth {
   let access: string | null = null;
   let refreshing: Promise<boolean> | null = null;
 
@@ -150,12 +158,20 @@ export function createNativeAuth({ base, fetch, store, deviceName }: { base: str
     return { mode: "native", username: self.username, displayName: self.displayName };
   }
 
-  return {
+  const client: NativeAuth = {
     mode: "native",
-    canRegister: false,
-    async register(): Promise<AuthResult> {
-      // There is no app registration route yet: accounts are created on the web.
-      return { ok: false, error: { kind: "unavailable" } };
+    canRegister: newId !== undefined,
+    // M8.5: the same registration as the web (fields, screening, budget, generic answer), then sign-in.
+    async register(input): Promise<AuthResult> {
+      if (!newId) return { ok: false, error: { kind: "unavailable" } };
+      let response: Response;
+      try {
+        response = await fetch(url("/registrations"), json({ requestId: newId(), ...input }));
+      } catch {
+        return { ok: false, error: { kind: "offline" } };
+      }
+      if (response.status !== 202) return { ok: false, error: await problem(response) };
+      return client.signIn({ username: input.username, password: input.password });
     },
     async signIn(input): Promise<AuthResult> {
       let response: Response;
@@ -195,9 +211,12 @@ export function createNativeAuth({ base, fetch, store, deviceName }: { base: str
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 30_000);
       try {
-        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        // undefined: no body at all (routes such as freeze or read-all refuse one).
+        const headers: Record<string, string> = body === undefined ? {} : { "Content-Type": "application/json" };
         if (options.key) headers["Idempotency-Key"] = options.key;
-        const response = await authorized(path, { method: "POST", headers, body: JSON.stringify(body), signal: controller.signal });
+        const init: RequestInit = { method: "POST", headers, signal: controller.signal };
+        if (body !== undefined) init.body = JSON.stringify(body);
+        const response = await authorized(path, init);
         let parsed: unknown = null;
         try {
           parsed = await response.json();
@@ -217,6 +236,7 @@ export function createNativeAuth({ base, fetch, store, deviceName }: { base: str
       return response.status === 200;
     },
   };
+  return client;
 }
 
 /** "Android phone (SM-N976B)", trimmed to what the server accepts (letters, digits, spaces and a little punctuation). */

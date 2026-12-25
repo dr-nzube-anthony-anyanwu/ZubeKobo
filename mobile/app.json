@@ -31,7 +31,21 @@
           "imageWidth": 160
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "ZubeKobo uses the camera only to read a ZubeKobo account QR code. Pictures stay on this phone.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "ZubeKobo can use Face ID to unlock the app. It never approves a payment."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -3,7 +3,6 @@ import { Text, useWindowDimensions, type ColorValue } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon, type IconName } from "@/components/ui/Icon";
-import { useAuth } from "@/lib/auth/AuthProvider";
 import { useReducedMotion } from "@/lib/useReducedMotion";
 import { colors, fonts } from "@/theme";
 
@@ -31,7 +30,6 @@ const tab = (title: string, icon: IconName) => ({
 // Five tabs with real local content. Back from any tab returns to Home, then to Welcome. No staff tab.
 export default function PreviewTabs() {
   const reduced = useReducedMotion();
-  const { session } = useAuth();
   const insets = useSafeAreaInsets();
   // The bar grows with the phone's text size so labels are never clipped: icon, label line, padding.
   const { fontScale } = useWindowDimensions();
@@ -59,7 +57,7 @@ export default function PreviewTabs() {
       }}
     >
       <Tabs.Screen name="home" options={{ ...tab("Home", "home"), headerShown: false }} />
-      <Tabs.Screen name="payments" options={session?.mode === "native" ? tab("Activity", "receipt") : tab("Payments", "send")} />
+      <Tabs.Screen name="payments" options={tab("Payments", "send")} />
       <Tabs.Screen name="savings" options={tab("Savings", "save")} />
       <Tabs.Screen name="insights" options={tab("Insights", "chart")} />
       <Tabs.Screen name="profile" options={tab("Profile", "user")} />

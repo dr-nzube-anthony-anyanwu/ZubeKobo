@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { declineText, normalizeAccountNumber, parsePending, readConfirm, refusal, reviewProblem, toKobo, uuidFrom } from "./pay.ts";
+import { accountQrPayload, declineText, normalizeAccountNumber, parseAccountQr, parsePending, problemText, readAction, readConfirm, receiptText, refusal, reviewProblem, shareText, toKobo, uuidFrom } from "./pay.ts";
 
 test("naira typed by a person becomes integer kobo", () => {
   assert.equal(toKobo("1500"), 150_000);
@@ -42,6 +42,7 @@ test("only a definite answer settles a confirmation", () => {
 });
 
 test("declines and review problems are worded as on the web", () => {
+  assert.equal(declineText("LIMIT_UNVERIFIED"), "Finish setup in Profile › Verify to start sending money.");
   assert.equal(declineText("INSUFFICIENT_FUNDS"), "You do not have enough in your wallet for that payment.");
   assert.equal(declineText("LIMIT_DAILY", { remainingKobo: 500_000 }), "That would go over your daily limit. You can still send ₦5,000.00 today.");
   assert.match(reviewProblem(404, null, "transfer"), /couldn’t confirm this ZubeKobo account/);
@@ -63,4 +64,30 @@ test("idempotency keys are version 4 UUIDs", () => {
   const key = uuidFrom(new Uint8Array(16).fill(255));
   assert.match(key, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.throws(() => uuidFrom(new Uint8Array(15)));
+});
+
+test("M8.5: any write is read the same careful way", () => {
+  assert.deepEqual(readAction(201, { id: "x" }), { kind: "ok", status: 201, body: { id: "x" } });
+  assert.equal(readAction(204, null).kind, "ok");
+  assert.deepEqual(readAction(0, null), { kind: "uncertain" });
+  assert.deepEqual(readAction(502, null), { kind: "uncertain" });
+  assert.equal(readAction(403, { code: "INVALID_PIN", attemptsRemaining: 2 }).kind, "refused");
+  assert.deepEqual(readAction(428, { code: "PIN_SETUP_REQUIRED" }), {
+    kind: "refused",
+    text: "Create your transaction PIN first, in Profile › Security. It approves payments.",
+    setUp: true,
+  });
+  assert.deepEqual(readAction(422, { code: "GOAL_NOT_EMPTY" }), { kind: "failed", text: "Withdraw everything from the goal before closing it." });
+  assert.equal(problemText(422, { code: "LOAN_INELIGIBLE", reason: "TIER_REQUIRED" }), "Loans need Tier 2 · Plus or higher.");
+  assert.match(problemText(422, { code: "PIN_INVALID", reason: "TOO_SIMPLE" }), /too easy/);
+  assert.equal(problemText(403, { code: "REAUTH_FAILED" }), "That password isn’t right.");
+});
+
+test("M8.5: QR codes use the web's exact ZK1 format", () => {
+  assert.equal(accountQrPayload("0804625193"), "ZK1:NGN:0804625193");
+  assert.equal(parseAccountQr("ZK1:NGN:0804625193"), "0804625193");
+  for (const bad of ["https://evil.example/ZK1:NGN:0804625193", "ZK1:NGN:080462519", "ZK2:NGN:0804625193", "ZK1:USD:0804625193"]) assert.equal(parseAccountQr(bad), null, bad);
+  assert.throws(() => accountQrPayload("12"));
+  assert.match(shareText("Ada", "0804625193"), /Simulation only/);
+  assert.match(receiptText([["Amount", "₦1.00"]], "Transfer successful"), /Simulated receipt/);
 });

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZubeKobo local banking simulation
-  version: 1.15.0
+  version: 1.16.0
   description: All operations use no-store and return X-Trace-Id. Only history, the customer statements and the Command overview, activity and audit reads accept query parameters. Only transfer submission, customer registration and customer login accept a body. Customer operations need zubekobo.customers.enabled and a provisioned database. Command operations need zubekobo.command.enabled.
 servers:
   - url: http://127.0.0.1:8080/api/v1
@@ -303,17 +303,6 @@ paths:
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
-  /app/savings:
-    get:
-      operationId: getAppSavings
-      tags: [app]
-      description: The same savings goals as GET /customer/savings.
-      security:
-        - appBearer: []
-      responses:
-        '200': {description: Goals, content: {application/json: {schema: {$ref: '#/components/schemas/Goals'}}}}
-        '401': {$ref: '#/components/responses/Error'}
-        '403': {$ref: '#/components/responses/Error'}
   /app/insights:
     get:
       operationId: getAppInsights
@@ -326,17 +315,6 @@ paths:
       responses:
         '200': {description: Insights, content: {application/json: {schema: {$ref: '#/components/schemas/Insights'}}}}
         '400': {$ref: '#/components/responses/Error'}
-        '401': {$ref: '#/components/responses/Error'}
-        '403': {$ref: '#/components/responses/Error'}
-  /app/beneficiaries:
-    get:
-      operationId: listAppBeneficiaries
-      tags: [app]
-      description: 'M8.4: the same saved recipients as GET /customer/beneficiaries (read-only on the phone).'
-      security:
-        - appBearer: []
-      responses:
-        '200': {description: Saved recipients, content: {application/json: {schema: {$ref: '#/components/schemas/BeneficiaryList'}}}}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
   /app/transfer-intents:
@@ -476,6 +454,665 @@ paths:
       responses:
         '200': {description: Bill, content: {application/json: {schema: {$ref: '#/components/schemas/BillReceipt'}}}}
         '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  # M8.5: the routes below mirror their /customer twins exactly (same Java handlers) with appBearer
+  # instead of the browser session, and the PIN as the only approval (passkey proofs are refused).
+  /app/registrations:
+    post:
+      operationId: appRegisterCustomer
+      tags: [app]
+      description: >-
+        M8.5: registration from the app, with the same fields, screening, per-address budget and generic answer as
+        POST /customer/registrations but no browser pre-authentication (app routes refuse Cookie and Origin headers,
+        and a bearer token here is refused). Creates a fictional customer, NGN wallet and one ₦100,000 opening credit.
+        The answer is the same for a new account, a replayed request and a taken username. It never signs in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Registration'}
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema: {type: object, required: [status], properties: {status: {type: string, const: ACCEPTED}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Limited'}
+        '503': {$ref: '#/components/responses/Error'}
+  /app/verification:
+    get:
+      operationId: appGetCustomerVerification
+      tags: [app]
+      description: Current tier, the next tier and its allowlisted sample fixtures, and the latest decision.
+      security:
+        - appBearer: []
+      responses:
+        '200':
+          description: Verification status
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Verification'}
+        '401': {$ref: '#/components/responses/Error'}
+  /app/verification-applications:
+    post:
+      operationId: appApplyForTier
+      tags: [app]
+      description: >-
+        Request the next tier with either one allowlisted sample fixture or typed practice details (story v2),
+        never both. A server-side simulated verifier decides. Replaying a requestId returns its original outcome.
+        TIER_1 takes an IDENTITY fixture, TIER_2 a SELFIE fixture (DEMO-SELFIE-00 is the on-device camera step: no
+        image is ever sent), TIER_3 an ADDRESS fixture plus an extraFixture BILL and waits IN_REVIEW for a Command
+        reviewer or the labelled simulated reviewer. Typed details must match the practice formats exactly. The
+        server maps them to an allowlisted DEMO-TYPED* code and keeps no raw value. A practice code ending in 0000
+        simulates a failed check. A refusal is 422 PRACTICE_FORMAT, or REAL_ID_REFUSED for a long run of digits,
+        with only the field name.
+      security:
+        - appBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [requestId, targetTier]
+              properties:
+                requestId: {$ref: '#/components/schemas/Id'}
+                targetTier: {type: string, enum: [TIER_1, TIER_2, TIER_3]}
+                fixture: {type: string, pattern: '^DEMO-[A-Z]+-[0-9]{2}$', description: Sample path. DEMO-TYPED* codes are refused here}
+                extraFixture: {type: string, pattern: '^DEMO-BILL-[0-9]{2}$', description: Sample path, TIER_3 only}
+                practice:
+                  description: >-
+                    Typed path. Exactly the fields for the target tier. TIER_1 alias and practiceCode. TIER_2
+                    documentType, documentCode and selfie. TIER_3 unit, street, proofType and billCode.
+                  type: object
+                  additionalProperties: false
+                  maxProperties: 4
+                  properties:
+                    alias: {type: string, pattern: '^Demo-[A-Za-z]{2,18}$', examples: [Demo-Amara]}
+                    practiceCode: {type: string, pattern: '^ZK-NIN-[0-9]{4}$', examples: [ZK-NIN-4826]}
+                    documentType: {type: string, enum: [PRACTICE_PASSPORT, PRACTICE_LICENCE]}
+                    documentCode: {type: string, pattern: '^ZK-ID-[0-9]{4}$', examples: [ZK-ID-3159]}
+                    selfie: {type: string, enum: [CAMERA, PORTRAIT_A, PORTRAIT_B], description: CAMERA sends no image}
+                    unit: {type: string, pattern: '^[1-9][0-9]{0,2}$', description: 'Shown as "Unit 14, Demo Crescent"'}
+                    street: {type: string, pattern: '^[A-Za-z]{3,18}$', description: Follows the fixed Demo prefix}
+                    proofType: {type: string, enum: [ELECTRICITY, WATER]}
+                    billCode: {type: string, pattern: '^ZK-BILL-[0-9]{4}$', examples: [ZK-BILL-8041]}
+      responses:
+        '200':
+          description: Decision
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tier, outcome]
+                properties:
+                  tier: {$ref: '#/components/schemas/Tier'}
+                  outcome: {type: string, enum: [SUBMITTED, IN_REVIEW, APPROVED, REJECTED]}
+                  reason: {type: [string, 'null'], examples: [NAME_MISMATCH, DOCUMENT_EXPIRED, POOR_QUALITY, STALE_DOCUMENT, ADDRESS_MISMATCH, STALE_APPLICATION]}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /app/verification/history:
+    get:
+      operationId: appGetVerificationHistory
+      tags: [app]
+      description: The caller's own verification events, newest first, with fixture labels. At most 50.
+      security:
+        - appBearer: []
+      responses:
+        '200':
+          description: History
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [kind, actor, at]
+                      properties:
+                        kind: {type: string, enum: [CREATED, SUBMITTED, IN_REVIEW, APPROVED, REJECTED]}
+                        fromTier: {type: [string, 'null']}
+                        toTier: {type: [string, 'null']}
+                        fixture: {type: [string, 'null'], description: Fixture label}
+                        extraFixture: {type: [string, 'null']}
+                        reason: {type: [string, 'null']}
+                        actor: {type: string, enum: [SYSTEM, CUSTOMER, SIMULATED_VERIFIER, STAFF]}
+                        at: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Error'}
+  /app/verification/notices/{id}/read:
+    post:
+      operationId: appReadVerificationNotice
+      tags: [app]
+      description: Dismiss one of the caller's own decision notices. Anyone else's returns 404. No body.
+      security:
+        - appBearer: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '204': {description: Dismissed}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /app/payments:
+    get:
+      operationId: appListCustomerPayments
+      tags: [app]
+      description: The caller's own lines, newest first. Outgoing in any state, incoming only when posted.
+      security:
+        - appBearer: []
+      parameters:
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+        - name: cursor
+          in: query
+          schema: {type: string}
+      responses:
+        '200':
+          description: Page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/RegisteredReceipt'}}
+                  nextCursor: {type: [string, 'null']}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+  /app/payments/{id}:
+    get:
+      operationId: appGetCustomerPayment
+      tags: [app]
+      description: A participant's receipt. Anyone else receives 404.
+      security:
+        - appBearer: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Receipt
+          content: {application/json: {schema: {$ref: '#/components/schemas/RegisteredReceipt'}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /app/bills:
+    get:
+      operationId: appListBills
+      tags: [app]
+      description: The caller's own bill payments, newest first, at most 30.
+      security:
+        - appBearer: []
+      responses:
+        '200':
+          description: Bills
+          content:
+            application/json:
+              schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/BillReceipt'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+  /app/savings:
+    get:
+      operationId: appListGoals
+      tags: [app]
+      description: Phase E. The caller's savings goals with balance and progress. Saving never counts against the daily limit.
+      security:
+        - appBearer: []
+      responses:
+        '200': {description: Goals, content: {application/json: {schema: {$ref: '#/components/schemas/Goals'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: appCreateGoal
+      tags: [app]
+      description: Create a goal with its own savings account. At most ten open goals.
+      security:
+        - appBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, targetKobo]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 40}
+                targetKobo: {type: integer, format: int64, minimum: 1}
+                targetDate: {type: [string, 'null'], format: date}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, required: [id], properties: {id: {$ref: '#/components/schemas/Id'}}}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /app/savings/{id}/deposits:
+    post:
+      operationId: appDepositToGoal
+      tags: [app]
+      description: Wallet to goal. Needs available funds (posted minus holds). 422 INSUFFICIENT_FUNDS or NOT_AVAILABLE when closed.
+      security:
+        - appBearer: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {$ref: '#/components/schemas/Id'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [amountKobo], properties: {amountKobo: {type: integer, format: int64, minimum: 1}, pin: {$ref: '#/components/schemas/Pin'}, passkey: {$ref: '#/components/schemas/PasskeyAssertion'}}}
+      responses:
+        '200': {description: Replay of the same request}
+        '201': {description: Moved, content: {application/json: {schema: {type: object, required: [movementId], properties: {movementId: {$ref: '#/components/schemas/Id'}}}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /app/savings/{id}/withdrawals:
+    post:
+      operationId: appWithdrawFromGoal
+      tags: [app]
+      description: Goal to wallet. 422 INSUFFICIENT_FUNDS beyond the goal balance.
+      security:
+        - appBearer: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {$ref: '#/components/schemas/Id'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [amountKobo], properties: {amountKobo: {type: integer, format: int64, minimum: 1}, pin: {$ref: '#/components/schemas/Pin'}, passkey: {$ref: '#/components/schemas/PasskeyAssertion'}}}
+      responses:
+        '200': {description: Replay of the same request}
+        '201': {description: Moved, content: {application/json: {schema: {type: object, required: [movementId], properties: {movementId: {$ref: '#/components/schemas/Id'}}}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /app/savings/{id}/close:
+    post:
+      operationId: appCloseGoal
+      tags: [app]
+      description: Close an empty goal. 422 GOAL_NOT_EMPTY otherwise. No body.
+      security:
+        - appBearer: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200': {description: Closed}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /app/savings/{id}/history:
+    get:
+      operationId: appGoalHistory
+      tags: [app]
+      description: The goal's deposits and withdrawals, newest first.
+      security:
+        - appBearer: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200': {description: Movements}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /app/loan-quotes:
+    post:
+      operationId: appQuoteLoan
+      tags: [app]
+      description: Fictional, fee-free loan quote with the full Lagos-dated schedule. Tier 2 or higher, ₦5,000 to ₦100,000, 1 to 6 months, one loan at a time. 422 LOAN_INELIGIBLE with a reason otherwise. Ten minutes.
+      security:
+        - appBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [principalKobo, months], properties: {principalKobo: {type: integer, format: int64}, months: {type: integer, minimum: 1, maximum: 6}}}
+      responses:
+        '201': {description: Quote, content: {application/json: {schema: {$ref: '#/components/schemas/LoanQuote'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /app/loan-quotes/{id}/accept:
+    post:
+      operationId: appAcceptLoan
+      tags: [app]
+      description: Accept once. One disbursement to the wallet. 409 when the quote is already accepted or a loan is outstanding. Since phase I it needs a transaction approval body (see ApprovalProof).
+      security:
+        - appBearer: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {$ref: '#/components/schemas/Id'}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AppPinProof'}
+      responses:
+        '200': {description: Replay}
+        '201': {description: Disbursed, content: {application/json: {schema: {type: object, required: [loanId], properties: {loanId: {$ref: '#/components/schemas/Id'}}}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /app/loans:
+    get:
+      operationId: appListLoans
+      tags: [app]
+      description: The active loan, if any, and past loans, with installment states in the Lagos calendar (PAID, OVERDUE, DUE, UPCOMING).
+      security:
+        - appBearer: []
+      responses:
+        '200': {description: Loans, content: {application/json: {schema: {$ref: '#/components/schemas/Loans'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+  /app/loans/{id}/repayments:
+    post:
+      operationId: appRepayLoan
+      tags: [app]
+      description: Wallet to lender, allocated oldest installment first. Closes at zero. 422 OVERPAYMENT, INSUFFICIENT_FUNDS or NOT_AVAILABLE. Never automatic.
+      security:
+        - appBearer: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {$ref: '#/components/schemas/Id'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [amountKobo], properties: {amountKobo: {type: integer, format: int64, minimum: 1}, pin: {$ref: '#/components/schemas/Pin'}, passkey: {$ref: '#/components/schemas/PasskeyAssertion'}}}
+      responses:
+        '200': {description: Replay of the same request}
+        '201': {description: Moved, content: {application/json: {schema: {type: object, required: [movementId], properties: {movementId: {$ref: '#/components/schemas/Id'}}}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /app/holds:
+    get:
+      operationId: appListHolds
+      tags: [app]
+      description: M4. The caller's transfers held by Shield, newest first (at most 50), with the reasons and an explanation written once per case (checked AI text, source MODEL, or a template, source TEMPLATE).
+      security:
+        - appBearer: []
+      responses:
+        '200': {description: Held transfers, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Hold'}}}}}}}
+        '401': {$ref: '#/components/responses/Error'}
+  /app/holds/{id}/cancel:
+    post:
+      operationId: appCancelHold
+      tags: [app]
+      description: M4. Cancel your own held transfer; the reserved money is available again. 404 for anyone else's, 409 ALREADY_DECIDED once decided. No body.
+      security:
+        - appBearer: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200': {description: Cancelled, content: {application/json: {schema: {type: object, required: [state], properties: {state: {const: CANCELLED}}}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /app/statement/period:
+    get:
+      operationId: appCustomerStatementPeriod
+      tags: [app]
+      description: A statement for Lagos days from..to inclusive, at most one year. Opening and closing balances from posted lines only, lines oldest first, at most 1,000 (truncated says when more exist). The page prints it or saves it as CSV, always labelled as a simulation and not an official statement.
+      security:
+        - appBearer: []
+      parameters:
+        - {name: from, in: query, required: true, schema: {type: string, format: date}}
+        - {name: to, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        '200': {description: Period statement, content: {application/json: {schema: {$ref: '#/components/schemas/StatementPeriod'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+  /app/beneficiaries:
+    get:
+      operationId: appListBeneficiaries
+      tags: [app]
+      description: The caller's saved recipients with the recipient's current display name and the full reference they saved.
+      security:
+        - appBearer: []
+      responses:
+        '200': {description: Saved recipients, content: {application/json: {schema: {$ref: '#/components/schemas/BeneficiaryList'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: appSaveBeneficiary
+      tags: [app]
+      description: Save a wallet reference or (phase H) a ten-digit account number under a nickname (1–30 characters). Exactly one of reference or accountNumber. Saving by number uses the same lookup budget as reviews. 404 for an unknown wallet, 422 SELF_TRANSFER for your own, 429 at 50 saved. Saving one already saved returns 200 with the existing id. A reused key with other details is 409. Moves no money; sending still needs review and confirmation. Since phase I, saving needs its own approval (pin or passkey), which never approves a payment.
+      security:
+        - appBearer: []
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [nickname], properties: {reference: {type: string, maxLength: 40}, accountNumber: {$ref: '#/components/schemas/AccountNumber'}, nickname: {type: string, maxLength: 30}, pin: {$ref: '#/components/schemas/Pin'}, passkey: {$ref: '#/components/schemas/PasskeyAssertion'}}}
+      responses:
+        '200': {description: Already saved or a replay}
+        '201': {description: Saved, content: {application/json: {schema: {type: object, required: [id], properties: {id: {$ref: '#/components/schemas/Id'}}}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /app/beneficiaries/{id}/remove:
+    post:
+      operationId: appRemoveBeneficiary
+      tags: [app]
+      description: Removes one of your saved recipients. The record is kept with a removal time. 404 for anyone else's or an already removed entry.
+      security:
+        - appBearer: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '204': {description: Removed}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /app/inbox:
+    get:
+      operationId: appCustomerInbox
+      tags: [app]
+      description: Newest 50 messages (TRANSFER_RECEIVED, BILL_PAID, BILL_FAILED from payments; APPROVED and REJECTED from Verify; security alerts from phase I) with read state, the unread count, and reminders (LOAN_DUE, LOAN_OVERDUE) for unpaid installments due within seven Lagos days. Reminders have no id and go once paid.
+      security:
+        - appBearer: []
+      responses:
+        '200': {description: Inbox with unread, items and reminders, content: {application/json: {schema: {$ref: '#/components/schemas/Inbox'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+  /app/inbox/{id}/read:
+    post:
+      operationId: appReadInboxMessage
+      tags: [app]
+      description: Marks one of your messages read, whichever source it came from. Reading a Verify message also clears its dashboard notice. 404 for anyone else's.
+      security:
+        - appBearer: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '204': {description: Read}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /app/inbox/read-all:
+    post:
+      operationId: appReadAllInbox
+      tags: [app]
+      security:
+        - appBearer: []
+      responses:
+        '200': {description: Number changed, content: {application/json: {schema: {type: object, required: [changed], properties: {changed: {type: integer, minimum: 0}}}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /app/security:
+    get:
+      operationId: appSecurityCentre
+      tags: [app]
+      description: Phase I Security Centre. PIN, freeze and lock state, passkeys, signed-in sessions and the newest 30 security events.
+      security:
+        - appBearer: []
+      responses:
+        '200': {description: State, content: {application/json: {schema: {$ref: '#/components/schemas/SecurityCentre'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+  /app/security/reauth:
+    post:
+      operationId: appSecurityReauth
+      tags: [app]
+      description: Re-enter the password. Fresh for five minutes for this session only; needed before PIN setup, reset, passkey registration and unfreeze. 403 REAUTH_FAILED; shares the login throttle (429).
+      security:
+        - appBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [password], properties: {password: {type: string, maxLength: 128}}}
+      responses:
+        '200': {description: Reauthenticated}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /app/security/pin:
+    post:
+      operationId: appCreatePin
+      tags: [app]
+      description: Create the first PIN (or a new one after an approved recovery) after a fresh reauth. 403 REAUTH_REQUIRED, 409 when a PIN exists, 422 PIN_INVALID, 503 SECURITY_UNAVAILABLE.
+      security:
+        - appBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [pin], properties: {pin: {$ref: '#/components/schemas/Pin'}}}
+      responses:
+        '201': {description: PIN set}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /app/security/pin/change:
+    post:
+      operationId: appChangePin
+      tags: [app]
+      description: Change the PIN with the current PIN. A wrong current PIN counts as a failed attempt.
+      security:
+        - appBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [currentPin, newPin], properties: {currentPin: {$ref: '#/components/schemas/Pin'}, newPin: {$ref: '#/components/schemas/Pin'}}}
+      responses:
+        '200': {description: Changed}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '423': {$ref: '#/components/responses/Error'}
+        '428': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /app/security/recovery:
+    post:
+      operationId: appRequestPinRecovery
+      tags: [app]
+      description: Forgot PIN. Opens one staff recovery review; staff never see or set the PIN. Returns the recovery state.
+      security:
+        - appBearer: []
+      responses:
+        '200': {description: Recovery state}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /app/security/freeze:
+    post:
+      operationId: appFreezeAccount
+      tags: [app]
+      description: Emergency freeze. Blocks every outgoing action at once; incoming money still arrives. No body.
+      security:
+        - appBearer: []
+      responses:
+        '200': {description: Frozen}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /app/security/unfreeze:
+    post:
+      operationId: appUnfreezeAccount
+      tags: [app]
+      description: Needs a fresh reauth and an approval proof (ApprovalProof body).
+      security:
+        - appBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AppPinProof'}
+      responses:
+        '200': {description: Unfrozen}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '423': {$ref: '#/components/responses/Error'}
+        '428': {$ref: '#/components/responses/Error'}
+  /app/security/sign-out-everywhere:
+    post:
+      operationId: appSignOutEverywhere
+      tags: [app]
+      description: Ends every session of this customer, including this one, and clears the cookie.
+      security:
+        - appBearer: []
+      responses:
+        '204': {description: Signed out}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /app/security/sessions/{id}/revoke:
+    post:
+      operationId: appRevokeSession
+      tags: [app]
+      description: Ends one of your other sessions. 404 for anyone else's.
+      security:
+        - appBearer: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '204': {description: Ended}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}

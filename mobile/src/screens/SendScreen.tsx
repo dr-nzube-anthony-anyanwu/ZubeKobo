@@ -1,6 +1,6 @@
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useRef, useState, type ComponentRef } from "react";
-import { Pressable, StyleSheet, View, type TextInput } from "react-native";
+import { Pressable, Share, StyleSheet, View, type TextInput } from "react-native";
 
 import { FormAlert } from "@/components/FormAlert";
 import { PendingReminder } from "@/components/PendingReminder";
@@ -19,6 +19,7 @@ import {
   declineText,
   normalizeAccountNumber,
   reviewProblem,
+  receiptText,
   toKobo,
   type BeneficiaryList,
   type PendingPayment,
@@ -45,7 +46,10 @@ export function SendScreen() {
   const { native, session } = useAuth();
   const side = useConnectedRead(loadSendSide);
   const pay = usePayment<TransferReceipt>("transfer");
-  const [number, setNumber] = useState("");
+  // A scanned code (M8.5) arrives as ?number=; it only fills the field.
+  const params = useLocalSearchParams<{ number?: string }>();
+  const scanned = typeof params.number === "string" && /^[0-9]{10}$/.test(params.number) ? params.number : "";
+  const [number, setNumber] = useState(scanned ? groupAccountNumber(scanned) : "");
   const [amount, setAmount] = useState("");
   const [errors, setErrors] = useState<{ number?: string; amount?: string }>({});
   const [reviewing, setReviewing] = useState(false);
@@ -173,6 +177,7 @@ export function SendScreen() {
               </View>
             </View>
           ) : null}
+          <Button label="Scan a QR code" icon="qr" tone="quiet" onPress={() => router.push("/scan")} />
           <Field
             label="ZubeKobo account number"
             hint="Ask them for their 10-digit account number."
@@ -275,7 +280,7 @@ function TransferResult({ receipt, replay, limits, onAnother }: { receipt: Trans
   const title = posted ? "Transfer successful" : held ? "Held for a quick check" : "Transfer declined";
   return (
     <Card style={styles.gap} accessibilityLiveRegion="polite">
-      <View style={[styles.badge, { backgroundColor: posted ? colors.leaf : held ? colors.warningBg : colors.errorBg }]}>
+      <View style={[styles.badge, { backgroundColor: posted ? colors.mint : held ? colors.warningBg : colors.errorBg }]}>
         <Icon name={posted ? "check" : "shield"} size={26} color={posted ? colors.emerald : held ? colors.warning : colors.error} />
       </View>
       <AppText variant="title" accessibilityRole="header">
@@ -305,6 +310,26 @@ function TransferResult({ receipt, replay, limits, onAnother }: { receipt: Trans
         <DetailRow label="Fee" value={formatKobo(0)} spoken={spokenKobo(0)} />
       </View>
       <Button label="Done" icon="home" onPress={() => router.navigate("/home")} />
+      {posted ? (
+        <Button
+          label="Share receipt"
+          tone="secondary"
+          icon="receipt"
+          onPress={() =>
+            void Share.share({
+              message: receiptText(
+                [
+                  ["Amount", formatKobo(receipt.amountKobo)],
+                  ["To", receipt.counterparty],
+                  ["Account", receipt.counterpartyReference],
+                  ["Reference", receipt.reference ?? ""],
+                ],
+                title,
+              ),
+            }).catch(() => {})
+          }
+        />
+      ) : null}
       <Button label="Send another" tone="quiet" onPress={onAnother} />
     </Card>
   );
@@ -326,7 +351,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     backgroundColor: colors.white,
   },
-  chipOn: { borderColor: colors.emerald, backgroundColor: colors.leaf },
+  chipOn: { borderColor: colors.emerald, backgroundColor: colors.mint },
   badge: { width: 52, height: 52, borderRadius: radius.control, alignItems: "center", justifyContent: "center" },
   rows: { backgroundColor: colors.ivory, borderRadius: 16, paddingHorizontal: space.md, paddingVertical: space.xs },
 });

@@ -238,3 +238,44 @@ This changes the backend and its security setup, so each step needs your approva
 | Cut the link before Approve (`adb reverse --remove tcp:8080`; airplane mode does not cut USB): "Checking your payment"; restore it (`adb reverse tcp:8080 tcp:8080`) and Retry: one answer, paid once | Untested |
 | Close the app while "Checking your payment" shows: reopening Send shows "Check your last payment" | Untested |
 | A screenshot is blocked while the PIN field is on screen | Untested |
+
+## M8.5–M8.6 · the whole website on the phone, and phone features (built 25 December 2026)
+
+**Request.** "Everything that works on the web app should also work on the mobile app, if it is okay and ideal there", with ChatGPT's research on navigation, the Home screen and phone features, built only with free technology and tailored to ZubeKobo.
+
+**The research, tailored.**
+
+| Research item | Decision | How |
+|---|---|---|
+| Five tabs: Home, Payments, Savings, Insights, Profile; Loans from Home; Security and KYC from Profile | Built | The connected Payments tab is now a hub; Loans is a Home shortcut; Verify, Security, Inbox, Loans, saved recipients and Receive are in Profile |
+| Home: greeting, avatar, bell, balance with hide/show, account number with copy, tier, Send, Receive, Pay bills, Savings, Loans, QR scanner, AI insight card, recent activity, Shield alerts | Built | `ConnectedHome`: unread count on the bell, a fade when hiding (none with reduced motion), copy with `expo-clipboard`, Shield checks waiting, this month's checked insight |
+| Biometric app unlock, automatic locking, re-authentication after inactivity | Built (fingerprint; face where Android allows it) | `expo-local-authentication`, off until you turn it on in Profile. Locks when an earlier sign-in is resumed at launch, after a minute away and after five minutes without a touch. "Sign out instead" always works. It never approves anything; the 15-minute token still applies |
+| Six-digit transaction PIN | Built (M8.4, now for every action) | Savings, loans, saved recipients and unfreezing too, plus creating and changing the PIN on the phone after the password check |
+| Passkeys on the phone; device-protected transaction signing | Not built | Passkeys need a hosted domain linked to the app (Android asset links), and device signing needs a standalone build with keystore code and a server design. Neither works in Expo Go or on a laptop-only server. Passkeys keep working on the website |
+| Native QR payments: scan, resolve, confirm the name, amount, authorize | Built | `expo-camera` reads only the web's exact `ZK1:NGN:<number>` code; it fills the number, then the usual review shows the name and the PIN approves. Receive shows your own code (the web's generator, `qrcode-generator`) |
+| Push notifications (money received, reminders, alerts) | Not built as push | Expo Go on Android no longer receives remote push (since SDK 53), and a push service needs a server the internet can reach. Built instead: the same messages in the in-app **Inbox** with an unread badge on the bell |
+| Pull-to-refresh, haptic feedback, receipt sharing | Built | Pull down on Home, Payments, Verify, Inbox, Loans, Security and recipients; a short buzz on success, failure and taps (`expo-haptics`); Share a receipt or your account details as text that says it is simulated |
+| Dark mode | Not built yet | The website has none and the brand has no approved dark palette. It needs your design approval first (I can propose one) |
+| Animated balance visibility | Built | A short fade when hiding or showing |
+| Splash screen and app icon | Already made (M8.1) | Expo Go shows its own; yours appear in a standalone build, which needs a free local build setup or Expo's build service and your approval |
+| Offline and connection-error screens | Built | Every connected screen shows a clear "could not load" card with Retry, and pull-to-refresh; payments never guess (M8.4) |
+
+**The rest of the website, on the phone.** Create account (no browser proof needed; the same rules and budget), Verify with typed fictional details for every tier (sample portraits for the selfie step; the camera selfie stays on the website), receipts for each transfer, held transfers with Cancel, saved recipients (add with the PIN, remove), savings goals (create, add, withdraw, history, close), loans (quote, accept, repay), the inbox, and the Security Centre (create or change the PIN, freeze, unfreeze, PIN reset request, end sessions, sign out everywhere, recent security activity).
+
+**Java (no database change).** The app routes check the phone's bearer token, then hand the request to the website's own handler with the session attached (`CustomerApi.APP_TOKEN`, a request attribute a client cannot set). So the answers, checks and limits are the website's exactly, with no second copy of any rule. Approvals from the phone accept the PIN only; a passkey proof is refused. Registration from the app has the web's fields, screening, per-address budget and generic answer without the browser's pre-authentication proof, which exists to stop cross-site forms and cannot apply to routes that refuse Cookie and Origin headers. OpenAPI 1.16.0 adds 34 app routes generated from their `/customer` twins.
+
+**Results (25 December 2026, throwaway databases and a browser only).** NativeParityHttpTests 3/3 (new): an account made on the phone signs in, is refused a PIN until the password is re-entered, sets one and passes Verify with the same status and history as the web; savings (with a replayed deposit), loans, recipients (save needs the PIN), payments, holds, the statement period and the inbox all match the web, a passkey proof is refused and odd query strings are refused; freeze, unfreeze with password and PIN, PIN change, browser credentials refused, and sign out everywhere ending the phone and the web login. NativeAppHttpTests 10/10 and NativeMoneyHttpTests 4/4. PostgreSQL suite 172/0 and the web check pass. Your core was restarted on this build (no database change); read-only checks only. Mobile `npm run check` with 46 unit tests (new: action answers, QR format, sharing text, inbox wording). Android export (3.1 MB) and the practice journey in Chrome pass.
+
+**New free packages (Expo SDK 58 set, all bundled in Expo Go).** `expo-camera` ~58.0.15, `expo-local-authentication` ~58.0.3, `expo-haptics` ~58.0.8, `expo-clipboard` ~58.0.4 and `qrcode-generator` 2.0.4 (the web's QR generator). No paid service.
+
+### M8.5–M8.6 acceptance log (phone)
+
+| Check | Result |
+|---|---|
+| Create account in the app, then Verify Tier 1 with Demo-Amara and ZK-NIN-4826 | Untested |
+| Security: create or change the PIN after the password; freeze and unfreeze | Untested |
+| Receive shows the QR; another phone (or the web) scans it; Scan fills Send with the number | Untested |
+| Savings: create a goal, add and withdraw with the PIN; Loans: quote, accept, repay | Untested |
+| Inbox and bell count; a transfer receipt shares as text | Untested |
+| App lock: turn on in Profile, leave the app for a minute, come back: fingerprint asked; "Sign out instead" works | Untested |
+| Pull-to-refresh, haptics and the hide fade feel right; large text still fits | Untested |

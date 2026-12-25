@@ -37,6 +37,8 @@ import org.springframework.web.bind.annotation.RestController;
  * so every read reuses the web's Java logic and every session control (sign out everywhere, revoke,
  * password change) applies to phones too. Off unless zubekobo.app.enabled=true. M8.4 adds transfers and
  * bills, confirmed with the transaction PIN through the same approval, Shield, limits and ledger code.
+ * M8.5 serves the rest of the website (Verify, receipts, savings, loans, held transfers, recipients, inbox,
+ * statements, the Security Centre without passkeys, and registration) through the web's own handlers.
  */
 @RestController
 @ConditionalOnProperty(name = {"zubekobo.customers.enabled", "zubekobo.app.enabled"}, havingValue = "true")
@@ -57,6 +59,17 @@ class NativeApi {
     private static final String BILLERS = BASE + "/billers";
     private static final String BILL_INTENTS = BASE + "/bill-intents";
     private static final String BILLS = BASE + "/bills";
+    // M8.5: everything else the website does, served by the web's own handlers (see CustomerApi.APP_TOKEN).
+    private static final String REGISTRATIONS = BASE + "/registrations";
+    private static final String VERIFICATION = BASE + "/verification";
+    private static final String APPLICATIONS = BASE + "/verification-applications";
+    private static final String PAYMENTS = BASE + "/payments";
+    private static final String LOAN_QUOTES = BASE + "/loan-quotes";
+    private static final String LOANS = BASE + "/loans";
+    private static final String HOLDS = BASE + "/holds";
+    private static final String SECURITY = BASE + "/security";
+    private static final String PERIOD = STATEMENT + "/period";
+    private static final String INBOX = BASE + "/inbox";
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
@@ -94,6 +107,14 @@ class NativeApi {
                                 INTENTS + "/*/confirm", BILL_INTENTS, BILL_INTENTS + "/*/confirm").permitAll()
                         .requestMatchers(HttpMethod.GET, ME, LIMITS, DEVICES, STATEMENT, SAVINGS, INSIGHTS, RECIPIENTS,
                                 BILLERS, BILLS + "/*").permitAll()
+                        .requestMatchers(HttpMethod.POST, REGISTRATIONS, APPLICATIONS, VERIFICATION + "/notices/*/read",
+                                SAVINGS, SAVINGS + "/*/deposits", SAVINGS + "/*/withdrawals", SAVINGS + "/*/close", LOAN_QUOTES,
+                                LOAN_QUOTES + "/*/accept", LOANS + "/*/repayments", HOLDS + "/*/cancel", RECIPIENTS,
+                                RECIPIENTS + "/*/remove", INBOX + "/*/read", INBOX + "/read-all", SECURITY + "/reauth",
+                                SECURITY + "/pin", SECURITY + "/pin/change", SECURITY + "/recovery", SECURITY + "/freeze",
+                                SECURITY + "/unfreeze", SECURITY + "/sign-out-everywhere", SECURITY + "/sessions/*/revoke").permitAll()
+                        .requestMatchers(HttpMethod.GET, VERIFICATION, VERIFICATION + "/history", PAYMENTS, PAYMENTS + "/*",
+                                BILLS, SAVINGS + "/*/history", LOANS, HOLDS, SECURITY, PERIOD, INBOX).permitAll()
                         .anyRequest().denyAll())
                 .build();
     }
@@ -113,7 +134,9 @@ class NativeApi {
         // Only the statement and insights take query parameters, checked by the same code as the web.
         String path = request.getRequestURI();
         if (request.getQueryString() != null && !("GET".equals(request.getMethod())
-                && (STATEMENT.equals(path) || INSIGHTS.equals(path)))) throw new CustomerApi.Malformed();
+                && (STATEMENT.equals(path) || INSIGHTS.equals(path) || PAYMENTS.equals(path) || PERIOD.equals(path)))) {
+            throw new CustomerApi.Malformed();
+        }
     }
 
     private static String bearer(HttpServletRequest request) {
@@ -290,6 +313,126 @@ class NativeApi {
         return customer.billFor(session(request), id);
     }
 
+    // ---- M8.5: the rest of the website, through the web's own handlers --------------------------------
+
+    /** Checks the bearer token is a live session, then lets the web handler use it as the customer. */
+    private HttpServletRequest as(HttpServletRequest request) {
+        request.setAttribute(CustomerApi.APP_TOKEN, session(request));
+        return request;
+    }
+
+    @PostMapping(REGISTRATIONS)
+    ResponseEntity<Map<String, Object>> register(HttpServletRequest request) {
+        // No session yet: refuse a stray bearer token rather than ignore it.
+        if (request.getHeader(HttpHeaders.AUTHORIZATION) != null) throw new CustomerApi.Forbidden();
+        return customer.registerFromApp(request);
+    }
+
+    @GetMapping(VERIFICATION)
+    VerifyService.Status verification(HttpServletRequest request) { return customer.verification(as(request)); }
+
+    @GetMapping(VERIFICATION + "/history")
+    VerifyService.History verificationHistory(HttpServletRequest request) { return customer.verificationHistory(as(request)); }
+
+    @PostMapping(APPLICATIONS)
+    VerifyService.Result apply(HttpServletRequest request) { return customer.apply(as(request)); }
+
+    @PostMapping(VERIFICATION + "/notices/{id}/read")
+    ResponseEntity<Void> readNotice(@PathVariable String id, HttpServletRequest request) { return customer.readNotice(id, as(request)); }
+
+    @GetMapping(PAYMENTS)
+    RegisteredTransfers.Page payments(HttpServletRequest request) { return customer.payments(as(request)); }
+
+    @GetMapping(PAYMENTS + "/{id}")
+    RegisteredTransfers.Receipt payment(@PathVariable String id, HttpServletRequest request) { return customer.payment(id, as(request)); }
+
+    @GetMapping(BILLS)
+    BillService.Page bills(HttpServletRequest request) { return customer.billList(as(request)); }
+
+    @PostMapping(SAVINGS)
+    ResponseEntity<Map<String, Object>> createGoal(HttpServletRequest request) { return customer.createGoal(as(request)); }
+
+    @PostMapping(SAVINGS + "/{id}/{direction}")
+    ResponseEntity<Map<String, Object>> moveSavings(@PathVariable String id, @PathVariable String direction, HttpServletRequest request) {
+        return customer.moveSavings(id, direction, as(request));
+    }
+
+    @GetMapping(SAVINGS + "/{id}/history")
+    SavingsLoans.History goalHistory(@PathVariable String id, HttpServletRequest request) { return customer.goalHistory(id, as(request)); }
+
+    @PostMapping(LOAN_QUOTES)
+    ResponseEntity<SavingsLoans.Quote> loanQuote(HttpServletRequest request) { return customer.loanQuote(as(request)); }
+
+    @PostMapping(LOAN_QUOTES + "/{id}/accept")
+    ResponseEntity<Map<String, Object>> acceptLoan(@PathVariable String id, HttpServletRequest request) { return customer.acceptLoan(id, as(request)); }
+
+    @GetMapping(LOANS)
+    SavingsLoans.Loans loans(HttpServletRequest request) { return customer.loans(as(request)); }
+
+    @PostMapping(LOANS + "/{id}/repayments")
+    ResponseEntity<Map<String, Object>> repay(@PathVariable String id, HttpServletRequest request) { return customer.repay(id, as(request)); }
+
+    @GetMapping(HOLDS)
+    Map<String, Object> holds(HttpServletRequest request) { return customer.holds(as(request)); }
+
+    @PostMapping(HOLDS + "/{id}/cancel")
+    Map<String, Object> cancelHold(@PathVariable String id, HttpServletRequest request, HttpServletResponse response) {
+        return customer.cancelHold(id, as(request), response);
+    }
+
+    @GetMapping(PERIOD)
+    CustomerRecords.Period period(HttpServletRequest request) { return customer.period(as(request)); }
+
+    @PostMapping(RECIPIENTS)
+    ResponseEntity<Map<String, Object>> saveRecipient(HttpServletRequest request) { return customer.saveRecipient(as(request)); }
+
+    @PostMapping(RECIPIENTS + "/{id}/remove")
+    ResponseEntity<Void> removeRecipient(@PathVariable String id, HttpServletRequest request) { return customer.removeRecipient(id, as(request)); }
+
+    @GetMapping(INBOX)
+    CustomerRecords.Inbox inbox(HttpServletRequest request) { return customer.inbox(as(request)); }
+
+    @PostMapping(INBOX + "/{id}/read")
+    ResponseEntity<Void> readMessage(@PathVariable String id, HttpServletRequest request) { return customer.readMessage(id, as(request)); }
+
+    @PostMapping(INBOX + "/read-all")
+    Map<String, Object> readAll(HttpServletRequest request) { return customer.readAll(as(request)); }
+
+    /** The Security Centre without passkeys, which stay on the website. */
+    @GetMapping(SECURITY)
+    Map<String, Object> security(HttpServletRequest request) {
+        var body = new java.util.LinkedHashMap<>(customer.securityCentre(as(request)));
+        body.put("passkeysAvailable", false);
+        return body;
+    }
+
+    @PostMapping(SECURITY + "/reauth")
+    Map<String, Object> reauth(HttpServletRequest request) { return customer.reauthenticate(as(request)); }
+
+    @PostMapping(SECURITY + "/pin")
+    ResponseEntity<Map<String, Object>> createPin(HttpServletRequest request) { return customer.createPin(as(request)); }
+
+    @PostMapping(SECURITY + "/pin/change")
+    Map<String, Object> changePin(HttpServletRequest request) { return customer.changePin(as(request)); }
+
+    @PostMapping(SECURITY + "/recovery")
+    Map<String, Object> recovery(HttpServletRequest request) { return customer.requestRecovery(as(request)); }
+
+    @PostMapping(SECURITY + "/freeze")
+    Map<String, Object> freeze(HttpServletRequest request) { return customer.freeze(as(request)); }
+
+    @PostMapping(SECURITY + "/unfreeze")
+    Map<String, Object> unfreeze(HttpServletRequest request) { return customer.unfreeze(as(request)); }
+
+    @PostMapping(SECURITY + "/sign-out-everywhere")
+    ResponseEntity<Void> signOutEverywhere(HttpServletRequest request) {
+        customer.signOutEverywhere(as(request));
+        return ResponseEntity.noContent().build();  // no browser cookie to clear
+    }
+
+    @PostMapping(SECURITY + "/sessions/{id}/revoke")
+    ResponseEntity<Void> revokeSession(@PathVariable String id, HttpServletRequest request) { return customer.revokeSession(id, as(request)); }
+
     // ---- devices -------------------------------------------------------------------------------
 
     @GetMapping(DEVICES)
@@ -321,7 +464,8 @@ class NativeApi {
 
     @ExceptionHandler({CustomerApi.Unauthenticated.class, CustomerApi.NotFound.class, CustomerApi.Forbidden.class,
             CustomerApi.Malformed.class, CustomerApi.TooLarge.class, CustomerApi.Limited.class, CustomerApi.LoginFailed.class,
-            RegisteredTransfers.IntentExpired.class, IllegalArgumentException.class, IllegalStateException.class, PasswordWork.Busy.class,
+            RegisteredTransfers.IntentExpired.class, SavingsLoans.Ineligible.class, PasswordScreen.Rejected.class,
+            CustomerPreAuth.Forbidden.class, IllegalArgumentException.class, IllegalStateException.class, PasswordWork.Busy.class,
             org.springframework.dao.DataAccessException.class, org.springframework.transaction.TransactionException.class})
     ResponseEntity<Map<String, Object>> error(RuntimeException error, HttpServletResponse response) {
         return customer.error(error, response);

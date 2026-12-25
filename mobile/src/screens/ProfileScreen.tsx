@@ -5,6 +5,7 @@ import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { DeviceList } from "@/components/DeviceList";
+import { ProfileMenu } from "@/components/ProfileMenu";
 import { Screen } from "@/components/ui/Screen";
 import { usePreview } from "@/fixtures/PreviewProvider";
 import { useAuth } from "@/lib/auth/AuthProvider";
@@ -66,8 +67,14 @@ export function ProfileScreen() {
         )}
       </Card>
 
-      {session?.mode === "native" ? <DeviceList /> : null}
+      {session?.mode === "native" ? (
+        <>
+          <ProfileMenu />
+          <DeviceList />
+        </>
+      ) : null}
 
+      {session?.mode === "native" ? null : (
       <Card>
         <AppText variant="heading" accessibilityRole="header">
           About this preview
@@ -78,6 +85,7 @@ export function ProfileScreen() {
           and no real money. Real sign-in arrives in a later version.
         </AppText>
       </Card>
+      )}
 
       {__DEV__ ? (
         <Card>

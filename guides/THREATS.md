@@ -262,3 +262,15 @@ Open: the model is trained on synthetic data only, and real fraud differs. Holds
 | A malformed request costing a PIN attempt or bypassing a check | The body must be exactly `{"pin"}` with one well-formed key, checked before the PIN; switched-off bills are refused before the PIN on web and app | Malformed-request assertions in `aPhoneTransferNeedsThePinAndMovesMoneyOnce` |
 | Phone and web disagreeing about money | The app routes call the same Java methods as the web routes (review, approval, Shield, limits, ledger) | Receipts, statements, catalogue and saved recipients equal the web's in NativeMoneyHttpTests |
 
+## M8.5–M8.6 · the rest of the website and phone features (T24, third part)
+
+| Threat | Control | Evidence |
+|---|---|---|
+| A forged "already authenticated" request reaching a web handler | The phone's session reaches the web handlers only as a request attribute, which a client cannot set; `NativeApi` sets it after the bearer token is a live session, and browser routes still refuse any `Authorization` header | NativeParityHttpTests (browser credentials refused beside a token; sign out everywhere then 401) |
+| Passkey proofs replayed from the phone | Phone approvals accept the PIN only; a passkey proof is refused as malformed | `savingsLoansRecipientsAndInboxWorkFromThePhone` |
+| Mass account creation from the app | The web's signup screening and per-address budget apply unchanged; the answer is the same for new, replayed and taken usernames; a bearer token on registration is refused | `anAccountMadeOnThePhoneSignsInAndSetsUpItsPinThere` |
+| Security settings changed with a stolen token | Creating or changing the PIN and unfreezing need the password again within five minutes, plus the PIN where the web asks for it | Same tests (REAUTH_REQUIRED, REAUTH_FAILED) |
+| A fingerprint mistaken for payment approval | The app lock is only a local gate; the server never sees biometrics; every money action still needs the PIN; "Sign out instead" means a broken sensor never traps anyone | Code review of `appLock.tsx`; acceptance log |
+| A malicious QR code | Only the exact `ZK1:NGN:<ten digits>` text is read; links and anything else are ignored; scanning only fills the number, then the server review shows the name and the PIN approves | `QR codes use the web's exact ZK1 format` unit test |
+| Shared receipts or details leaking a balance | Shared text holds only the receipt lines or the account number and says it is simulated; never a balance | `receiptText` and `shareText` unit tests |
+

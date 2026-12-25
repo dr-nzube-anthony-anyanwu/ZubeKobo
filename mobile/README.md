@@ -1,4 +1,4 @@
-# ZubeKobo Mobile · M8.4
+# ZubeKobo Mobile · M8.6
 
 A native Android preview of "One payday in Abuja", built with Expo SDK 58, React Native and TypeScript. It opens in **Expo Go** on your phone. By default it runs in **practice mode**: fictional sample data, practice sign-in, no network calls. In **connected mode** (M8.3–M8.4) it signs in to the ZubeKobo running on your own laptop, over the USB cable, shows your real wallet and lets you send money and pay electricity bills with your transaction PIN. Money is always fictional.
 
@@ -52,7 +52,8 @@ This needs the core started with the app routes switched on (`--zubekobo.app.ena
    Only a loopback address is accepted; anything else leaves the app in practice mode.
 3. In Expo Go, scan the QR code (it reads `exp://127.0.0.1:8081`). Welcome now offers **Sign in** (create accounts in the web app). Sign in with an account you made on the web: Home shows your real available balance, what is left to send today, your tier, account number and latest activity. **Activity** lists your whole statement, **Savings** your goals and **Insights** each month (this month and 12 back). Profile lists the phones signed in, with **Sign out** for each other phone.
 4. **Send money** and **Pay bills** (on Home and Activity) work like the website: review, then approve with your six-digit transaction PIN. Create the PIN on the website first (Security). The PIN is never stored, and screenshots are blocked while it can be typed. If the phone loses the connection after you approve, the app says "Checking your payment. Please don't send again"; **Retry with my PIN** repeats the same request and can never pay twice. If you close the app meanwhile, Send and Pay bills open on "Check your last payment" next time.
-5. Closing and reopening the app keeps you signed in (the refresh token is in the phone's secure storage). Signing out, revoking the phone from another phone or the web Security Centre, or "sign out everywhere" on the web ends it.
+5. Everything else the website does is here too. **Home**: the bell (inbox), hide balances, copy your account number, and shortcuts to Send money, Receive, Pay bills, Scan QR, Savings and Loans. **Payments**: send, receive, scan, bills, saved recipients, Shield checks, recent transfers with shareable receipts and your statement. **Savings**: create goals, add and withdraw with your PIN. **Profile**: Verify, Security (PIN, freeze, sessions), Inbox, Loans, saved recipients, Receive and **App lock** (fingerprint). **Create account** works in the app as well. Pull down on most screens to refresh.
+6. Closing and reopening the app keeps you signed in (the refresh token is in the phone's secure storage). Signing out, revoking the phone from another phone or the web Security Centre, or "sign out everywhere" on the web ends it.
 
 To go back to practice mode, start Metro without `EXPO_PUBLIC_ZUBEKOBO_API` (close the terminal or run `Remove-Item Env:EXPO_PUBLIC_ZUBEKOBO_API`).
 

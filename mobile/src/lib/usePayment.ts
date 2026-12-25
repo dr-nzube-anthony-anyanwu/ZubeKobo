@@ -5,6 +5,7 @@ import { SessionEnded } from "@/lib/auth/native";
 import { returnToStart } from "@/lib/auth/navigation";
 import { readConfirm, type PendingPayment } from "@/lib/pay";
 import { newRequestKey, securePendingStore } from "@/lib/pending";
+import { buzz } from "@/lib/useAction";
 
 // M8.4: one confirmation flow for transfers and bills, as on the web. The PIN goes out once with the
 // request it approves and is never kept. Before anything is sent the review and its Idempotency-Key are
@@ -86,11 +87,13 @@ export function usePayment<R extends { state: string }>(kind: PendingPayment["ki
         const outcome = readConfirm<R>(answer.status, answer.body);
         switch (outcome.kind) {
           case "receipt":
+            buzz(outcome.receipt.state === "POSTED" ? "success" : outcome.receipt.state === "DECLINED" || outcome.receipt.state === "FAILED" ? "error" : "tap");
             await securePendingStore.clear();
             keyFor.current = null;
             setStep({ kind: "done", receipt: outcome.receipt, replay: outcome.replay });
             return;
           case "refused":
+            buzz("error");
             // Nothing was sent by this request. An earlier lost one is still unknown, so keep its record.
             if (!lostBefore) await securePendingStore.clear();
             setAlert(outcome.text);

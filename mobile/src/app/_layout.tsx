@@ -12,7 +12,9 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { LockOverlay } from "@/components/LockOverlay";
 import { PreviewProvider } from "@/fixtures/PreviewProvider";
+import { AppLockProvider } from "@/lib/appLock";
 import { AuthProvider, useAuth } from "@/lib/auth/AuthProvider";
 import { useReducedMotion } from "@/lib/useReducedMotion";
 import { colors, fonts } from "@/theme";
@@ -55,6 +57,7 @@ function Navigator() {
   if (restoring) return null;
 
   return (
+    <AppLockProvider>
       <PreviewProvider>
         <StatusBar style="dark" />
         <Stack
@@ -73,10 +76,20 @@ function Navigator() {
           <Stack.Screen name="shield" options={{ title: "Shield" }} />
           <Stack.Screen name="send" options={{ title: "Send money" }} />
           <Stack.Screen name="bills" options={{ title: "Pay bills" }} />
+          <Stack.Screen name="receive" options={{ title: "Receive money" }} />
+          <Stack.Screen name="scan" options={{ title: "Scan a QR code" }} />
+          <Stack.Screen name="transfer-receipt" options={{ title: "Receipt" }} />
+          <Stack.Screen name="recipients" options={{ title: "Saved recipients" }} />
+          <Stack.Screen name="loans" options={{ title: "Loans" }} />
+          <Stack.Screen name="verify" options={{ title: "Verify" }} />
+          <Stack.Screen name="inbox" options={{ title: "Inbox" }} />
+          <Stack.Screen name="security" options={{ title: "Security" }} />
           <Stack.Screen name="sign-in" options={{ title: "Sign in" }} />
           <Stack.Screen name="create-account" options={{ title: "Create account" }} />
           <Stack.Screen name="session-ended" options={{ headerShown: false, gestureEnabled: false }} />
         </Stack>
+        <LockOverlay />
       </PreviewProvider>
+    </AppLockProvider>
   );
 }

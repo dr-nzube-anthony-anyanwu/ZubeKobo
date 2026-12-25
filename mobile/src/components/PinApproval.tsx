@@ -11,7 +11,7 @@ import { PIN_SHAPE } from "@/lib/pay";
 import { colors, space } from "@/theme";
 
 // Blocks screenshots and the recent-apps preview while a PIN can be typed (Android). Not on web.
-const NoScreenshots = Platform.OS === "web" ? () => null : function NoScreenshots() {
+export const NoScreenshots = Platform.OS === "web" ? () => null : function NoScreenshots() {
   usePreventScreenCapture();
   return null;
 };
