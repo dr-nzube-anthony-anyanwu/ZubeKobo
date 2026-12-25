@@ -308,6 +308,6 @@ This changes the backend and its security setup, so each step needs your approva
 
 | Check | Result |
 |---|---|
-| With Android's dark theme on, the app opens dark; Profile › Appearance switches at once | Untested |
-| Every connected screen is readable in dark (Home, Payments, Send with PIN, Bills, Savings, Loans, Verify, Inbox, Security, lock screen) | Untested |
+| With Android's dark theme on, the app opens dark; Profile › Appearance switches at once | Pass for the Profile choice (owner, Galaxy Note 10+, Expo Go, 25 Dec 2026: Dark selected, the app switched); Android's own dark theme not separately recorded |
+| Every connected screen is readable in dark (Home, Payments, Send with PIN, Bills, Savings, Loans, Verify, Inbox, Security, lock screen) | Pass for Home, Payments, Savings, Insights and Profile (owner's screenshots, connected mode: Tier 3 wallet, inbox badge, recent transfers, a savings goal, the month's insights); Send with PIN, Bills, Loans, Verify, Inbox, Security and the lock screen not yet shown. Noted: Profile still shows the development screen-state controls in connected mode, and Savings shows the target date as 2027-08-31 |
 | Large text still fits in dark | Untested |
